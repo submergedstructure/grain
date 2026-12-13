@@ -10,7 +10,7 @@ This repository maintains exactly one Allium specification at `app.allium`. Pres
 | --- | --- | --- |
 | `app.allium` | Canonical behavioural specification: entities, attributes, rules, preconditions, state transitions, durations, invariants, surfaces, contracts. | *(Read-only during ideation — edited later via `elicit` / `tend`.)* |
 | `GLOSSARY.md` | Pure ubiquitous domain vocabulary: 1–2 sentence plain-English definitions of *what a concept IS* + `_Avoid_` synonyms. | Entity fields/types, rules, preconditions, state lifecycles, durations, invariants, commands/events/read-models, or Clojure/Malli/SQL details. |
-| `docs/adr/NNNN-<slug>.md` | *Why* a hard-to-reverse, surprising product, domain-boundary, service-ownership, or capability trade-off was chosen (and what was rejected). | Restatements of Allium behavioural rules (*what*) or Clojure/Malli/SQL/Datastar implementation plans (*how*). |
+| `docs/adr/NNNN-<slug>.md` | *Why* a hard-to-reverse, surprising product or domain-scope trade-off was chosen (and what was rejected). | Restatements of Allium behavioural rules (*what*), service/topology boundaries, or Clojure/Malli/SQL/Datastar implementation plans (*how*). |
 
 ### Rules for Deferring to `app.allium`
 
@@ -81,17 +81,16 @@ Only offer to create an ADR when **all three** criteria are true:
 
 If any criterion is missing, skip the ADR. Ask the user before creating one (or include it as a question in the round).
 
-#### What Qualifies During Grain Feature Ideation
+#### What Qualifies During Feature Ideation
 
-- **Bounded context & service ownership trade-offs:** Why a capability belongs inside an existing service vs. warrants proposing a new service boundary.
-- **Product & domain scope boundaries:** Explicit non-goals or tenancy/ownership decisions that constrain future features ("Invitations are per-workspace only, never cross-organization").
-- **External capability & integration boundaries:** Choosing an external dependency category or provider-neutral foundation boundary with lasting implications.
-- **Rejected non-obvious product alternatives:** Decisions a future reader might otherwise try to re-litigate.
+- **Product & domain scope boundaries:** Explicit non-goals or tenancy/ownership rules at the product level that constrain future features ("Invitations are per-workspace only, never cross-organization").
+- **Rejected non-obvious product alternatives:** Product or workflow decisions a future reader might otherwise try to re-litigate.
+- **External product/compliance commitments:** Binding business, legal, or user-visible external dependencies with lasting product consequences.
 
 #### What Does NOT Qualify During Ideation
 
-- Behavioural rules, validation limits, or expiry windows (belong in `app.allium`).
-- Clojure, Malli, SQLite/Postgres, Datastar, or Polylith implementation choices (handled later by Grain skills).
+- Behavioural rules, validation limits, or expiry windows (belong in `app.allium` via `elicit`).
+- Service-component ownership, bounded-context splits, foundation protocols, Event Model topology, or Clojure/Malli/SQL/Datastar/Starbase/Polylith implementation choices (owned by `grain` and `decide-new-or-existing-service`).
 
 #### ADR Format (`docs/adr/NNNN-<slug>.md`)
 

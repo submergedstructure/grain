@@ -39,7 +39,7 @@ Word each question so replying `yes` accepts your recommended answer, while also
 ➡️ **1** — <brief rationale>
 ```
 
-Keep questions focused on real product, domain, and architectural-boundary decisions. Wait for the user's reply before advancing to the next round.
+Keep questions focused on real product, domain, and scope-boundary decisions. Wait for the user's reply before advancing to the next round.
 
 ## Facts vs. Decisions
 

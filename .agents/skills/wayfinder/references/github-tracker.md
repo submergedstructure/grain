@@ -1,6 +1,6 @@
 # Wayfinder GitHub Tracker (`submergedstructure/grain`)
 
-All Wayfinder maps and decision tickets for this repository live as GitHub Issues in **`submergedstructure/grain`**. Prefer `gh-axi` for all GitHub operations, using `gh-axi api` for dependency-summary frontier queries.
+All Wayfinder maps, ideation decision tickets, emitted `grain:feature` steps, and `wayfinder:future` ideas for this repository live as GitHub Issues in **`submergedstructure/grain`**. Prefer `gh-axi` for all GitHub operations, using `gh-axi api` for dependency-summary frontier queries.
 
 ## Hard Repo Guard
 
@@ -10,27 +10,49 @@ All Wayfinder maps and decision tickets for this repository live as GitHub Issue
 
 ## Labels
 
-Only these four labels are used on Wayfinder maps and tickets (never triage or implementation labels):
+Only these six labels are used across Wayfinder ideation and its outputs (never triage or implementation-layer labels):
 
-- `wayfinder:map` — parent feature ideation map issue
-- `wayfinder:grilling` — HITL grilling decision ticket
-- `wayfinder:research` — AFK primary-source research ticket
-- `wayfinder:task` — non-code prerequisite task unblocking a decision
+### Map & Ideation Sub-Issues
+- `wayfinder:map` — parent app/initiative feature ideation map issue
+- `wayfinder:grilling` — HITL grilling decision ticket (sub-issue of a map)
+- `wayfinder:research` — AFK primary-source product/domain research ticket (sub-issue of a map)
+- `wayfinder:task` — non-code prerequisite task unblocking a decision (sub-issue of a map)
 
-## Wayfinding Operations
+### Standalone Output Issues (Not Sub-Issues of the Map)
+- `grain:feature` — ready-to-spec vertical feature step queued for `grain` to specify, implement, and close
+- `wayfinder:future` — deferred future feature idea to revisit in a later Wayfinder session
+
+## Mode 1: Scan Existing Queues
+
+Before charting a new map, scan open ready-to-spec features and deferred future ideas so you avoid duplication and can adopt relevant `wayfinder:future` issues:
+
+```sh
+gh-axi issue list -R submergedstructure/grain --state open --label "grain:feature" --limit 50
+gh-axi issue list -R submergedstructure/grain --state open --label "wayfinder:future" --limit 50
+```
+
+When a new map adopts an existing `wayfinder:future` issue, comment with a link to the map and close it as completed:
+
+```sh
+gh-axi issue comment <future-number> -R submergedstructure/grain \
+  --body "Adopted into Wayfinder map [<Map Title>](<map-url>)."
+gh-axi issue close <future-number> -R submergedstructure/grain --reason completed
+```
+
+## Map & Ideation Ticket Operations (Modes 1 & 2)
 
 ### Create the map
 
-Write the map body to a temporary file or pipe via heredoc, then run:
+Write the map body to a file, then run:
 
 ```sh
 gh-axi issue create -R submergedstructure/grain \
-  --title "<Effort Title>" \
+  --title "<Initiative / Release Title>" \
   --label "wayfinder:map" \
   --body-file /path/to/map-body.md
 ```
 
-### Create a child ticket (Pass 1)
+### Create a child ideation ticket (Pass 1)
 
 ```sh
 gh-axi issue create -R submergedstructure/grain \
@@ -39,7 +61,7 @@ gh-axi issue create -R submergedstructure/grain \
   --body-file /path/to/ticket-body.md
 ```
 
-Link newly created child tickets to the map as native GitHub sub-issues:
+Link newly created ideation tickets to the map as native GitHub sub-issues:
 
 ```sh
 gh-axi issue subissue add <map-number> <child-1> <child-2> -R submergedstructure/grain
@@ -47,15 +69,15 @@ gh-axi issue subissue add <map-number> <child-1> <child-2> -R submergedstructure
 
 ### Wire blocking edges (Pass 2)
 
-Add native GitHub dependency edges after all child issue numbers exist:
+Add native GitHub dependency edges after all issue numbers exist:
 
 ```sh
-gh-axi issue edit <blocked-child> -R submergedstructure/grain \
+gh-axi issue edit <blocked-issue> -R submergedstructure/grain \
   --add-blocked-by <blocker-1> \
   --add-blocked-by <blocker-2>
 ```
 
-Update any cross-references in ticket bodies with real issue numbers during this pass (never use placeholder numbers).
+Update any cross-references in issue bodies with real issue links during this pass (never use placeholder numbers).
 
 ### Read a map or ticket
 
@@ -72,9 +94,9 @@ Update any cross-references in ticket bodies with real issue numbers during this
   gh-axi issue subissue list <map-number> -R submergedstructure/grain
   ```
 
-### Frontier query (open, unassigned, unblocked sub-issues in map order)
+### Ideation frontier query (open, unassigned, unblocked sub-issues in map order)
 
-Use `gh-axi api` so GitHub's `issue_dependencies_summary.blocked_by` counts **open** blockers only (0 means startable):
+Because emitted `grain:feature` and `wayfinder:future` issues are standalone (not sub-issues), the map's sub-issues contain ideation tickets only. Use `gh-axi api` so `issue_dependencies_summary.blocked_by` counts **open** blockers only (0 means startable):
 
 ```sh
 gh-axi api /repos/submergedstructure/grain/issues/<map-number>/sub_issues \
@@ -82,20 +104,28 @@ gh-axi api /repos/submergedstructure/grain/issues/<map-number>/sub_issues \
   --jq '.[] | select(.state == "open" and (.assignees | length) == 0 and .issue_dependencies_summary.blocked_by == 0) | {number, title, url: .html_url, labels: [.labels[].name]}'
 ```
 
-To inspect open blockers on a single ticket:
+To check whether any open sub-issues remain on a map (empty output + empty `## Not yet specified` = ready for Mode 3):
 
 ```sh
-gh-axi api /repos/submergedstructure/grain/issues/<ticket-number> \
+gh-axi api /repos/submergedstructure/grain/issues/<map-number>/sub_issues \
+  --paginate \
+  --jq '.[] | select(.state == "open") | {number, title, url: .html_url}'
+```
+
+To inspect open blockers on a single issue:
+
+```sh
+gh-axi api /repos/submergedstructure/grain/issues/<issue-number> \
   --jq '.issue_dependencies_summary.blocked_by'
 ```
 
-### Claim a ticket (first write before work)
+### Claim an ideation ticket (first write before work)
 
 ```sh
 gh-axi issue edit <ticket-number> -R submergedstructure/grain --add-assignee @me
 ```
 
-### Resolve a ticket
+### Resolve an ideation ticket
 
 1. Post the resolution comment first (never rely on `close --comment` on an already-closed issue):
    ```sh
@@ -110,7 +140,7 @@ gh-axi issue edit <ticket-number> -R submergedstructure/grain --add-assignee @me
    ```sh
    gh-axi issue view <map-number> -R submergedstructure/grain --fields body --full
    ```
-4. Append `- [<Ticket Title>](<ticket-url>): <one-line gist>` under `## Decisions so far` (and apply any fog / out-of-scope updates), then save:
+4. Append `- [<Ticket Title>](<ticket-url>): <one-line gist>` under `## Decisions so far` (and apply any candidate-slice, fog, buffered future-feature, or out-of-scope updates), then save:
    ```sh
    gh-axi issue edit <map-number> -R submergedstructure/grain \
      --body-file /path/to/updated-map-body.md
@@ -127,4 +157,55 @@ gh-axi issue edit <ticket-number> -R submergedstructure/grain --add-assignee @me
    ```sh
    gh-axi issue close <ticket-number> -R submergedstructure/grain --reason not_planned
    ```
-3. Re-read the map body and add `- [<Ticket Title>](<ticket-url>): <gist and why it is out of scope>` under `## Out of scope` (NOT under `## Decisions so far`).
+3. Re-read the map body and add `- [<Ticket Title>](<ticket-url>): <gist and why it is out of scope>` under `## Out of scope` (NOT under `## Decisions so far` or `## Future features`).
+
+## Mode 3: Emit `grain:feature` & `wayfinder:future` Issues
+
+Create both output types as **standalone issues** — do **not** run `gh-axi issue subissue add` on them.
+
+### Pass 1: Create standalone output issues
+
+For each vertical implementation step (body formatted with the **Product Feature Brief** template):
+
+```sh
+gh-axi issue create -R submergedstructure/grain \
+  --title "<Feature Step Title>" \
+  --label "grain:feature" \
+  --body-file /path/to/feature-brief.md
+```
+
+For each deferred future feature to revisit later:
+
+```sh
+gh-axi issue create -R submergedstructure/grain \
+  --title "<Future Feature Title>" \
+  --label "wayfinder:future" \
+  --body-file /path/to/future-idea.md
+```
+
+### Pass 2: Wire step order (`--add-blocked-by`) and real links
+
+1. Add native blocking edges between `grain:feature` issues (and any cross-map open `grain:feature` prerequisites):
+   ```sh
+   gh-axi issue edit <step-2-number> -R submergedstructure/grain \
+     --add-blocked-by <step-1-number>
+   ```
+2. Update each `grain:feature` issue body so `## Step Order & Prerequisites` contains real linked issue titles and URLs:
+   ```sh
+   gh-axi issue edit <feature-number> -R submergedstructure/grain \
+     --body-file /path/to/final-feature-brief.md
+   ```
+3. Re-read and update the map body with ordered `## Implementation steps` (linked `grain:feature` issues) and `## Future features` (linked `wayfinder:future` issues), then close the map:
+   ```sh
+   gh-axi issue edit <map-number> -R submergedstructure/grain \
+     --body-file /path/to/closed-map-body.md
+   gh-axi issue close <map-number> -R submergedstructure/grain --reason completed
+   ```
+
+### Query unblocked `grain:feature` issues ready for Grain
+
+```sh
+gh-axi api '/repos/submergedstructure/grain/issues?state=open&labels=grain:feature&per_page=100' \
+  --paginate \
+  --jq '.[] | select(.issue_dependencies_summary.blocked_by == 0) | {number, title, url: .html_url}'
+```
