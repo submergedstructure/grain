@@ -21,6 +21,7 @@
             [integrant.core :as ig]
             [io.pedestal.http :as http]
             [nrepl.server :as nrepl]
+            [app.lemma-service.interface]
             [app.status-service.interface]
             [app.ui-agent.interface :as agent]
             [app.ui-agent-sdk.interface :as sdk]

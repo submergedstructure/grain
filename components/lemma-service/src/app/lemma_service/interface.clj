@@ -1,0 +1,25 @@
+(ns app.lemma-service.interface
+  "Load to register the Polish lemma reference service with Grain."
+  (:require [app.lemma-service.interface.schemas]
+            [app.lemma-service.core.commands :as commands]
+            [app.lemma-service.core.event-model]
+            [app.lemma-service.core.events]
+            [app.lemma-service.core.logic :as logic]
+            [app.lemma-service.core.queries]
+            [app.lemma-service.core.read-models :as reads]))
+
+(def publish-profile! commands/publish-profile!)
+(def retire-profile! commands/retire-profile!)
+(def import-catalogue! commands/import-catalogue!)
+(def load-edn-catalogue! commands/load-edn-catalogue!)
+(def ensure-seed-catalogue! commands/ensure-seed-catalogue!)
+
+(def browse reads/browse)
+(def search reads/search)
+(def profile reads/profile)
+(def active-slugs reads/active-slugs)
+
+(def parse-tsv-lemmas logic/parse-tsv-lemmas)
+(def validate-catalogue-entries logic/validate-catalogue-entries)
+(def fold-polish logic/fold-polish)
+(def lemma->slug logic/lemma->slug)

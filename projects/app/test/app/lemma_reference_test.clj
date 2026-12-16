@@ -1,0 +1,166 @@
+(ns app.lemma-reference-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [cognitect.transit :as transit]
+            [config.core :as config]
+            [app.lemma-service.interface :as lemmas]
+            [app.web-api.core :as app])
+  (:import [com.microsoft.playwright Playwright]
+           [java.io ByteArrayInputStream ByteArrayOutputStream]
+           [java.net URI URLEncoder]
+           [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
+           [java.nio.charset StandardCharsets]
+           [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]
+           [java.time Duration]
+           [java.util.function Consumer]))
+
+(defn- with-running-app [f]
+  (let [dir (.toFile (Files/createTempDirectory "lemma-app-test-" (make-array FileAttribute 0)))
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})
+        system (app/start opts)]
+    (try
+      (let [ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            base-url (str "http://127.0.0.1:" port)]
+        (lemmas/ensure-seed-catalogue! ctx)
+        (f {:ctx ctx :base-url base-url}))
+      (finally
+        (app/stop system)
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(defn- transit-bytes [value]
+  (let [out (ByteArrayOutputStream.)]
+    (transit/write (transit/writer out :json) value)
+    (.toByteArray out)))
+
+(defn- post-transit [url payload]
+  (let [request (-> (HttpRequest/newBuilder (URI/create url))
+                    (.timeout (Duration/ofSeconds 5))
+                    (.header "Content-Type" "application/transit+json")
+                    (.POST (HttpRequest$BodyPublishers/ofByteArray (transit-bytes payload)))
+                    .build)
+        response (.send (HttpClient/newHttpClient) request (HttpResponse$BodyHandlers/ofByteArray))]
+    [(.statusCode response)
+     (transit/read (transit/reader (ByteArrayInputStream. (.body response)) :json))]))
+
+(defn- http-get [url]
+  (let [request (-> (HttpRequest/newBuilder (URI/create url))
+                    (.timeout (Duration/ofSeconds 5))
+                    (.GET)
+                    .build)
+        response (.send (HttpClient/newHttpClient) request (HttpResponse$BodyHandlers/ofString))]
+    [(.statusCode response) (.body response)]))
+
+(defn- encode-segment [s]
+  (URLEncoder/encode s StandardCharsets/UTF_8))
+
+;; --- Public Unauthenticated HTTP Query and Route Acceptance ---
+
+(deftest public-http-queries-and-routes
+  (with-running-app
+    (fn [{:keys [base-url]}]
+      (testing "public /reference and /lemmas/:slug return 200 HTML without authentication"
+        (let [[list-status list-body] (http-get (str base-url "/reference"))
+              [prof-status prof-body] (http-get (str base-url "/lemmas/" (encode-segment "wziąć")))]
+          (is (= 200 list-status))
+          (is (str/includes? list-body "Polish Lemma Reference"))
+          (is (= 200 prof-status))
+          (is (str/includes? prof-body "Lemma Profile"))))
+
+      (testing "public HTTP /query serves ranked browse, multi-match search and direct profile lookup"
+        (let [[browse-status browse-body] (post-transit (str base-url "/query")
+                                                        {:query {:query/name :lemma/browse :page 1 :limit 5}})
+              [ma-status ma-body] (post-transit (str base-url "/query")
+                                                {:query {:query/name :lemma/search :q "ma"}})
+              [zolty-status zolty-body] (post-transit (str base-url "/query")
+                                                      {:query {:query/name :lemma/search :q "zolty"}})
+              [prof-status prof-body] (post-transit (str base-url "/query")
+                                                    {:query {:query/name :lemma/profile :slug "wziąć"}})
+              [missing-status _] (post-transit (str base-url "/query")
+                                               {:query {:query/name :lemma/profile :slug "no-such-lemma"}})]
+          (is (= 200 browse-status))
+          (is (= ["być" "w" "nie" "mieć" "na"] (mapv :lemma (:entries browse-body))))
+          (is (= 200 ma-status))
+          (is (= ["mieć" "mój"] (mapv :lemma (:entries ma-body))))
+          (is (= 200 zolty-status))
+          (is (= ["żółty"] (mapv :lemma (:entries zolty-body))))
+          (is (= 200 prof-status))
+          (is (= :perfective (get-in prof-body [:grammar :verb-aspect])))
+          (is (= 404 missing-status))))
+
+      (testing "operator catalogue mutation command is rejected over public HTTP /command"
+        (let [[status _] (post-transit (str base-url "/command")
+                                       {:command {:command/name :lemma/retire-profile :slug "być"}})]
+          (is (= 403 status)))))))
+
+;; --- Cross-Browser Playwright Acceptance ---
+
+(defn- exercise-learner-journey [page base-url]
+  (let [errors (atom [])]
+    (.onPageError page (reify Consumer (accept [_ msg] (swap! errors conj msg))))
+    (.setDefaultTimeout page 10000)
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-search"))
+    (is (str/includes? (.textContent (.locator page "#lemma-results")) "być"))
+
+    (.fill (.locator page "#lemma-search") "ma")
+    (.waitForFunction page
+                      "() => {
+                         const text = document.querySelector('#lemma-result-summary')?.textContent || '';
+                         return text.includes('2 matching lemmas for \"ma\"');
+                       }")
+    (let [results-text (.textContent (.locator page "#lemma-results"))]
+      (is (str/includes? results-text "mieć"))
+      (is (str/includes? results-text "mój")))
+
+    (.fill (.locator page "#lemma-search") "zolty")
+    (.waitForFunction page
+                      "() => (document.querySelector('#lemma-results')?.textContent || '').includes('żółty')")
+
+    (.fill (.locator page "#lemma-search") "supposed")
+    (.waitForFunction page
+                      "() => (document.querySelector('#lemma-results')?.textContent || '').includes('mieć')")
+
+    (.fill (.locator page "#lemma-search") "xyzzypl")
+    (.waitFor (.locator page "#lemma-empty"))
+    (is (str/includes? (.textContent (.locator page "#lemma-empty")) "No matching lemmas found"))
+
+    (.fill (.locator page "#lemma-search") "weź")
+    (.waitForFunction page
+                      "() => (document.querySelector('#lemma-results')?.textContent || '').includes('wziąć')")
+    (.click (.locator page "#lemma-results a.lemma-link"))
+    (.waitFor (.locator page "#lemma-profile"))
+    (is (= "wziąć" (.textContent (.locator page "#lemma-profile h1"))))
+    (is (str/includes? (.textContent (.locator page "#lemma-surface-forms")) "weź"))
+    (is (str/includes? (.textContent (.locator page "#lemma-pitfall")) "wziąść"))
+    (is (= "brać" (.getAttribute (.locator page "[data-target-lemma='brać']") "data-target-lemma")))
+    (is (= "true" (.getAttribute (.locator page "[data-target-lemma='brać']") "data-in-catalogue")))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "zrobić")))
+    (.waitFor (.locator page "#lemma-profile"))
+    (is (= "zrobić" (.textContent (.locator page "#lemma-profile h1"))))
+    (is (= "false" (.getAttribute (.locator page "[data-target-lemma='robić']") "data-in-catalogue")))
+
+    (.navigate page (str base-url "/lemmas/no-such-lemma"))
+    (.waitFor (.locator page "#lemma-not-found"))
+    (is (str/includes? (.textContent (.locator page "#lemma-not-found")) "Lemma profile not found"))
+    @errors))
+
+(deftest learner-browser-lookup-and-profile-journey
+  (with-running-app
+    (fn [{:keys [base-url]}]
+      (with-open [playwright (Playwright/create)]
+        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
+          (testing (.name engine)
+            (with-open [browser (.launch engine)
+                        page (.newPage browser)]
+              (is (empty? (exercise-learner-journey page base-url))))))))))

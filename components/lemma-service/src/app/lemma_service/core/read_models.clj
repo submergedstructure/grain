@@ -1,0 +1,63 @@
+(ns app.lemma-service.core.read-models
+  (:require [ai.obney.grain.read-model-processor-v2.interface :as rmp]
+            [app.lemma-service.core.events :as events]
+            [app.lemma-service.core.logic :as logic]
+            [app.lemma-service.interface.schemas :as s]))
+
+(rmp/defreadmodel :lemma profiles
+  {:events events/types
+   :version 1
+   :key :slug
+   :state-schema s/profile-state
+   :include? :active
+   :indexes {:rank (rmp/order-key [:rank :slug])
+             :folded-lemma :folded-lemma}
+   :searches {:search-text :search-text}}
+  "Active Polish Lemma Profiles indexed by everyday frequency rank and folded search text."
+  [state event]
+  (logic/profile-state state event))
+
+(defn profile
+  "Look up an active Lemma Profile by slug."
+  [ctx slug]
+  (when (and (string? slug) (seq slug))
+    (rmp/value ctx :lemma/profiles slug)))
+
+(defn profile-record
+  "Look up the raw reducer state for a Lemma Profile including retired entries."
+  [ctx slug]
+  (when (and (string? slug) (seq slug))
+    (rmp/state ctx :lemma/profiles slug)))
+
+(defn active-slugs
+  "Return all active Lemma Profile slugs ordered by rank."
+  [ctx]
+  (into [] (map :key) (rmp/values ctx :lemma/profiles {:index :rank})))
+
+(defn browse
+  "Return one page of active Lemma Profiles ordered by ascending everyday frequency rank."
+  [ctx {:keys [page limit]}]
+  (let [safe-page (max 1 (or page 1))
+        safe-limit (max 1 (min 100 (or limit logic/default-page-size)))]
+    (logic/browse-page-result
+     (rmp/page ctx :lemma/profiles {:index :rank :page safe-page :limit safe-limit}))))
+
+(defn search
+  "Look up active Lemma Profiles matching a headword, Surface Form or English gloss."
+  [ctx {:keys [q page limit]}]
+  (let [folded (logic/fold-polish (or q ""))
+        safe-page (max 1 (or page 1))
+        safe-limit (max 1 (min 100 (or limit logic/default-page-size)))]
+    (if (empty? folded)
+      (browse ctx {:page safe-page :limit safe-limit})
+      (rmp/read-session ctx [:lemma/profiles]
+        (fn [session]
+          (let [candidates
+                (if (>= (count folded) 3)
+                  (let [matched-keys (rmp/search-keys session :lemma/profiles
+                                                      {:index :search-text
+                                                       :query folded
+                                                       :mode :contains})]
+                    (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+                  (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))]
+            (logic/rank-search-matches q candidates safe-page safe-limit)))))))

@@ -1,0 +1,682 @@
+[{:slug "być"
+  :lemma "być"
+  :rank 1
+  :summary "to be — essential linking and auxiliary verb; takes instrumental case for professions and roles"
+  :senses [{:pos :verb
+            :gloss "to be (identity, state, location)"
+            :when-to-use "Core everyday verb for saying who or what someone is, how something feels, or where it is."
+            :patterns [{:polish "Jestem w domu." :english "I am at home."}
+                       {:polish "Ona jest lekarzem." :english "She is a doctor."}]}
+           {:pos :verb
+            :gloss "to exist; to happen"
+            :when-to-use "Used in statements about existence or scheduled events; negative 'there is no' uses 'nie ma' instead of 'nie jest'."
+            :patterns [{:polish "Jutro będzie spotkanie." :english "There will be a meeting tomorrow."}]}]
+  :grammar {:verb-aspect :imperfective
+            :government "Noun predicates take instrumental case (być studentem); adjective predicates stay nominative (być zmęczonym / zmęczony → usually nominative: jestem zmęczony)."
+            :structural-note "Highly irregular across present (jestem, jesteś, jest, są), past (był, była), and future (będę, będzie)."}
+  :pitfall "Do not say 'nie jest' for 'there isn't'; Polish uses 'nie ma' + genitive ('Nie ma czasu' = There is no time)."
+  :surface-forms [{:form "jest" :frequency 142000 :label "he / she / it is (present 3rd sg)"}
+                  {:form "są" :frequency 58000 :label "they are (present 3rd pl)"}
+                  {:form "był" :frequency 51000 :label "he / it was (past masc sg)"}
+                  {:form "będzie" :frequency 47000 :label "he / she / it will be (future 3rd sg)"}
+                  {:form "byłem" :frequency 29000 :label "I was (past masc sg)"}
+                  {:form "jestem" :frequency 35000 :label "I am (present 1st sg)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "nie ma (there is no)"
+                 :target-lemma "mieć"
+                 :in-catalogue true
+                 :target-slug "mieć"
+                 :note "Use 'nie ma' + genitive for 'there is no / isn't here', not 'nie jest'."}
+                {:kind :fixed-expression
+                 :display "być może"
+                 :target-lemma "być"
+                 :in-catalogue true
+                 :target-slug "być"
+                 :note "Everyday phrase meaning 'maybe / perhaps'."}]}
+
+ {:slug "w"
+  :lemma "w"
+  :rank 2
+  :summary "in, at, into, on (days) — preposition taking locative for location and accusative for motion or days"
+  :senses [{:pos :preposition
+            :gloss "in, inside, at (static location)"
+            :when-to-use "Takes the locative case when something is already inside a place, city, country, or month."
+            :patterns [{:polish "w Polsce" :english "in Poland"}
+                       {:polish "w maju" :english "in May"}]}
+           {:pos :preposition
+            :gloss "on (a day of the week); into"
+            :when-to-use "Takes the accusative case for days of the week, games, and motion/change into something."
+            :patterns [{:polish "w poniedziałek" :english "on Monday"}
+                       {:polish "grać w piłkę" :english "to play football"}]}]
+  :grammar {:government "Locative for static location/months (w domu, w lipcu); accusative for days of the week and direction/games (w piątek, w karty)."
+            :structural-note "Becomes 'we' before difficult consonant clusters starting with w/f (we wtorek, we Wrocławiu)."}
+  :pitfall "Use 'w' for enclosed spaces and cities, but Polish uses 'na' for islands, open spaces, and many events ('na koncercie', 'na uniwersytecie')."
+  :surface-forms [{:form "w" :frequency 210000 :label "in / on (standard form)"}
+                  {:form "we" :frequency 14500 :label "in / on (before w/f consonant clusters like 'we wtorek')"}]
+  :connections [{:kind :confusable-contrast
+                 :display "na (on / at)"
+                 :target-lemma "na"
+                 :in-catalogue true
+                 :target-slug "na"
+                 :note "Use 'na' for surfaces, events, stations, and post offices rather than 'w'."}]}
+
+ {:slug "nie"
+  :lemma "nie"
+  :rank 3
+  :summary "no, not — negation particle; flips direct objects of transitive verbs from accusative to genitive"
+  :senses [{:pos :particle
+            :gloss "not (negating verbs, adjectives, or adverbs)"
+            :when-to-use "Placed directly before the verb or word being negated; written separately from verbs and together with adjectives."
+            :patterns [{:polish "Nie rozumiem." :english "I don't understand."}
+                       {:polish "Nie mam czasu." :english "I don't have time."}]}
+           {:pos :particle
+            :gloss "no (standalone reply)"
+            :when-to-use "Direct answer refusing or contradicting a question."
+            :patterns [{:polish "Nie, dziękuję." :english "No, thank you."}]}]
+  :grammar {:structural-note "Crucial Polish rule: negating a transitive verb flips its direct object from accusative to genitive ('Mam czas' → 'Nie mam czasu'; 'Widzę psa' → 'Nie widzę psa')."}
+  :pitfall "Polish uses double negatives as standard grammar ('Nic nie wiem' = I know nothing; 'Nikogo nie widzę' = I see nobody)."
+  :surface-forms [{:form "nie" :frequency 195000 :label "no / not (invariable particle)"}]
+  :connections [{:kind :fixed-expression
+                 :display "nie ma za co"
+                 :target-lemma "mieć"
+                 :in-catalogue true
+                 :target-slug "mieć"
+                 :note "Polite everyday response meaning 'you're welcome / don't mention it'."}]}
+
+ {:slug "mieć"
+  :lemma "mieć"
+  :rank 4
+  :summary "to have; to be supposed to — core imperfective verb (forms: mam, ma, miał)"
+  :senses [{:pos :verb
+            :gloss "to have, to own, to possess"
+            :when-to-use "Everyday verb for possession, age, and physical states; takes accusative in positive sentences and genitive when negated."
+            :patterns [{:polish "Mam nowy telefon." :english "I have a new phone."}
+                       {:polish "Ona ma dwadzieścia lat." :english "She is twenty years old."}]}
+           {:pos :verb
+            :gloss "to be supposed to, to be meant to"
+            :when-to-use "Followed by an infinitive to express expectations, schedules, or instructions from someone else."
+            :patterns [{:polish "Co mam zrobić?" :english "What am I supposed to do?"}
+                       {:polish "Pociąg ma przyjechać o piątej." :english "The train is supposed to arrive at five."}]}
+           {:pos :verb
+            :gloss "there is / there isn't (impersonal 'nie ma')"
+            :when-to-use "Negated 3rd-person singular 'nie ma' + genitive expresses absence or non-existence."
+            :patterns [{:polish "Nie ma problemu." :english "No problem."}]}]
+  :grammar {:verb-aspect :imperfective
+            :government "Direct object in accusative when positive (mieć czas), genitive when negated (nie mieć czasu); infinitive for 'supposed to' (mieć zrobić)."
+            :structural-note "No single perfective partner for possession; present tense uses -am/-asz/-a endings (mam, masz, ma, mają)."}
+  :pitfall "English speakers often overlook 'mieć + infinitive' for 'supposed to' ('Mam zadzwonić' = I'm supposed to call, not 'I have to call')."
+  :surface-forms [{:form "ma" :frequency 76000 :label "he / she / it has; also 'nie ma' (there isn't)"}
+                  {:form "mam" :frequency 64000 :label "I have (present 1st sg)"}
+                  {:form "masz" :frequency 41000 :label "you have (present 2nd sg)"}
+                  {:form "mają" :frequency 32000 :label "they have (present 3rd pl)"}
+                  {:form "miał" :frequency 28000 :label "he had / was supposed to (past masc sg)"}
+                  {:form "mieć" :frequency 25000 :label "to have (infinitive)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "mój (my — literary fem 'ma')"
+                 :target-lemma "mój"
+                 :in-catalogue true
+                 :target-slug "mój"
+                 :note "The short form 'ma' usually means 'has' from 'mieć', though in formal/poetic style it can mean 'my' (feminine)."}
+                {:kind :fixed-expression
+                 :display "mieć rację"
+                 :target-lemma "mieć"
+                 :in-catalogue true
+                 :target-slug "mieć"
+                 :note "Everyday idiom meaning 'to be right'."}]}
+
+ {:slug "na"
+  :lemma "na"
+  :rank 5
+  :summary "on, at, for, to — preposition taking locative for position and accusative for motion, purpose, or duration"
+  :senses [{:pos :preposition
+            :gloss "on, at (static surface or event)"
+            :when-to-use "Takes locative case for surfaces, open spaces, events, universities, and stations."
+            :patterns [{:polish "na stole" :english "on the table"}
+                       {:polish "na lotnisku" :english "at the airport"}]}
+           {:pos :preposition
+            :gloss "onto, to (motion); for (purpose or duration)"
+            :when-to-use "Takes accusative case when moving onto a surface, heading to an event/island, or stating intended time/purpose."
+            :patterns [{:polish "idę na obiad" :english "I'm going to lunch"}
+                       {:polish "jadę na tydzień" :english "I'm going for a week"}]}]
+  :grammar {:government "Locative for static location/events (na ulicy, na koncercie); accusative for motion, purpose, and planned duration (na koncert, na pewno, na dwa dni)."}
+  :pitfall "Polish uses 'na' (not 'w') for many places English treats as enclosed: 'na poczcie' (at the post office), 'na dworcu' (at the station), 'na studiach' (at university)."
+  :surface-forms [{:form "na" :frequency 168000 :label "on / at / for (invariable preposition)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "w (in / inside)"
+                 :target-lemma "w"
+                 :in-catalogue true
+                 :target-slug "w"
+                 :note "Use 'w' for enclosed spaces and cities, 'na' for surfaces, events, and open areas."}
+                {:kind :fixed-expression
+                 :display "na pewno"
+                 :target-lemma "na"
+                 :in-catalogue true
+                 :target-slug "na"
+                 :note "Very common phrase meaning 'for sure / definitely'."}]}
+
+ {:slug "ten"
+  :lemma "ten"
+  :rank 7
+  :summary "this, that — demonstrative pronoun/determiner agreeing in gender, number, and case (masculine personal plural: ci)"
+  :senses [{:pos :pronoun
+            :gloss "this, that (pointing out a specific noun)"
+            :when-to-use "Placed before a noun to point to something specific in context; also acts as an informal 'the' when clarity is needed."
+            :patterns [{:polish "ten dom" :english "this house"}
+                       {:polish "ci ludzie" :english "these people"}]}
+           {:pos :pronoun
+            :gloss "this / it (neuter 'to' as a general pronoun)"
+            :when-to-use "Neuter 'to' refers to whole ideas or introduces identities ('To jest mój brat')."
+            :patterns [{:polish "To jest ważne." :english "This is important."}]}]
+  :grammar {:structural-note "Declines like an adjective across all three genders and two plural classes: 'ci' is masculine personal plural (groups with at least one man), while 'te' is all other plurals."}
+  :pitfall "Notice that 'ci' can mean either 'these' (masculine personal plural of 'ten', before a plural noun) or 'to you' (dative of 'ty')."
+  :surface-forms [{:form "to" :frequency 154000 :label "this / that / it (neuter sg)"}
+                  {:form "ten" :frequency 48000 :label "this (masculine nom sg)"}
+                  {:form "ta" :frequency 41000 :label "this (feminine nom sg)"}
+                  {:form "tego" :frequency 39000 :label "of this (masc/neut gen sg)"}
+                  {:form "tym" :frequency 36000 :label "in/with this (masc/neut instr/loc sg)"}
+                  {:form "ci" :frequency 18500 :label "these (masculine personal plural)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "ty (you — dative 'ci')"
+                 :target-lemma "ty"
+                 :in-catalogue true
+                 :target-slug "ty"
+                 :note "'ci' before a plural noun means 'these' (ci ludzie); beside a verb it means 'to you' (dam ci)."}]}
+
+ {:slug "on"
+  :lemma "on"
+  :rank 8
+  :summary "he, it (masculine) — personal pronoun with short enclitic forms (go, mu) and n- forms after prepositions"
+  :senses [{:pos :pronoun
+            :gloss "he; it (for masculine nouns)"
+            :when-to-use "Subject pronoun is usually omitted unless emphasizing contrast; oblique forms like 'go' and 'mu' appear constantly."
+            :patterns [{:polish "Znam go dobrze." :english "I know him well."}
+                       {:polish "Rozmawiam z nim." :english "I am talking with him."}]}]
+  :grammar {:structural-note "Uses short forms ('go', 'mu') mid-sentence, long forms ('jego', 'jemu') at the start of a sentence or for emphasis, and 'n-' forms ('niego', 'nim') after prepositions."}
+  :pitfall "Never start a sentence with 'go' or 'mu', and never put them directly after a preposition — say 'bez niego' (without him), not 'bez go'."
+  :surface-forms [{:form "go" :frequency 61000 :label "him / it (short gen/acc mid-sentence)"}
+                  {:form "jego" :frequency 34000 :label "his / him (emphatic gen/acc)"}
+                  {:form "mu" :frequency 29000 :label "to him (short dative mid-sentence)"}
+                  {:form "on" :frequency 26000 :label "he (nominative subject)"}
+                  {:form "nim" :frequency 17000 :label "with / about him (after prepositions)"}
+                  {:form "niego" :frequency 15000 :label "him (gen/acc after prepositions)"}]
+  :connections []}
+
+ {:slug "jak"
+  :lemma "jak"
+  :rank 11
+  :summary "how, like, as — high-frequency question word, comparison word, and conversational 'when / if'"
+  :senses [{:pos :adverb
+            :gloss "how (in questions and exclamations)"
+            :when-to-use "Used to ask about manner, names, prices, or well-being."
+            :patterns [{:polish "Jak się masz?" :english "How are you?"}
+                       {:polish "Jak to powiedzieć?" :english "How do you say that?"}]}
+           {:pos :conjunction
+            :gloss "like, as (comparisons)"
+            :when-to-use "Compares two things directly without changing the grammatical case."
+            :patterns [{:polish "zimny jak lód" :english "cold as ice"}
+                       {:polish "taki sam jak wczoraj" :english "the same as yesterday"}]}
+           {:pos :conjunction
+            :gloss "when, if (everyday spoken clauses)"
+            :when-to-use "Very common in spoken Polish as an informal substitute for 'kiedy' (when) or 'jeśli' (if)."
+            :patterns [{:polish "Zadzwoń, jak wrócisz." :english "Call when you get back."}]
+            :register "colloquial"}]
+  :grammar {:structural-note "Invariable word; in comparisons after 'taki' or adjectives, the compared noun keeps the same case as the subject."}
+  :pitfall "In everyday speech, Poles frequently use 'jak' where textbooks teach 'kiedy' or 'jeśli' ('Jak chcesz' = If you want)."
+  :surface-forms [{:form "jak" :frequency 118000 :label "how / like / as (invariable)"}]
+  :connections [{:kind :fixed-expression
+                 :display "jak najbardziej"
+                 :target-lemma "jak"
+                 :in-catalogue true
+                 :target-slug "jak"
+                 :note "Everyday polite agreement meaning 'certainly / by all means'."}]}
+
+ {:slug "ty"
+  :lemma "ty"
+  :rank 12
+  :summary "you (singular informal) — personal pronoun with very frequent short forms ci and cię"
+  :senses [{:pos :pronoun
+            :gloss "you (one person, informal)"
+            :when-to-use "Used with friends, family, peers, and children; use 'pan'/'pani' with strangers or in formal settings."
+            :patterns [{:polish "Dam ci znać." :english "I'll let you know."}
+                       {:polish "Widzę cię." :english "I see you."}]}]
+  :grammar {:structural-note "Short forms 'ci' (dative) and 'cię' (accusative) sit mid-sentence; long forms 'tobie' and 'ciebie' are used for emphasis, at sentence start, or after prepositions ('dla ciebie', 'z tobą')."}
+  :pitfall "Do not use 'ty' with unfamiliar adults in Poland unless invited to switch to first-name terms ('przejść na ty')."
+  :surface-forms [{:form "ci" :frequency 53000 :label "to you (short dative mid-sentence)"}
+                  {:form "cię" :frequency 46000 :label "you (short accusative mid-sentence)"}
+                  {:form "ty" :frequency 31000 :label "you (nominative subject)"}
+                  {:form "ciebie" :frequency 18000 :label "you (gen/acc emphatic or after prepositions)"}
+                  {:form "tobie" :frequency 14000 :label "to / about you (dative/locative emphatic)"}
+                  {:form "tobą" :frequency 11000 :label "with you (instrumental)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "pan (formal you — masculine)"
+                 :target-lemma "pan"
+                 :in-catalogue true
+                 :target-slug "pan"
+                 :note "Use 'pan' or 'pani' with 3rd-person verbs when addressing adults formally."}
+                {:kind :confusable-contrast
+                 :display "ten (these — masc personal pl 'ci')"
+                 :target-lemma "ten"
+                 :in-catalogue true
+                 :target-slug "ten"
+                 :note "'ci' can be dative 'to you' or masculine personal plural 'these'."}]}
+
+ {:slug "mój"
+  :lemma "mój"
+  :rank 18
+  :summary "my, mine — possessive pronoun agreeing with the possessed noun in gender, number, and case"
+  :senses [{:pos :pronoun
+            :gloss "my, mine"
+            :when-to-use "Agrees with the noun being owned, not with the speaker (a woman still says 'mój dom' because 'dom' is masculine)."
+            :patterns [{:polish "moja rodzina" :english "my family"}
+                       {:polish "moje mieszkanie" :english "my apartment"}]}]
+  :grammar {:structural-note "Declines like an adjective (mój / moja / moje / moi / moje); short contracted forms like feminine 'ma' and genitive 'mego' appear mostly in literary or set phrases."}
+  :pitfall "When the owner is the subject of the sentence, Polish prefers the reflexive possessive 'swój' ('Kocham swój kraj') rather than repeating 'mój'."
+  :surface-forms [{:form "moja" :frequency 24000 :label "my (feminine nom sg)"}
+                  {:form "moje" :frequency 22000 :label "my (neuter sg or non-masc-personal pl)"}
+                  {:form "mój" :frequency 21000 :label "my (masculine nom sg)"}
+                  {:form "mojego" :frequency 13000 :label "of my (masc/neut gen sg)"}
+                  {:form "moim" :frequency 12000 :label "in / with my (masc/neut instr/loc sg)"}
+                  {:form "ma" :frequency 2100 :label "my (short literary feminine form)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "mieć (he/she has — 'ma')"
+                 :target-lemma "mieć"
+                 :in-catalogue true
+                 :target-slug "mieć"
+                 :note "In everyday Polish, 'ma' is almost always the verb 'has' from 'mieć' rather than short feminine 'my'."}]}
+
+ {:slug "wiedzieć"
+  :lemma "wiedzieć"
+  :rank 25
+  :summary "to know (a fact or information) — imperfective verb with irregular present stem (wiem, wie, wiedzą)"
+  :senses [{:pos :verb
+            :gloss "to know (a fact, answer, or 'that / whether / how')"
+            :when-to-use "Use for facts, clauses introduced by 'że / czy / gdzie / jak', or 'o + locative' (to know about something)."
+            :patterns [{:polish "Nie wiem, gdzie on jest." :english "I don't know where he is."}
+                       {:polish "Wiesz coś o tym?" :english "Do you know anything about this?"}]}]
+  :grammar {:verb-aspect :imperfective
+            :aspect-partner "dowiedzieć się (to find out)"
+            :government "Followed by clauses (wiedzieć, że/czy/jak...) or 'o + locative' (wiedzieć o problemie). Never takes a person as a direct object."
+            :structural-note "Irregular -em conjugation in present tense: wiem, wiesz, wie, wiemy, wiecie, wiedzą."}
+  :pitfall "Do not use 'wiedzieć' for knowing a person, place, or language — Polish requires 'znać' ('Znam Warszawę', not 'Wiem Warszawę')."
+  :surface-forms [{:form "wiem" :frequency 44000 :label "I know (present 1st sg)"}
+                  {:form "wiesz" :frequency 36000 :label "you know (present 2nd sg)"}
+                  {:form "wie" :frequency 27000 :label "he / she knows (present 3rd sg)"}
+                  {:form "wiedzą" :frequency 14000 :label "they know (present 3rd pl)"}
+                  {:form "wiedziałem" :frequency 12000 :label "I knew (past masc sg)"}
+                  {:form "wiedzieć" :frequency 15000 :label "to know (infinitive)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "znać (to know a person / place / skill)"
+                 :target-lemma "znać"
+                 :in-catalogue true
+                 :target-slug "znać"
+                 :note "Use 'wiedzieć' for facts and clauses; use 'znać' for people, places, and languages."}]}
+
+ {:slug "pan"
+  :lemma "pan"
+  :rank 29
+  :summary "sir, Mr., polite 'you' (to a man) — masculine personal noun taking 3rd-person singular verbs"
+  :senses [{:pos :pronoun
+            :gloss "you (polite singular, addressing a man)"
+            :when-to-use "Standard respectful way to address an unfamiliar man, colleague, or older person in Poland."
+            :patterns [{:polish "Czy pan mówi po angielsku?" :english "Do you speak English? (to a man)"}
+                       {:polish "Proszę pana!" :english "Excuse me, sir!"}]
+            :register "formal"}
+           {:pos :noun
+            :gloss "gentleman, man, Mr."
+            :when-to-use "Used before a man's surname or first name, or to refer politely to a man."
+            :patterns [{:polish "pan Nowak" :english "Mr. Nowak"}
+                       {:polish "Ten pan czeka na ciebie." :english "That gentleman is waiting for you."}]}]
+  :grammar {:noun-gender :masculine-personal
+            :structural-note "Crucial Polish structure: when 'pan' means polite 'you', the verb MUST be in 3rd-person singular ('Czy pan wie?', literally 'Does sir know?'), never 2nd-person ('wiesz')."}
+  :pitfall "Combining 'pan' with a 2nd-person verb ('Czy pan wiesz?') sounds ungrammatical in Polish; always match 'pan' with 3rd-person singular."
+  :surface-forms [{:form "pan" :frequency 49000 :label "sir / polite 'you' (nom sg)"}
+                  {:form "pana" :frequency 26000 :label "sir / your (gen/acc sg)"}
+                  {:form "panu" :frequency 15000 :label "to you / sir (dative sg)"}
+                  {:form "panie" :frequency 11000 :label "sir! (vocative sg, e.g. 'panie doktorze')"}
+                  {:form "panowie" :frequency 6500 :label "gentlemen / polite plural 'you' (nom pl)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "pani (ma'am / polite 'you' to a woman)"
+                 :target-lemma "pani"
+                 :in-catalogue true
+                 :target-slug "pani"
+                 :note "Feminine counterpart of 'pan', also taking 3rd-person singular verbs."}
+                {:kind :confusable-contrast
+                 :display "ty (informal 'you')"
+                 :target-lemma "ty"
+                 :in-catalogue true
+                 :target-slug "ty"
+                 :note "Use 'ty' with friends and peers, 'pan' in formal or unfamiliar settings."}]}
+
+ {:slug "zrobić"
+  :lemma "zrobić"
+  :rank 38
+  :summary "to do, to make (completed result) — perfective partner of robić"
+  :senses [{:pos :verb
+            :gloss "to do, to make, to finish making"
+            :when-to-use "Use when focusing on completing an action or producing a concrete result rather than the ongoing process."
+            :patterns [{:polish "Zrobiłem kawę." :english "I made coffee."}
+                       {:polish "Zrobimy to jutro." :english "We will get it done tomorrow."}]}
+           {:pos :verb
+            :gloss "to become, to turn (reflexive 'zrobić się')"
+            :when-to-use "With 'się', describes a sudden or completed change in weather, mood, or state."
+            :patterns [{:polish "Zrobiło się zimno." :english "It turned cold."}]}]
+  :grammar {:verb-aspect :perfective
+            :aspect-partner "robić (imperfective)"
+            :reflexive-note "With 'się' ('zrobić się'), means 'to become / turn' and often appears impersonally with an adverb ('Zrobiło się późno')."
+            :government "Direct object in accusative (zrobić zakupy); genitive when negated (nie zrobić błędu)."}
+  :pitfall "Because 'zrobić' is perfective, its conjugated form 'zrobię' means future ('I will do'), NEVER present ('I am doing' = 'robię')."
+  :surface-forms [{:form "zrobić" :frequency 34000 :label "to do / make (perfective infinitive)"}
+                  {:form "zrobił" :frequency 18000 :label "he did / made (past masc sg)"}
+                  {:form "zrobię" :frequency 15000 :label "I will do / make (future 1st sg)"}
+                  {:form "zrób" :frequency 9200 :label "do it! / make it! (imperative 2nd sg)"}
+                  {:form "zrobiłem" :frequency 11000 :label "I did / made (past masc sg)"}]
+  :connections [{:kind :aspect-partner
+                 :display "robić (to be doing / making)"
+                 :target-lemma "robić"
+                 :in-catalogue false
+                 :note "Imperfective partner used for ongoing actions, habits, and present tense."}]}
+
+ {:slug "pani"
+  :lemma "pani"
+  :rank 42
+  :summary "ma'am, Mrs./Ms., polite 'you' (to a woman) — feminine noun taking 3rd-person singular verbs"
+  :senses [{:pos :pronoun
+            :gloss "you (polite singular, addressing a woman)"
+            :when-to-use "Standard respectful form for addressing an unfamiliar woman, colleague, or older person."
+            :patterns [{:polish "Czy pani ma chwilę?" :english "Do you have a moment? (to a woman)"}
+                       {:polish "Przepraszam panią." :english "Excuse me, ma'am."}]
+            :register "formal"}
+           {:pos :noun
+            :gloss "lady, woman, Mrs./Ms."
+            :when-to-use "Used before a woman's surname or first name, or to refer politely to a woman."
+            :patterns [{:polish "pani Anna" :english "Ms. Anna / Mrs. Anna"}]}]
+  :grammar {:noun-gender :feminine
+            :structural-note "Just like 'pan', polite 'pani' ALWAYS takes 3rd-person singular verbs ('Pani rozumie', 'Czy pani była w Krakowie?'). Accusative is uniquely 'panią'."}
+  :pitfall "Remember the accusative form 'panią' ('Proszę panią', 'Widzę panią') — it differs from the nominative/genitive/dative form 'pani'."
+  :surface-forms [{:form "pani" :frequency 38000 :label "ma'am / polite 'you' (nom/gen/dat/loc sg)"}
+                  {:form "panią" :frequency 12000 :label "you / ma'am (acc/instr sg)"}
+                  {:form "panie" :frequency 5800 :label "ladies / polite plural 'you' (nom/acc pl)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "pan (sir / polite 'you' to a man)"
+                 :target-lemma "pan"
+                 :in-catalogue true
+                 :target-slug "pan"
+                 :note "Masculine counterpart of 'pani'."}]}
+
+ {:slug "wziąć"
+  :lemma "wziąć"
+  :rank 47
+  :summary "to take, to grab (single completed action) — perfective partner of brać; imperative weź"
+  :senses [{:pos :verb
+            :gloss "to take, to pick up, to bring along"
+            :when-to-use "Single completed act of taking an object, ordering food, or bringing something with you."
+            :patterns [{:polish "Weź parasol." :english "Take an umbrella."}
+                       {:polish "Wezmę kawę na wynos." :english "I'll take a coffee to go."}]}
+           {:pos :verb
+            :gloss "to get down to / tackle (reflexive 'wziąć się za')"
+            :when-to-use "Informal everyday expression for finally starting a task."
+            :patterns [{:polish "Muszę się wziąć za naukę." :english "I need to get down to studying."}]
+            :register "informal"}]
+  :grammar {:verb-aspect :perfective
+            :aspect-partner "brać (imperfective)"
+            :reflexive-note "With 'się za + accusative', means 'to get down to / start tackling a task'."
+            :government "Direct object in accusative (wziąć klucze); genitive when negated (nie wziąć pieniędzy)."
+            :structural-note "Stem shifts sharply across tenses: future 'wezmę / weźmie', imperative 'weź', past 'wziął / wzięła'."}
+  :pitfall "The infinitive is spelled 'wziąć' (never 'wziąść', a very common mistake even among native speakers). And 'wezmę' is future ('I will take'), not present."
+  :surface-forms [{:form "wziąć" :frequency 23000 :label "to take (perfective infinitive)"}
+                  {:form "weź" :frequency 19000 :label "take! / come on! (imperative 2nd sg)"}
+                  {:form "wziął" :frequency 14000 :label "he took (past masc sg)"}
+                  {:form "wzięła" :frequency 9500 :label "she took (past fem sg)"}
+                  {:form "wezmę" :frequency 11500 :label "I will take (future 1st sg)"}
+                  {:form "weźmie" :frequency 7800 :label "he / she will take (future 3rd sg)"}]
+  :connections [{:kind :aspect-partner
+                 :display "brać (to be taking / take regularly)"
+                 :target-lemma "brać"
+                 :in-catalogue true
+                 :target-slug "brać"
+                 :note "Imperfective partner for ongoing or habitual taking."}
+                {:kind :fixed-expression
+                 :display "wziąć udział w"
+                 :target-lemma "wziąć"
+                 :in-catalogue true
+                 :target-slug "wziąć"
+                 :note "High-frequency phrase meaning 'to take part in' (+ locative)."}]}
+
+ {:slug "znać"
+  :lemma "znać"
+  :rank 58
+  :summary "to know (a person, place, language, or subject) — imperfective verb; never used for 'that'-clauses"
+  :senses [{:pos :verb
+            :gloss "to know, to be familiar with (people, places, languages)"
+            :when-to-use "Always choose 'znać' when the object is a noun — someone you know, a city you've visited, or a language you speak."
+            :patterns [{:polish "Znam tego człowieka." :english "I know that person."}
+                       {:polish "Dobrze znam polski." :english "I know Polish well."}]}
+           {:pos :verb
+            :gloss "to know each other; to know one's way around (reflexive 'znać się')"
+            :when-to-use "'Znać się' means 'know each other'; 'znać się na + locative' means 'be knowledgeable about'."
+            :patterns [{:polish "Znamy się od lat." :english "We've known each other for years."}
+                       {:polish "On zna się na komputerach." :english "He knows a lot about computers."}]}]
+  :grammar {:verb-aspect :imperfective
+            :aspect-partner "poznać (to get to know / meet)"
+            :reflexive-note "'Znać się' = know each other; 'znać się na + locative' = be good at / knowledgeable about."
+            :government "Direct object in accusative (znać kogoś/coś), genitive when negated (nie znać odpowiedzi)."}
+  :pitfall "English uses one verb 'know' for both 'znać' and 'wiedzieć'. Remember: noun object → 'znać'; clause ('że / czy / gdzie') → 'wiedzieć'."
+  :surface-forms [{:form "znam" :frequency 21000 :label "I know (present 1st sg)"}
+                  {:form "znasz" :frequency 14000 :label "you know (present 2nd sg)"}
+                  {:form "zna" :frequency 13500 :label "he / she knows (present 3rd sg)"}
+                  {:form "znamy" :frequency 7400 :label "we know (present 1st pl)"}
+                  {:form "znać" :frequency 11000 :label "to know (infinitive)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "wiedzieć (to know a fact / clause)"
+                 :target-lemma "wiedzieć"
+                 :in-catalogue true
+                 :target-slug "wiedzieć"
+                 :note "Use 'wiedzieć' for facts and 'that/whether' clauses; use 'znać' for people, places, and nouns."}]}
+
+ {:slug "brać"
+  :lemma "brać"
+  :rank 61
+  :summary "to take (ongoing or repeated) — imperfective partner of wziąć; present stem bior-/bierz-"
+  :senses [{:pos :verb
+            :gloss "to take regularly or be taking right now"
+            :when-to-use "Used for habits (taking medicine, taking a bus), ongoing actions, and general offers."
+            :patterns [{:polish "Biorę prysznic." :english "I'm taking a shower."}
+                       {:polish "Codziennie biorę witaminy." :english "I take vitamins every day."}]}
+           {:pos :verb
+            :gloss "to come from / originate (reflexive 'brać się')"
+            :when-to-use "Common in questions asking where something comes from."
+            :patterns [{:polish "Skąd to się bierze?" :english "Where does that come from?"}]}]
+  :grammar {:verb-aspect :imperfective
+            :aspect-partner "wziąć (perfective)"
+            :reflexive-note "'Brać się za + acc' = get down to a task; 'skąd się bierze' = where does it come from."
+            :government "Direct object in accusative (brać leki); genitive when negated."
+            :structural-note "Present tense alternates stem vowel: biorę, bierzesz, bierze, bierzemy, bierzecie, biorą."}
+  :pitfall "Notice the completely different roots for the aspect pair: imperfective 'brać' vs perfective 'wziąć'."
+  :surface-forms [{:form "biorę" :frequency 11000 :label "I take / am taking (present 1st sg)"}
+                  {:form "bierze" :frequency 12500 :label "he / she takes (present 3rd sg)"}
+                  {:form "brać" :frequency 14000 :label "to take (imperfective infinitive)"}
+                  {:form "biorą" :frequency 6400 :label "they take (present 3rd pl)"}
+                  {:form "bierz" :frequency 5100 :label "take! (imperfective imperative)"}]
+  :connections [{:kind :aspect-partner
+                 :display "wziąć (to take — completed single act)"
+                 :target-lemma "wziąć"
+                 :in-catalogue true
+                 :target-slug "wziąć"
+                 :note "Perfective partner for a single completed act of taking."}]}
+
+ {:slug "człowiek"
+  :lemma "człowiek"
+  :rank 68
+  :summary "person, human being — masculine personal noun with completely different plural stem ludzie"
+  :senses [{:pos :noun
+            :gloss "person, human being"
+            :when-to-use "Everyday singular word for a person of any gender; in plural, Polish switches to 'ludzie' (people)."
+            :patterns [{:polish "dobry człowiek" :english "a good person"}
+                       {:polish "młodzi ludzie" :english "young people"}]}]
+  :grammar {:noun-gender :masculine-personal
+            :number-note "Suppletive plural: singular is 'człowiek' (genitive 'człowieka'), while plural is 'ludzie' (genitive 'ludzi', dative 'ludziom')."
+            :structural-note "Accusative singular equals genitive ('człowieka') because it is masculine personal."}
+  :pitfall "Never pluralize 'człowiek' as 'człowieki' — always use 'ludzie' for 'people' and 'ludzi' after numbers like 'pięć' ('pięciu ludzi')."
+  :surface-forms [{:form "człowiek" :frequency 28000 :label "person (nom sg)"}
+                  {:form "ludzie" :frequency 41000 :label "people (nom pl)"}
+                  {:form "ludzi" :frequency 37000 :label "people / of people (gen/acc pl)"}
+                  {:form "człowieka" :frequency 19000 :label "person (gen/acc sg)"}
+                  {:form "ludziom" :frequency 9400 :label "to people (dative pl)"}]
+  :connections []}
+
+ {:slug "okno"
+  :lemma "okno"
+  :rank 180
+  :summary "window — neuter noun with fleeting vowel e in genitive plural (okien)"
+  :senses [{:pos :noun
+            :gloss "window (in a building or vehicle)"
+            :when-to-use "Standard everyday word for a physical window; also used for computer or app windows."
+            :patterns [{:polish "Otwórz okno." :english "Open the window."}
+                       {:polish "Patrzę przez okno." :english "I am looking out the window."}]}]
+  :grammar {:noun-gender :neuter
+            :structural-note "Regular neuter -o noun in singular (okno, okna, oknie), with a fleeting 'e' in genitive plural: 'okien' ('dużo okien' = many windows)."}
+  :pitfall "Genitive plural inserts a fleeting 'e' to break the consonant cluster: 'okien', never 'okn'."
+  :surface-forms [{:form "okno" :frequency 14200 :label "window (nom/acc sg)"}
+                  {:form "okna" :frequency 11800 :label "of the window (gen sg) / windows (nom/acc pl)"}
+                  {:form "oknie" :frequency 6100 :label "in / at the window (loc sg)"}
+                  {:form "okien" :frequency 4300 :label "of windows (gen pl)"}]
+  :connections []}
+
+ {:slug "bać-się"
+  :lemma "bać się"
+  :rank 195
+  :summary "to be afraid of, to fear — obligatory reflexive verb governing the genitive case"
+  :senses [{:pos :verb
+            :gloss "to be afraid of, to worry about"
+            :when-to-use "Used for fears and worries; always keeps 'się' and puts whatever you fear into the genitive case."
+            :patterns [{:polish "Boję się ciemności." :english "I am afraid of the dark."}
+                       {:polish "Nie bój się!" :english "Don't be afraid!"}]}]
+  :grammar {:verb-aspect :imperfective
+            :reflexive-note "Obligatory reflexive: 'bać' never occurs without 'się'."
+            :government "Governs genitive case for the thing feared ('bać się psa', 'bać się egzaminu') or an infinitive / 'że'-clause."
+            :structural-note "Present stem changes to boj-/bo-: boję się, boisz się, boi się, boją się; imperative 'bój się'."}
+  :pitfall "Put the noun after 'bać się' in the genitive, not accusative ('Boję się pająków', not 'pająki')."
+  :surface-forms [{:form "boję" :frequency 9800 :label "I am afraid (present 1st sg, with 'się')"}
+                  {:form "boi" :frequency 7600 :label "he / she is afraid (present 3rd sg, with 'się')"}
+                  {:form "bój" :frequency 4800 :label "be afraid (imperative, usually 'nie bój się')"}
+                  {:form "bał" :frequency 5200 :label "he was afraid (past masc sg, with 'się')"}
+                  {:form "bać" :frequency 6900 :label "to be afraid (infinitive, with 'się')"}]
+  :connections []}
+
+ {:slug "drzwi"
+  :lemma "drzwi"
+  :rank 215
+  :summary "door — plural-only noun (plurale tantum); even one single door takes plural verbs and adjectives"
+  :senses [{:pos :noun
+            :gloss "door, doorway"
+            :when-to-use "Refers to either one door or several doors, always using plural grammar."
+            :patterns [{:polish "Zamknij drzwi." :english "Close the door."}
+                       {:polish "Drzwi są otwarte." :english "The door is open."}]}]
+  :grammar {:noun-gender :feminine
+            :number-note "Plural-only (plurale tantum): has no singular form. Always takes plural verbs ('drzwi są') and non-masculine-personal plural adjectives ('otwarte drzwi')."
+            :structural-note "To count doors explicitly, Polish uses collective numerals ('dwoje drzwi' = two doors)."}
+  :pitfall "Even when talking about one single door, say 'Drzwi są zamknięte' (plural), never 'Drzwi jest zamknięte'."
+  :surface-forms [{:form "drzwi" :frequency 18500 :label "door / doors (nom/gen/acc pl)"}
+                  {:form "drzwiach" :frequency 4200 :label "in / at the door (locative pl)"}
+                  {:form "drzwiami" :frequency 2900 :label "with / behind the door (instrumental pl)"}]
+  :connections []}
+
+ {:slug "pies"
+  :lemma "pies"
+  :rank 312
+  :summary "dog — masculine animate noun (accusative equals genitive: psa) with fleeting vowel e"
+  :senses [{:pos :noun
+            :gloss "dog"
+            :when-to-use "Standard everyday word for a dog of any breed."
+            :patterns [{:polish "Mam dużego psa." :english "I have a big dog."}
+                       {:polish "Idę z psem na spacer." :english "I'm going for a walk with the dog."}]}]
+  :grammar {:noun-gender :masculine-animate
+            :structural-note "Because 'pies' is masculine animate, its accusative singular matches its genitive ('widzę psa', NOT 'widzę pies'). The 'e' disappears in every inflected form (psa, psu, psem, psy)."}
+  :pitfall "Remember the fleeting 'e': say 'psa' and 'psem', never 'piesa' or 'piesem'."
+  :surface-forms [{:form "psa" :frequency 9400 :label "dog (gen/acc sg)"}
+                  {:form "pies" :frequency 8800 :label "dog (nom sg)"}
+                  {:form "psy" :frequency 5100 :label "dogs (nom/acc pl)"}
+                  {:form "psem" :frequency 3700 :label "with the dog (instrumental sg)"}
+                  {:form "psów" :frequency 2900 :label "of dogs (genitive pl)"}]
+  :connections [{:kind :fixed-expression
+                 :display "pogoda pod psem"
+                 :target-lemma "pies"
+                 :in-catalogue true
+                 :target-slug "pies"
+                 :note "Colloquial idiom meaning 'awful / miserable weather'."}]}
+
+ {:slug "stół"
+  :lemma "stół"
+  :rank 340
+  :summary "table — masculine inanimate noun (accusative equals nominative: stół) with ó → o vowel shift"
+  :senses [{:pos :noun
+            :gloss "table"
+            :when-to-use "Furniture table for eating, working, or playing games."
+            :patterns [{:polish "Książka leży na stole." :english "The book is lying on the table."}
+                       {:polish "Kupiliśmy nowy stół." :english "We bought a new table."}]}]
+  :grammar {:noun-gender :masculine-inanimate
+            :structural-note "As a masculine inanimate noun, accusative singular equals nominative ('widzę stół'). In inflected forms 'ó' changes to 'o' and 'ł' softens to 'l' in locative: 'stołu', 'na stole', 'stoły'."}
+  :pitfall "Locative singular changes both vowel and consonant: 'stół' → 'na stole' (never 'na stółe')."
+  :surface-forms [{:form "stole" :frequency 6400 :label "on the table (locative sg)"}
+                  {:form "stół" :frequency 5800 :label "table (nom/acc sg)"}
+                  {:form "stołu" :frequency 5200 :label "of the table (genitive sg)"}
+                  {:form "stoły" :frequency 2100 :label "tables (nom/acc pl)"}]
+  :connections []}
+
+ {:slug "muzyka"
+  :lemma "muzyka"
+  :rank 410
+  :summary "music — feminine uncountable noun with irregular stress on the first syllable (MU-zy-ka)"
+  :senses [{:pos :noun
+            :gloss "music"
+            :when-to-use "Everyday uncountable noun for music of all genres."
+            :patterns [{:polish "Słucham muzyki." :english "I'm listening to music."}
+                       {:polish "Lubię polską muzykę." :english "I like Polish music."}]}]
+  :grammar {:noun-gender :feminine
+            :number-note "Uncountable in everyday usage (no plural 'musics')."
+            :structural-note "After 'słuchać' (to listen to), use genitive 'muzyki'; after 'lubić' (to like), use accusative 'muzykę'."}
+  :pitfall "Irregular pronunciation stress: unlike normal Polish penultimate stress, 'muzyka' is stressed on the FIRST syllable — MU-zy-ka (not mu-ZY-ka)."
+  :surface-forms [{:form "muzyki" :frequency 8200 :label "of music / listening to music (gen sg)"}
+                  {:form "muzyka" :frequency 7900 :label "music (nom sg)"}
+                  {:form "muzykę" :frequency 5600 :label "music (acc sg)"}
+                  {:form "muzyką" :frequency 2400 :label "with music (instr sg)"}
+                  {:form "muzyce" :frequency 2100 :label "in / about music (dat/loc sg)"}]
+  :connections []}
+
+ {:slug "żółty"
+  :lemma "żółty"
+  :rank 485
+  :summary "yellow — regular colour adjective agreeing with the noun in gender, number, and case"
+  :senses [{:pos :adjective
+            :gloss "yellow"
+            :when-to-use "Basic colour adjective for objects, traffic lights, and clothing."
+            :patterns [{:polish "żółte światło" :english "yellow / amber traffic light"}
+                       {:polish "żółta kurtka" :english "yellow jacket"}]}]
+  :grammar {:structural-note "Standard hard-stem adjective: żółty (masc), żółta (fem), żółte (neut / non-masc-personal pl), żółci (masc personal pl)."}
+  :pitfall "Remember the spelling with three Polish diacritics (ż, ó, ł) — 'żółty' is pronounced roughly 'ZHOW-tih'."
+  :surface-forms [{:form "żółty" :frequency 3200 :label "yellow (masc nom sg)"}
+                  {:form "żółte" :frequency 2900 :label "yellow (neut sg / non-masc-personal pl)"}
+                  {:form "żółta" :frequency 2100 :label "yellow (fem nom sg)"}
+                  {:form "żółtym" :frequency 1800 :label "in/with yellow (masc/neut instr/loc sg)"}]
+  :connections []}
+
+ {:slug "aktualny"
+  :lemma "aktualny"
+  :rank 620
+  :summary "current, up-to-date, still valid — adjective; classic false friend (does NOT mean 'actual')"
+  :senses [{:pos :adjective
+            :gloss "current, up-to-date, still valid"
+            :when-to-use "Used for schedules, offers, prices, news, or plans that still apply right now."
+            :patterns [{:polish "Czy oferta jest jeszcze aktualna?" :english "Is the offer still valid?"}
+                       {:polish "aktualny rozkład jazdy" :english "current timetable"}]}]
+  :grammar {:structural-note "Standard adjective agreeing with its noun (aktualny, aktualna, aktualne); adverb form is 'aktualnie' (currently)."}
+  :pitfall "False friend for English speakers: 'aktualny' means 'current / up-to-date', NEVER 'actual / real'. For English 'actual', use 'rzeczywisty' or 'faktyczny'."
+  :surface-forms [{:form "aktualne" :frequency 4100 :label "current / still valid (neut sg / pl)"}
+                  {:form "aktualny" :frequency 3600 :label "current (masc nom sg)"}
+                  {:form "aktualna" :frequency 2900 :label "current / still valid (fem nom sg)"}
+                  {:form "aktualnych" :frequency 2200 :label "of current (gen/loc pl)"}]
+  :connections [{:kind :confusable-contrast
+                 :display "rzeczywisty (actual / real)"
+                 :target-lemma "rzeczywisty"
+                 :in-catalogue false
+                 :note "Use 'rzeczywisty' or 'faktyczny' when you mean English 'actual' rather than 'current'."}]}]

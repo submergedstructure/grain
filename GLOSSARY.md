@@ -1,0 +1,32 @@
+# Domain Glossary
+
+Plain-English ubiquitous language for this application. Behavioural rules,
+attributes, and invariants live exclusively in `app.allium`.
+
+## Language
+
+**Learner**:
+A person using the application to study Polish; every visitor to the
+application is treated as a learner.
+_Avoid_: User, student
+
+**Lemma**:
+A canonical Polish dictionary headword representing a family of inflected word
+forms (for example, `być`).
+_Avoid_: Root, base word, term
+
+**Surface Form**:
+A concrete inflected or variant spelling of a **Lemma** as it appears in Polish
+text (for example, `jest`, `byłem`).
+_Avoid_: Token, inflection, variant
+
+**Lemma Profile**:
+The learner-facing structured explanation of a **Lemma**'s meanings, Polish
+grammar cues, everyday usage patterns, top **Surface Forms**, and related
+**Lemmas**.
+_Avoid_: Dictionary entry, word card, lexicon record
+
+**Sense**:
+One distinct everyday meaning and grammatical role of a **Lemma** under a
+specific part of speech.
+_Avoid_: Translation, gloss, definition

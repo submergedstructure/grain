@@ -3,6 +3,7 @@
         poly/email-mailpit {:local/root "../../components/email-mailpit"}
         poly/email-ses {:local/root "../../components/email-ses"}
         poly/jwt {:local/root "../../components/jwt"}
+        poly/lemma-service {:local/root "../../components/lemma-service"}
         poly/status-service {:local/root "../../components/status-service"}
         poly/ui-agent {:local/root "../../components/ui-agent"}
         poly/ui-agent-sdk {:local/root "../../components/ui-agent-sdk"}

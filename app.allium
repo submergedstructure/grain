@@ -71,17 +71,17 @@ rule ProvisionAccount {
 }
 
 rule RequestLink {
-    when: VisitorRequestsLink(visitor, email)
+    when: LearnerRequestsLink(learner, email)
     let account = Account{email: email}
     requires: exists account
     requires: account.active
     ensures: SignInLink.created(account: account, expires_at: now + 30.minutes, used: false)
     @guidance
-        -- Deliver to the registered address. Every visitor sees the same acknowledgement.
+        -- Deliver to the registered address. Every learner sees the same acknowledgement.
 }
 
 rule VerifyLink {
-    when: VisitorPresentsLink(visitor, link)
+    when: LearnerPresentsLink(learner, link)
     requires: link.account.active
     requires: not link.used
     requires: now < link.expires_at
@@ -93,14 +93,14 @@ rule VerifyLink {
 }
 
 rule Logout {
-    when: AuthenticatedUserSignsOut(visitor, account)
+    when: AuthenticatedLearnerSignsOut(learner, account)
     ensures: account.session_version = account.session_version + 1
     @guidance
         -- Clear the browser cookie. Earlier sessions and links cease to authenticate.
 }
 
 actor Operator {}
-actor Visitor {}
+actor Learner {}
 
 surface OperatorProvisioning {
     facing operator: Operator
@@ -110,17 +110,201 @@ surface OperatorProvisioning {
 }
 
 surface BrowserAuthentication {
-    facing visitor: Visitor
+    facing learner: Learner
     provides:
-        VisitorRequestsLink(visitor, email)
-        VisitorPresentsLink(visitor, link)
-        AuthenticatedUserSignsOut(visitor, account)
+        LearnerRequestsLink(learner, email)
+        LearnerPresentsLink(learner, link)
+        AuthenticatedLearnerSignsOut(learner, account)
 }
 
 rule DeactivateAccount {
     when: OperatorDeactivatesAccount(operator, account)
     requires: account.active
     ensures: account.active = false
+}
+
+-- Polish lemma reference and lookup
+
+config {
+    lemma_catalogue_page_size: Integer = 50
+}
+
+enum LearnerPos {
+    verb | noun | adjective | adverb | preposition | pronoun | conjunction | particle | numeral | interjection | expression
+}
+
+enum VerbAspect {
+    imperfective | perfective | biaspectual
+}
+
+enum NounGender {
+    masculine_personal | masculine_animate | masculine_inanimate | feminine | neuter
+}
+
+enum ConnectionKind {
+    aspect_partner | confusable_contrast | fixed_expression
+}
+
+value UsagePattern {
+    polish: String
+    english: String
+}
+
+value Sense {
+    pos: LearnerPos
+    gloss: String
+    when_to_use: String
+    patterns: List<UsagePattern>
+    register: String?
+}
+
+value GrammarEssentials {
+    verb_aspect: VerbAspect?
+    aspect_partner: String?
+    reflexive_note: String?
+    government: String?
+    noun_gender: NounGender?
+    number_note: String?
+    structural_note: String?
+}
+
+value SurfaceForm {
+    form: String
+    frequency: Integer
+    label: String
+}
+
+value LemmaConnection {
+    kind: ConnectionKind
+    display: String
+    target_lemma: String
+    in_catalogue: Boolean
+    target_slug: String?
+    note: String?
+}
+
+entity LemmaProfile {
+    slug: String
+    lemma: String
+    rank: Integer
+    summary: String
+    senses: List<Sense>
+    grammar: GrammarEssentials
+    pitfall: String?
+    surface_forms: List<SurfaceForm>
+    connections: List<LemmaConnection>
+    active: Boolean
+}
+
+contract LemmaCatalogueQuality {
+    @invariant OriginalLearnerContent
+        -- Every Lemma Profile provides original plain-English A1-B2 learner content
+        -- without FreeDict text or IPA pronunciation fields. Senses are grouped by
+        -- meaningful learner parts of speech and ordered by everyday usefulness,
+        -- suppressing obscure homograph noise. Each sense carries a concise English
+        -- gloss, a plain-English usage cue, 1-2 everyday Polish patterns with English
+        -- glosses, and an optional register label omitted when neutral.
+
+    @invariant GrammarAndForms
+        -- Every Lemma Profile includes POS-tailored Polish grammar essentials, an
+        -- optional English-speaker pitfall or stress note shown only when helpful,
+        -- 3-6 top corpus Surface Forms with plain-English labels, and optional
+        -- structured cross-Lemma connections that explicitly identify each target
+        -- Lemma and whether it belongs to the catalogue.
+
+    @invariant ProgressivePresentation
+        -- Browse and search results display each Lemma's compact glanceable summary
+        -- (primary everyday meaning plus key grammar or register cue). Opening a
+        -- Lemma Profile displays the summary at the top followed by full senses,
+        -- grammar essentials, surface forms, pitfalls and cross-Lemma connections.
+}
+
+contract LemmaLookupAndRanking {
+    @invariant PublicAccess
+        -- Any Learner can browse, search and open Lemma Profiles without signing in.
+
+    @invariant RankedBrowse
+        -- Browsing lists active Lemma Profiles ordered by ascending everyday frequency
+        -- rank in pages of config.lemma_catalogue_page_size entries.
+
+    @invariant MultiMatchSearch
+        -- Searching matches case-insensitively and Polish-diacritic-insensitively
+        -- across Lemma headwords, Surface Forms and English glosses. Ambiguous Surface
+        -- Forms return every matching Lemma ranked by exact Lemma match, then exact
+        -- Surface Form match, then Lemma or Surface Form prefix match, then English
+        -- gloss match, with everyday frequency rank breaking ties. Unmatched lookups
+        -- return a clear empty state.
+
+    @invariant DirectStableProfileUrl
+        -- Each active Lemma Profile has a direct stable URL derived from its slug.
+        -- Unknown or retired slugs render a clear not-found state.
+}
+
+rule PublishLemmaProfile {
+    when: OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, grammar, pitfall, surface_forms, connections)
+    let existing = LemmaProfile{slug: slug}
+    requires: rank >= 1
+    ensures:
+        if exists existing:
+            existing.lemma = lemma
+            existing.rank = rank
+            existing.summary = summary
+            existing.senses = senses
+            existing.grammar = grammar
+            existing.pitfall = pitfall
+            existing.surface_forms = surface_forms
+            existing.connections = connections
+            existing.active = true
+        else:
+            LemmaProfile.created(
+                slug: slug,
+                lemma: lemma,
+                rank: rank,
+                summary: summary,
+                senses: senses,
+                grammar: grammar,
+                pitfall: pitfall,
+                surface_forms: surface_forms,
+                connections: connections,
+                active: true
+            )
+    @guidance
+        -- Operator loads or refreshes validated Lemma Profiles into the read-only
+        -- learner catalogue.
+}
+
+rule RetireLemmaProfile {
+    when: OperatorRetiresLemmaProfile(operator, profile)
+    requires: profile.active
+    ensures: profile.active = false
+    @guidance
+        -- Retiring hides a Lemma Profile from Learner browse, search and direct URLs
+        -- while preserving event history.
+}
+
+surface OperatorCatalogueManagement {
+    facing operator: Operator
+    provides:
+        OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, grammar, pitfall, surface_forms, connections)
+        OperatorRetiresLemmaProfile(operator, profile)
+}
+
+surface LearnerLemmaReference {
+    facing learner: Learner
+    exposes:
+        for profile in LemmaProfiles where profile.active:
+            profile.slug
+            profile.lemma
+            profile.rank
+            profile.summary
+            profile.senses
+            profile.grammar
+            profile.pitfall
+            profile.surface_forms
+            profile.connections
+    @guarantee PublicUnauthenticatedLookup
+        -- Every Learner can browse ranked lemmas, search by Lemma, Surface Form or
+        -- English gloss, and inspect any active Lemma Profile without signing in.
 }
 
 -- Repository conventions

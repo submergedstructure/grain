@@ -1,0 +1,342 @@
+(ns app.lemma-service.core.logic
+  (:require [ai.obney.grain.event-store-v3.interface :as es]
+            [clojure.set :as set]
+            [clojure.string :as str]
+            [malli.core :as m]
+            [malli.error :as me]
+            [app.lemma-service.core.events :as events]
+            [app.lemma-service.interface.schemas :as s])
+  (:import java.nio.charset.StandardCharsets
+           java.text.Normalizer
+           java.text.Normalizer$Form
+           java.util.Locale
+           java.util.UUID))
+
+;; --- Text Normalization & Slugs ---
+
+(def default-page-size
+  "Default number of Lemma entries per browse or search page."
+  50)
+
+(defn fold-polish
+  "Normalize Polish or English text for case- and diacritic-insensitive lookup."
+  [text]
+  (when (string? text)
+    (let [lowered (.toLowerCase (.strip ^String text) Locale/ROOT)
+          unstroked (-> lowered
+                        (str/replace "ł" "l")
+                        (str/replace "ß" "ss"))
+          decomposed (Normalizer/normalize unstroked Normalizer$Form/NFD)
+          stripped (str/replace decomposed #"\p{InCombiningDiacriticalMarks}+" "")]
+      (-> stripped
+          (str/replace #"\s+" " ")
+          str/trim))))
+
+(defn lemma->slug
+  "Derive a deterministic stable URL slug from a Polish Lemma headword."
+  [lemma]
+  (-> (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
+      (str/replace #"/" "-")
+      (str/replace #"\s+" "-")))
+
+(defn slug-tag
+  "Build the Grain UUID event tag identifying a Lemma Profile by slug."
+  [slug]
+  [:lemma (UUID/nameUUIDFromBytes (.getBytes ^String slug StandardCharsets/UTF_8))])
+
+(defn disambiguate-slugs
+  "Assign unique deterministic slugs across a sequence of profile maps sorted by rank."
+  [profiles]
+  (let [ordered (sort-by (juxt :rank :lemma) profiles)]
+    (first
+     (reduce
+      (fn [[acc counts] profile]
+        (let [base (or (:slug profile) (lemma->slug (:lemma profile)))
+              seen (get counts base 0)
+              resolved (if (zero? seen) base (str base "-" (inc seen)))]
+          [(conj acc (assoc profile :slug resolved))
+           (assoc counts base (inc seen))]))
+      [[] {}]
+      ordered))))
+
+;; --- Projection Folding & Events ---
+
+(defn build-search-text
+  "Build a single diacritic-folded search text covering headword, forms, senses and connections."
+  [{:keys [lemma summary senses surface-forms connections]}]
+  (->> (concat
+        [lemma summary]
+        (map :form surface-forms)
+        (mapcat (fn [{:keys [gloss when-to-use patterns]}]
+                  (concat [gloss when-to-use]
+                          (mapcat (juxt :polish :english) patterns)))
+                senses)
+        (mapcat (juxt :display :target-lemma) connections))
+       (keep fold-polish)
+       (remove str/blank?)
+       (str/join " ")))
+
+(defn profile-state
+  "Pure keyed read-model reducer folding lemma publication and retirement events."
+  [state event]
+  (assoc
+   (case (:event/type event)
+     :lemma/profile-published
+     (let [connections (vec (or (:connections event) []))
+           base (cond-> {:slug (:slug event)
+                         :lemma (:lemma event)
+                         :rank (:rank event)
+                         :summary (:summary event)
+                         :senses (vec (:senses event))
+                         :grammar (:grammar event)
+                         :surface-forms (vec (:surface-forms event))
+                         :connections connections
+                         :active true
+                         :folded-lemma (fold-polish (:lemma event))
+                         :search-text (build-search-text event)}
+                  (some? (:pitfall event)) (assoc :pitfall (:pitfall event)))]
+       base)
+
+     :lemma/profile-retired
+     (assoc state :active false))
+   :revision (:event/id event)))
+
+(defn clean-profile-payload
+  "Strip command envelope keys and normalize optional collections for event emission."
+  [command]
+  (cond-> (select-keys command [:slug :lemma :rank :summary :senses :grammar :surface-forms])
+    (some? (:pitfall command)) (assoc :pitfall (:pitfall command))
+    (contains? command :connections) (assoc :connections (vec (or (:connections command) [])))))
+
+(defn transition
+  "Build an event-store command result with CAS protection on the Lemma Profile's revision."
+  [state event-type body]
+  (let [tag (slug-tag (:slug body))]
+    {:command-result/events [(es/->event {:type event-type :tags #{tag} :body body})]
+     :command-result/cas {:types events/types :tags #{tag} :reverse? true :limit 1
+                          :predicate-fn (fn [history]
+                                          (= (:revision state)
+                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}}))
+
+;; --- Search Matching & Ranking ---
+
+(defn- gloss-segments [gloss]
+  (->> (str/split (or (fold-polish gloss) "") #"[,;/()]")
+       (map str/trim)
+       (remove str/blank?)))
+
+(defn- gloss-words [gloss]
+  (->> (str/split (or (fold-polish gloss) "") #"[^a-z0-9'-]+")
+       (remove str/blank?)))
+
+(defn match-profile
+  "Evaluate whether a folded query matches a Lemma Profile and compute its ranking tier."
+  [folded-q profile]
+  (when (and (seq folded-q) (:active profile))
+    (let [q-len (count folded-q)
+          folded-lemma (:folded-lemma profile)
+          surface-forms (:surface-forms profile)
+          folded-forms (mapv (fn [sf] (assoc sf :folded (fold-polish (:form sf)))) surface-forms)
+          exact-forms (vec (keep #(when (= folded-q (:folded %)) (:form %)) folded-forms))
+          prefix-forms (when (>= q-len 2)
+                         (vec (keep #(when (str/starts-with? (:folded %) folded-q) (:form %)) folded-forms)))
+          substr-forms (when (>= q-len 3)
+                         (vec (keep #(when (str/includes? (:folded %) folded-q) (:form %)) folded-forms)))
+          senses (:senses profile)
+          glosses (map :gloss senses)
+          exact-gloss? (boolean
+                        (some (fn [g]
+                                (or (some #(= folded-q %) (gloss-segments g))
+                                    (some #(= folded-q %) (gloss-words g))))
+                              glosses))
+          prefix-gloss? (boolean
+                         (and (>= q-len 3)
+                              (some (fn [g]
+                                      (some #(str/starts-with? % folded-q) (gloss-words g)))
+                                    glosses)))
+          substr-gloss? (boolean
+                         (and (>= q-len 3)
+                              (some #(str/includes? (fold-polish %) folded-q) glosses)))
+          lemma-exact? (= folded-q folded-lemma)
+          lemma-prefix? (and (>= q-len 2) (str/starts-with? folded-lemma folded-q))
+          lemma-substr? (and (>= q-len 3) (str/includes? folded-lemma folded-q))
+          [tier reason matched-forms]
+          (cond
+            lemma-exact? [0 :exact-lemma exact-forms]
+            (seq exact-forms) [1 :exact-surface-form exact-forms]
+            lemma-prefix? [2 :lemma-prefix (or prefix-forms [])]
+            (seq prefix-forms) [3 :surface-form-prefix prefix-forms]
+            exact-gloss? [4 :english-gloss []]
+            (or prefix-gloss? substr-gloss?) [5 :english-gloss []]
+            (or lemma-substr? (seq substr-forms)) [6 :substring (or substr-forms [])]
+            :else nil)]
+      (when (some? tier)
+        {:tier tier
+         :reason reason
+         :matched-forms matched-forms
+         :profile profile}))))
+
+(defn glanceable-entry
+  "Project a full Lemma Profile into its compact glanceable summary for browse and search lists."
+  ([profile] (glanceable-entry profile nil nil))
+  ([profile match-reason matched-forms]
+   (cond-> {:slug (:slug profile)
+            :lemma (:lemma profile)
+            :rank (:rank profile)
+            :summary (:summary profile)
+            :primary-pos (some-> profile :senses first :pos)
+            :top-forms (vec (take 4 (map :form (:surface-forms profile))))}
+     match-reason (assoc :match-reason match-reason)
+     (seq matched-forms) (assoc :matched-forms (vec (distinct matched-forms))))))
+
+(defn paginate-entries
+  "Slice an ordered sequence of entries into a bounded page result map."
+  [entries page limit]
+  (let [safe-limit (max 1 (min 100 (or limit default-page-size)))
+        total (count entries)
+        total-pages (max 1 (long (Math/ceil (/ (double total) safe-limit))))
+        safe-page (min total-pages (max 1 (or page 1)))
+        offset (* (dec safe-page) safe-limit)
+        page-items (vec (take safe-limit (drop offset entries)))]
+    {:entries page-items
+     :total total
+     :total-pages total-pages
+     :page safe-page
+     :page-size safe-limit}))
+
+(defn rank-search-matches
+  "Match, rank and paginate Lemma Profiles for a learner lookup query."
+  [raw-query profiles page limit]
+  (let [folded-q (fold-polish raw-query)
+        matches (->> profiles
+                     (keep #(match-profile folded-q %))
+                     (sort-by (fn [{:keys [tier profile]}]
+                                [tier (:rank profile) (:slug profile)]))
+                     (mapv (fn [{:keys [reason matched-forms profile]}]
+                             (glanceable-entry profile reason matched-forms))))]
+    (assoc (paginate-entries matches page limit)
+           :query (str/trim (or raw-query "")))))
+
+(defn browse-page-result
+  "Convert a keyed read-model page into a glanceable browse result map."
+  [{:keys [entries total total-pages page page-size]}]
+  {:entries (mapv #(glanceable-entry (:value %)) entries)
+   :total total
+   :total-pages (max 1 (or total-pages 1))
+   :page (or page 1)
+   :page-size (or page-size default-page-size)
+   :query ""})
+
+;; --- Profile Grouping & Presentation Helpers ---
+
+(defn group-senses-by-pos
+  "Group ordered learner senses by part of speech while preserving first-seen POS priority."
+  [senses]
+  (let [pos-order (reduce (fn [order {:keys [pos]}]
+                            (if (some #{pos} order) order (conj order pos)))
+                          []
+                          senses)
+        grouped (group-by :pos senses)]
+    (mapv (fn [pos] {:pos pos :senses (vec (get grouped pos))}) pos-order)))
+
+(defn group-connections-by-kind
+  "Group structured cross-Lemma connections by kind in learner display order."
+  [connections]
+  (let [grouped (group-by :kind connections)]
+    (->> [:aspect-partner :confusable-contrast :fixed-expression]
+         (keep (fn [kind]
+                 (when-let [items (seq (get grouped kind))]
+                   {:kind kind :items (vec items)})))
+         vec)))
+
+;; --- Operator Import & Validation Helpers ---
+
+(defn parse-tsv-lemmas
+  "Extract unique ordered Polish lemma headwords from a TSV file while discarding translation columns."
+  [tsv-text]
+  (let [lines (->> (str/split-lines (or tsv-text ""))
+                   (map str/trim)
+                   (remove str/blank?))
+        header (some-> (first lines) (str/split #"\t"))
+        header-idx (when (seq header)
+                     (first (keep-indexed
+                             (fn [idx col]
+                               (when (contains? #{"lemma" "headword" "polish" "word"}
+                                                (.toLowerCase (str/trim col) Locale/ROOT))
+                                 idx))
+                             header)))
+        data-lines (if (some? header-idx) (rest lines) lines)
+        col-idx (or header-idx 0)]
+    (->> data-lines
+         (keep (fn [line]
+                 (let [cols (str/split line #"\t" -1)
+                       raw (nth cols col-idx nil)]
+                   (when (and raw (not (str/blank? raw)))
+                     (str/trim raw)))))
+         distinct
+         vec)))
+
+(defn link-catalogue-connections
+  "Resolve each connection's :in-catalogue and :target-slug against the set of published profiles."
+  [profiles]
+  (let [by-lemma (reduce (fn [acc {:keys [lemma slug]}]
+                           (let [k (lemma->slug lemma)]
+                             (if (contains? acc k) acc (assoc acc k slug))))
+                         {}
+                         profiles)
+        valid-slugs (set (map :slug profiles))]
+    (mapv
+     (fn [profile]
+       (if-let [connections (seq (:connections profile))]
+         (assoc profile :connections
+                (mapv (fn [{:keys [target-lemma target-slug] :as conn}]
+                        (let [resolved (cond
+                                         (and target-slug (contains? valid-slugs target-slug)) target-slug
+                                         :else (get by-lemma (lemma->slug target-lemma)))]
+                          (if resolved
+                            (assoc conn :in-catalogue true :target-slug resolved)
+                            (-> conn
+                                (assoc :in-catalogue false)
+                                (dissoc :target-slug)))))
+                      connections))
+         profile))
+     profiles)))
+
+(defn validate-catalogue-entries
+  "Validate a batch of Lemma Profile maps before Operator import, returning {:valid? bool :errors [...]}."
+  [entries]
+  (let [schema-errors
+        (vec
+         (keep-indexed
+          (fn [idx entry]
+            (when-not (m/validate s/profile-payload entry)
+              {:index idx
+               :slug (:slug entry)
+               :lemma (:lemma entry)
+               :explain (me/humanize (m/explain s/profile-payload entry))}))
+          entries))
+        duplicate-slugs
+        (->> (frequencies (keep :slug entries))
+             (keep (fn [[slug n]] (when (> n 1) {:duplicate-slug slug :count n})))
+             vec)
+        slug-set (set (keep :slug entries))
+        dangling-links
+        (vec
+         (for [{:keys [slug connections]} entries
+               {:keys [target-lemma in-catalogue target-slug]} connections
+               :when (and in-catalogue (not (contains? slug-set target-slug)))]
+           {:slug slug
+            :target-lemma target-lemma
+            :missing-target-slug target-slug}))
+        errors (vec (concat schema-errors duplicate-slugs dangling-links))]
+    {:valid? (empty? errors)
+     :count (count entries)
+     :errors errors}))
+
+(defn catalogue-diff
+  "Compute which profiles to publish and which retired slugs to deactivate during a catalogue refresh."
+  [existing-active-slugs incoming-entries]
+  (let [incoming-slugs (set (map :slug incoming-entries))
+        retire (vec (sort (set/difference (set existing-active-slugs) incoming-slugs)))]
+    {:publish (vec incoming-entries)
+     :retire retire}))
