@@ -18,10 +18,23 @@
   (logic/profile-state state event))
 
 (defn profile
-  "Look up an active Lemma Profile by slug."
+  "Look up an active Lemma Profile by slug with live-resolved cross-Lemma connections."
   [ctx slug]
   (when (and (string? slug) (seq slug))
-    (rmp/value ctx :lemma/profiles slug)))
+    (rmp/read-session ctx [:lemma/profiles]
+      (fn [session]
+        (when-let [p (rmp/value session :lemma/profiles slug)]
+          (assoc p :connections
+                 (logic/resolve-connections
+                  (:connections p)
+                  #(rmp/value session :lemma/profiles %)
+                  (:slug p))))))))
+
+(defn glance
+  "Look up a compact contextual glanceable summary for an active Lemma Profile by slug."
+  [ctx slug]
+  (when-let [p (profile ctx slug)]
+    (logic/contextual-glance p)))
 
 (defn profile-record
   "Look up the raw reducer state for a Lemma Profile including retired entries."

@@ -12,10 +12,15 @@
    :grain.event-model/produces #{:lemma/profile-published}}
   "Publish or refresh a validated Polish Lemma Profile in the learner catalogue."
   [{:keys [command] :as ctx}]
-  (let [existing (reads/profile-record ctx (:slug command))
-        payload (logic/clean-profile-payload command)]
-    (assoc (logic/transition existing :lemma/profile-published payload)
-           :command/result {:slug (:slug payload) :lemma (:lemma payload)})))
+  (let [payload (logic/clean-profile-payload command)
+        self-links (logic/self-referential-connections payload)]
+    (if (seq self-links)
+      {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+       :cognitect.anomalies/message "Cross-Lemma connections cannot reference the Lemma Profile itself."
+       :lemma/self-connections self-links}
+      (let [existing (reads/profile-record ctx (:slug payload))]
+        (assoc (logic/transition existing :lemma/profile-published payload)
+               :command/result {:slug (:slug payload) :lemma (:lemma payload)})))))
 
 (defcommand :lemma retire-profile
   {:authorized? (constantly false)

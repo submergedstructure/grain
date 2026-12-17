@@ -1,18 +1,23 @@
 [{:slug "być"
   :lemma "być"
   :rank 1
-  :summary "to be — essential linking and auxiliary verb; takes instrumental case for professions and roles"
+  :summary "to be — essential linking and auxiliary verb; instrumental for roles ('jest lekarzem'), nominative after 'to jest'"
   :senses [{:pos :verb
             :gloss "to be (identity, state, location)"
             :when-to-use "Core everyday verb for saying who or what someone is, how something feels, or where it is."
             :patterns [{:polish "Jestem w domu." :english "I am at home."}
                        {:polish "Ona jest lekarzem." :english "She is a doctor."}]}
            {:pos :verb
+            :gloss "this is / these are (identifying with 'to jest / to są')"
+            :when-to-use "Used with 'to' to ask what something is or introduce people and things; unlike subject + 'być', the noun stays in the nominative case."
+            :patterns [{:polish "Co to jest?" :english "What is this?"}
+                       {:polish "To jest książka." :english "This is a book."}]}
+           {:pos :verb
             :gloss "to exist; to happen"
             :when-to-use "Used in statements about existence or scheduled events; negative 'there is no' uses 'nie ma' instead of 'nie jest'."
             :patterns [{:polish "Jutro będzie spotkanie." :english "There will be a meeting tomorrow."}]}]
   :grammar {:verb-aspect :imperfective
-            :government "Noun predicates take instrumental case (być studentem); adjective predicates stay nominative (być zmęczonym / zmęczony → usually nominative: jestem zmęczony)."
+            :government "Noun predicates take instrumental case after a subject (być studentem, ona jest lekarzem), but stay nominative after 'to jest / to są' (To jest książka); adjective predicates also stay nominative (jestem zmęczony)."
             :structural-note "Highly irregular across present (jestem, jesteś, jest, są), past (był, była), and future (będę, będzie)."}
   :pitfall "Do not say 'nie jest' for 'there isn't'; Polish uses 'nie ma' + genitive ('Nie ma czasu' = There is no time)."
   :surface-forms [{:form "jest" :frequency 142000 :label "he / she / it is (present 3rd sg)"}
@@ -28,10 +33,15 @@
                  :target-slug "mieć"
                  :note "Use 'nie ma' + genitive for 'there is no / isn't here', not 'nie jest'."}
                 {:kind :fixed-expression
-                 :display "być może"
-                 :target-lemma "być"
+                 :display "to jest / to są (this is / these are)"
+                 :target-lemma "ten"
                  :in-catalogue true
-                 :target-slug "być"
+                 :target-slug "ten"
+                 :note "Pointing out or identifying something with 'to jest / to są' keeps the following noun in the nominative case."}
+                {:kind :fixed-expression
+                 :display "być może"
+                 :target-lemma "może"
+                 :in-catalogue false
                  :note "Everyday phrase meaning 'maybe / perhaps'."}]}
 
  {:slug "w"
@@ -119,9 +129,8 @@
                  :note "The short form 'ma' usually means 'has' from 'mieć', though in formal/poetic style it can mean 'my' (feminine)."}
                 {:kind :fixed-expression
                  :display "mieć rację"
-                 :target-lemma "mieć"
-                 :in-catalogue true
-                 :target-slug "mieć"
+                 :target-lemma "racja"
+                 :in-catalogue false
                  :note "Everyday idiom meaning 'to be right'."}]}
 
  {:slug "na"
@@ -149,9 +158,8 @@
                  :note "Use 'w' for enclosed spaces and cities, 'na' for surfaces, events, and open areas."}
                 {:kind :fixed-expression
                  :display "na pewno"
-                 :target-lemma "na"
-                 :in-catalogue true
-                 :target-slug "na"
+                 :target-lemma "pewny"
+                 :in-catalogue false
                  :note "Very common phrase meaning 'for sure / definitely'."}]}
 
  {:slug "ten"
@@ -165,7 +173,7 @@
                        {:polish "ci ludzie" :english "these people"}]}
            {:pos :pronoun
             :gloss "this / it (neuter 'to' as a general pronoun)"
-            :when-to-use "Neuter 'to' refers to whole ideas or introduces identities ('To jest mój brat')."
+            :when-to-use "Neuter 'to' refers to whole ideas or introduces identities with nominative nouns ('To jest mój brat')."
             :patterns [{:polish "To jest ważne." :english "This is important."}]}]
   :grammar {:structural-note "Declines like an adjective across all three genders and two plural classes: 'ci' is masculine personal plural (groups with at least one man), while 'te' is all other plurals."}
   :pitfall "Notice that 'ci' can mean either 'these' (masculine personal plural of 'ten', before a plural noun) or 'to you' (dative of 'ty')."
@@ -225,9 +233,8 @@
   :surface-forms [{:form "jak" :frequency 118000 :label "how / like / as (invariable)"}]
   :connections [{:kind :fixed-expression
                  :display "jak najbardziej"
-                 :target-lemma "jak"
-                 :in-catalogue true
-                 :target-slug "jak"
+                 :target-lemma "bardzo"
+                 :in-catalogue false
                  :note "Everyday polite agreement meaning 'certainly / by all means'."}]}
 
  {:slug "ty"
@@ -309,7 +316,12 @@
                  :target-lemma "znać"
                  :in-catalogue true
                  :target-slug "znać"
-                 :note "Use 'wiedzieć' for facts and clauses; use 'znać' for people, places, and languages."}]}
+                 :note "Use 'wiedzieć' for facts and clauses; use 'znać' for people, places, and languages."}
+                {:kind :confusable-contrast
+                 :display "umieć (to know how to do a skill)"
+                 :target-lemma "umieć"
+                 :in-catalogue false
+                 :note "Use 'umieć' + infinitive for learned abilities ('Umiem pływać' = I know how to swim)."}]}
 
  {:slug "pan"
   :lemma "pan"
@@ -437,9 +449,8 @@
                  :note "Imperfective partner for ongoing or habitual taking."}
                 {:kind :fixed-expression
                  :display "wziąć udział w"
-                 :target-lemma "wziąć"
-                 :in-catalogue true
-                 :target-slug "wziąć"
+                 :target-lemma "udział"
+                 :in-catalogue false
                  :note "High-frequency phrase meaning 'to take part in' (+ locative)."}]}
 
  {:slug "znać"
@@ -502,7 +513,12 @@
                  :target-lemma "wziąć"
                  :in-catalogue true
                  :target-slug "wziąć"
-                 :note "Perfective partner for a single completed act of taking."}]}
+                 :note "Perfective partner for a single completed act of taking."}
+                {:kind :fixed-expression
+                 :display "brać udział w"
+                 :target-lemma "udział"
+                 :in-catalogue false
+                 :note "Everyday phrase meaning 'to take part in' (+ locative)."}]}
 
  {:slug "człowiek"
   :lemma "człowiek"
@@ -600,9 +616,8 @@
                   {:form "psów" :frequency 2900 :label "of dogs (genitive pl)"}]
   :connections [{:kind :fixed-expression
                  :display "pogoda pod psem"
-                 :target-lemma "pies"
-                 :in-catalogue true
-                 :target-slug "pies"
+                 :target-lemma "pogoda"
+                 :in-catalogue false
                  :note "Colloquial idiom meaning 'awful / miserable weather'."}]}
 
  {:slug "stół"

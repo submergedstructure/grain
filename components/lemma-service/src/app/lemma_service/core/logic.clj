@@ -249,6 +249,100 @@
                    {:kind kind :items (vec items)})))
          vec)))
 
+(defn safe-return-path
+  "Validate an optional internal relative path for returning to a host view."
+  [path]
+  (when (string? path)
+    (let [trimmed (str/trim path)]
+      (when (and (str/starts-with? trimmed "/")
+                 (not (str/starts-with? trimmed "//"))
+                 (not (re-find #"[\r\n]" trimmed)))
+        trimmed))))
+
+(defn self-connection?
+  "Return true when a cross-Lemma connection targets the owning Lemma Profile itself."
+  [{:keys [slug lemma]} {:keys [target-slug target-lemma]}]
+  (let [own-slug (or (when (seq slug) slug)
+                     (when (seq lemma) (lemma->slug lemma)))
+        resolved-slug (or (when (seq target-slug) target-slug)
+                          (when (seq target-lemma) (lemma->slug target-lemma)))]
+    (boolean (and (seq own-slug)
+                  (seq resolved-slug)
+                  (= own-slug resolved-slug)))))
+
+(defn self-referential-connections
+  "Return any connections on a Lemma Profile that target the profile itself."
+  [{:keys [slug lemma connections] :as profile}]
+  (vec
+   (for [{:keys [display target-lemma target-slug] :as conn} connections
+         :when (self-connection? profile conn)]
+     (cond-> {:slug (or slug (when (seq lemma) (lemma->slug lemma)))
+              :display display
+              :target-lemma target-lemma
+              :self-connection true}
+       (seq target-slug) (assoc :target-slug target-slug)))))
+
+(defn resolve-connections
+  "Resolve each cross-Lemma connection live against currently active catalogue profiles, excluding self-links."
+  ([connections lookup-active-profile]
+   (resolve-connections connections lookup-active-profile nil))
+  ([connections lookup-active-profile current-slug]
+   (mapv (fn [{:keys [target-lemma target-slug] :as conn}]
+           (let [resolved (or (when (seq target-slug)
+                                (lookup-active-profile target-slug))
+                              (when (seq target-lemma)
+                                (lookup-active-profile (lemma->slug target-lemma))))
+                 self-target? (and (seq current-slug)
+                                   (or (and resolved (= current-slug (:slug resolved)))
+                                       (self-connection? {:slug current-slug} conn)))]
+             (if (and resolved (not self-target?))
+               (assoc conn :in-catalogue true :target-slug (:slug resolved))
+               (-> conn
+                   (assoc :in-catalogue false)
+                   (dissoc :target-slug)))))
+         (or connections []))))
+
+(def ^:private glance-aspect-labels
+  {:imperfective "Imperfective verb"
+   :perfective "Perfective verb"
+   :biaspectual "Biaspectual verb"})
+
+(def ^:private glance-gender-labels
+  {:masculine-personal "Masculine personal noun"
+   :masculine-animate "Masculine animate noun"
+   :masculine-inanimate "Masculine inanimate noun"
+   :feminine "Feminine noun"
+   :neuter "Neuter noun"})
+
+(defn grammar-cue
+  "Build a concise plain-English grammar cue for contextual glanceable summaries."
+  [{:keys [verb-aspect aspect-partner noun-gender number-note structural-note]}]
+  (let [parts (cond-> []
+                verb-aspect (conj (get glance-aspect-labels verb-aspect (name verb-aspect)))
+                (seq aspect-partner) (conj (str "partner: " aspect-partner))
+                noun-gender (conj (get glance-gender-labels noun-gender (name noun-gender)))
+                (and (nil? verb-aspect) (nil? noun-gender) (seq number-note)) (conj number-note)
+                (and (nil? verb-aspect) (nil? noun-gender) (nil? number-note) (seq structural-note))
+                (conj structural-note))]
+    (when (seq parts)
+      (str/join " · " parts))))
+
+(defn contextual-glance
+  "Project an active Lemma Profile with resolved connections into a compact contextual glance map."
+  [profile]
+  (let [pos-list (mapv :pos (group-senses-by-pos (:senses profile)))
+        cue (grammar-cue (:grammar profile))]
+    (cond-> {:slug (:slug profile)
+             :lemma (:lemma profile)
+             :rank (:rank profile)
+             :summary (:summary profile)
+             :primary-pos (first pos-list)
+             :pos-list pos-list
+             :primary-sense (first (:senses profile))
+             :top-forms (vec (take 4 (:surface-forms profile)))
+             :connections (vec (or (:connections profile) []))}
+      cue (assoc :grammar-cue cue))))
+
 ;; --- Operator Import & Validation Helpers ---
 
 (defn parse-tsv-lemmas
@@ -286,14 +380,16 @@
                          profiles)
         valid-slugs (set (map :slug profiles))]
     (mapv
-     (fn [profile]
+     (fn [{:keys [slug] :as profile}]
        (if-let [connections (seq (:connections profile))]
          (assoc profile :connections
                 (mapv (fn [{:keys [target-lemma target-slug] :as conn}]
                         (let [resolved (cond
                                          (and target-slug (contains? valid-slugs target-slug)) target-slug
-                                         :else (get by-lemma (lemma->slug target-lemma)))]
-                          (if resolved
+                                         :else (get by-lemma (lemma->slug target-lemma)))
+                              self-target? (or (and (seq slug) (= slug resolved))
+                                               (self-connection? profile conn))]
+                          (if (and resolved (not self-target?))
                             (assoc conn :in-catalogue true :target-slug resolved)
                             (-> conn
                                 (assoc :in-catalogue false)
@@ -328,7 +424,8 @@
            {:slug slug
             :target-lemma target-lemma
             :missing-target-slug target-slug}))
-        errors (vec (concat schema-errors duplicate-slugs dangling-links))]
+        self-links (vec (mapcat self-referential-connections entries))
+        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links))]
     {:valid? (empty? errors)
      :count (count entries)
      :errors errors}))

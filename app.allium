@@ -240,6 +240,28 @@ contract LemmaLookupAndRanking {
         -- Unknown or retired slugs render a clear not-found state.
 }
 
+contract LemmaNavigationAndGlance {
+    @invariant InteractiveCrossLemmaLinks
+        -- Every structured cross-Lemma connection (aspect partner, confusable contrast
+        -- or referenced Lemma in a fixed expression) targets a different Lemma and
+        -- never links a Lemma Profile to itself. When that target Lemma currently has
+        -- an active Lemma Profile, it resolves live to that active profile and opens
+        -- the target Lemma Profile directly without re-searching.
+
+    @invariant OutOfCatalogueGracefulText
+        -- Any structured cross-Lemma connection whose target Lemma is outside the
+        -- active catalogue (never imported or subsequently retired) resolves as
+        -- out-of-catalogue and renders cleanly as plain labelled text with no broken link.
+
+    @invariant ContextualGlanceableLookup
+        -- From any host learner view (including future study or flashcard views and
+        -- the reference catalogue), a Learner can open a Lemma's compact glanceable
+        -- summary in an overlay dialog without navigating away or losing unsaved host
+        -- view state, expand in one click into the full Lemma Profile in context or at
+        -- its direct stable URL with an optional safe relative return link, and see a
+        -- clean unavailable state when the referenced Lemma is missing or retired.
+}
+
 rule PublishLemmaProfile {
     when: OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, grammar, pitfall, surface_forms, connections)
     let existing = LemmaProfile{slug: slug}
@@ -270,7 +292,8 @@ rule PublishLemmaProfile {
             )
     @guidance
         -- Operator loads or refreshes validated Lemma Profiles into the read-only
-        -- learner catalogue.
+        -- learner catalogue. Reject profiles whose connections target the profile's
+        -- own slug or lemma.
 }
 
 rule RetireLemmaProfile {
@@ -304,7 +327,27 @@ surface LearnerLemmaReference {
             profile.connections
     @guarantee PublicUnauthenticatedLookup
         -- Every Learner can browse ranked lemmas, search by Lemma, Surface Form or
-        -- English gloss, and inspect any active Lemma Profile without signing in.
+        -- English gloss, follow interactive in-catalogue cross-Lemma references and
+        -- inspect any active Lemma Profile without signing in.
+}
+
+surface ContextualLemmaLookup {
+    facing learner: Learner
+    exposes:
+        for profile in LemmaProfiles where profile.active:
+            profile.slug
+            profile.lemma
+            profile.rank
+            profile.summary
+            profile.senses
+            profile.grammar
+            profile.pitfall
+            profile.surface_forms
+            profile.connections
+    @guarantee ContextPreservingGlance
+        -- Any host learner view can display a Lemma's compact glanceable summary
+        -- in context and expand in one click into the full Lemma Profile without
+        -- navigating away or discarding unsaved host view state.
 }
 
 -- Repository conventions

@@ -56,6 +56,11 @@
      :schema s/profile-query
      :reads #{:lemma/profiles}}
 
+    :lemma/glance
+    {:description "Fetch a compact contextual glanceable summary for an active Lemma Profile by slug."
+     :schema s/glance-query
+     :reads #{:lemma/profiles}}
+
     :lemma/catalogue-page
     {:description "Render the public Datastar Polish Lemma browse and lookup page."
      :schema s/catalogue-page-query
@@ -64,6 +69,11 @@
     :lemma/profile-page
     {:description "Render the public Datastar full Lemma Profile page."
      :schema s/profile-page-query
+     :reads #{:lemma/profiles}}
+
+    :lemma/glance-panel
+    {:description "Render the Datastar contextual glanceable summary overlay fragment with optional full expansion."
+     :schema s/glance-panel-query
      :reads #{:lemma/profiles}}}
 
    :screens
@@ -81,11 +91,19 @@
      :commands #{}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
-                     :name "LearnerLemmaReference"}]}}
+                     :name "LearnerLemmaReference"}]}
+
+    :lemma/contextual-glance-screen
+    {:description "Contextual glanceable Lemma summary overlay with one-click expansion to the full Lemma Profile."
+     :queries #{:lemma/glance-panel}
+     :commands #{}
+     :grain/allium [{:spec "app.allium"
+                     :kind :surface
+                     :name "ContextualLemmaLookup"}]}}
 
    :flows
    {:lemma/catalogue-lifecycle
-    {:description "Operator publishes or retires Lemma Profiles, projecting into public Learner lookup and profile screens."
+    {:description "Operator publishes or retires Lemma Profiles, projecting into public Learner lookup, profile and contextual glance screens."
      :steps [{:from nil :to [:command :lemma/publish-profile]}
              {:from [:command :lemma/publish-profile] :to [:event :lemma/profile-published]}
              {:from [:event :lemma/profile-published] :to [:read-model :lemma/profiles]}
@@ -95,4 +113,6 @@
              {:from [:read-model :lemma/profiles] :to [:query :lemma/catalogue-page]}
              {:from [:query :lemma/catalogue-page] :to [:screen :lemma/catalogue-screen]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/profile-page]}
-             {:from [:query :lemma/profile-page] :to [:screen :lemma/profile-screen]}]}}})
+             {:from [:query :lemma/profile-page] :to [:screen :lemma/profile-screen]}
+             {:from [:read-model :lemma/profiles] :to [:query :lemma/glance-panel]}
+             {:from [:query :lemma/glance-panel] :to [:screen :lemma/contextual-glance-screen]}]}}})

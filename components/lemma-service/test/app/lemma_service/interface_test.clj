@@ -1,6 +1,7 @@
 (ns app.lemma-service.interface-test
   (:require [ai.obney.grain.code-agent-tools.interface :as tools]
             [ai.obney.grain.command-processor-v2.interface :as cp]
+            [ai.obney.grain.datastar.ui :as ui]
             [ai.obney.grain.event-model.interface :as em]
             [ai.obney.grain.event-model-validator.interface :as emv]
             [ai.obney.grain.event-store-v3.interface :as es]
@@ -100,6 +101,13 @@
     (is (= #{:masculine-personal :masculine-animate :masculine-inanimate :feminine :neuter}
            noun-genders))
     (is (every? #(m/validate s/profile-payload %) entries))
+    (is (every? (fn [{:keys [slug lemma connections]}]
+                  (every? (fn [{:keys [target-slug target-lemma]}]
+                            (and (not= slug target-slug)
+                                 (not= slug (lemmas/lemma->slug target-lemma))
+                                 (not= (lemmas/lemma->slug lemma) (lemmas/lemma->slug target-lemma))))
+                          connections))
+                entries))
     (is (not (str/includes? (str/lower-case (pr-str (get by-slug "jak"))) "yak")))
     (testing "optional pitfall accepts nil and non-nil"
       (is (m/validate s/profile-payload (sample-profile {:pitfall nil})))
@@ -119,7 +127,7 @@
                    "4\tżółty\tyellow\ttrue\n")]
       (is (= ["być" "wziąć" "żółty"] (lemmas/parse-tsv-lemmas tsv)))))
 
-  (testing "validation rejects invalid rank, blank fields and dangling in-catalogue references"
+  (testing "validation rejects invalid rank, blank fields, dangling links and self-referential connections"
     (let [bad-rank (lemmas/validate-catalogue-entries [(sample-profile {:rank 0})])
           dangling (lemmas/validate-catalogue-entries
                     [(sample-profile
@@ -127,9 +135,24 @@
                                       :display "mieszkanie"
                                       :target-lemma "mieszkanie"
                                       :in-catalogue true
-                                      :target-slug "mieszkanie"}]})])]
+                                      :target-slug "mieszkanie"}]})])
+          self-link-by-slug (lemmas/validate-catalogue-entries
+                             [(sample-profile
+                               {:connections [{:kind :fixed-expression
+                                               :display "w domu"
+                                               :target-lemma "dom"
+                                               :in-catalogue true
+                                               :target-slug "dom"}]})])
+          self-link-by-lemma (lemmas/validate-catalogue-entries
+                              [(sample-profile
+                                {:connections [{:kind :fixed-expression
+                                                :display "w domu"
+                                                :target-lemma "Dom"
+                                                :in-catalogue false}]})])]
       (is (false? (:valid? bad-rank)))
-      (is (false? (:valid? dangling))))))
+      (is (false? (:valid? dangling)))
+      (is (false? (:valid? self-link-by-slug)))
+      (is (false? (:valid? self-link-by-lemma))))))
 
 ;; --- Operator Commands and Lifecycle ---
 
@@ -148,8 +171,17 @@
         (is (= "house, home — refreshed summary" (:summary (lemmas/profile ctx "dom"))))
         (is (= "Use 'w domu' for 'at home', not 'w domie'." (:pitfall (lemmas/profile ctx "dom")))))
 
-      (let [rejected (lemmas/publish-profile! ctx (sample-profile {:rank 0}))]
-        (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category rejected))))
+      (let [rejected (lemmas/publish-profile! ctx (sample-profile {:rank 0}))
+            self-linked (lemmas/publish-profile!
+                         ctx
+                         (sample-profile
+                          {:connections [{:kind :fixed-expression
+                                          :display "w domu"
+                                          :target-lemma "dom"
+                                          :in-catalogue true
+                                          :target-slug "dom"}]}))]
+        (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category rejected)))
+        (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category self-linked))))
 
       (let [retired (lemmas/retire-profile! ctx "dom")]
         (is (nil? (:cognitect.anomalies/category retired)))
@@ -173,8 +205,10 @@
         (is (true? ((get-in @qp/query-registry* [:lemma/browse :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/search :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/profile :authorized?]) {})))
+        (is (true? ((get-in @qp/query-registry* [:lemma/glance :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/catalogue-page :authorized?]) {})))
-        (is (true? ((get-in @qp/query-registry* [:lemma/profile-page :authorized?]) {})))))))
+        (is (true? ((get-in @qp/query-registry* [:lemma/profile-page :authorized?]) {})))
+        (is (true? ((get-in @qp/query-registry* [:lemma/glance-panel :authorized?]) {})))))))
 
 (deftest operator-catalogue-refresh-retires-removed-slugs
   (with-context
@@ -244,3 +278,139 @@
           (is (= "zrobić" (get-in profile-view [:query/result :profile :lemma])))
           (is (= :main#app.lemma-shell (first (:datastar/hiccup missing-view))))
           (is (nil? (get-in missing-view [:query/result :profile]))))))))
+
+;; --- Cross-Lemma Live Resolution & Contextual Glance ---
+
+(deftest live-cross-lemma-connection-resolution
+  (with-context
+    (fn [ctx]
+      (lemmas/ensure-seed-catalogue! ctx)
+
+      (testing "in-catalogue and out-of-catalogue connections across all three kinds resolve accurately"
+        (let [wziac-conns (into {} (map (juxt :target-lemma identity)) (:connections (lemmas/profile ctx "wziąć")))
+              zrobic-conns (into {} (map (juxt :target-lemma identity)) (:connections (lemmas/profile ctx "zrobić")))
+              wiedziec-conns (into {} (map (juxt :target-lemma identity)) (:connections (lemmas/profile ctx "wiedzieć")))
+              nie-conns (into {} (map (juxt :target-lemma identity)) (:connections (lemmas/profile ctx "nie")))
+              brac-conns (into {} (map (juxt :target-lemma identity)) (:connections (lemmas/profile ctx "brać")))]
+          (is (true? (get-in wziac-conns ["brać" :in-catalogue])))
+          (is (= "brać" (get-in wziac-conns ["brać" :target-slug])))
+          (is (false? (get-in wziac-conns ["udział" :in-catalogue])))
+          (is (nil? (get-in wziac-conns ["udział" :target-slug])))
+          (is (false? (get-in zrobic-conns ["robić" :in-catalogue])))
+          (is (nil? (get-in zrobic-conns ["robić" :target-slug])))
+          (is (true? (get-in wiedziec-conns ["znać" :in-catalogue])))
+          (is (false? (get-in wiedziec-conns ["umieć" :in-catalogue])))
+          (is (true? (get-in nie-conns ["mieć" :in-catalogue])))
+          (is (false? (get-in brac-conns ["udział" :in-catalogue])))))
+
+      (testing "legacy self-referential connections in event history never resolve or render as self-links"
+        (let [legacy-body (sample-profile
+                           {:slug "legacy-dom"
+                            :lemma "legacy-dom"
+                            :rank 999
+                            :grammar {:verb-aspect :imperfective
+                                      :aspect-partner "legacy-dom"}
+                            :connections [{:kind :aspect-partner
+                                           :display "legacy-dom"
+                                           :target-lemma "legacy-dom"
+                                           :in-catalogue true
+                                           :target-slug "legacy-dom"}
+                                          {:kind :fixed-expression
+                                           :display "w legacy-domu"
+                                           :target-lemma "legacy-dom"
+                                           :in-catalogue true
+                                           :target-slug "legacy-dom"
+                                           :note "Historical fixed expression."}]})]
+          (es/append (:event-store ctx)
+                     {:tenant-id (:tenant-id ctx)
+                      :events [(es/->event {:type :lemma/profile-published
+                                            :tags #{}
+                                            :body legacy-body})]})
+          (let [resolved (lemmas/profile ctx "legacy-dom")
+                page-hiccup (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "legacy-dom"}))
+                glance-hiccup (:datastar/hiccup (run-query ctx :lemma/glance-panel
+                                                           {:slug "legacy-dom"
+                                                            :expanded true
+                                                            :back-slug "legacy-dom"}))
+                self-link-targets (fn [hiccup]
+                                    (->> (tree-seq coll? seq hiccup)
+                                         (filter map?)
+                                         (filter #(= "legacy-dom" (:data-connection-link-target %)))))]
+            (is (every? #(and (false? (:in-catalogue %)) (nil? (:target-slug %)))
+                        (:connections resolved)))
+            (is (empty? (self-link-targets page-hiccup)))
+            (is (empty? (self-link-targets glance-hiccup)))
+            (is (not (str/includes? (pr-str page-hiccup) "Outside catalogue")))
+            (is (not (str/includes? (pr-str glance-hiccup) "lemma-glance-back"))))))
+
+      (testing "retiring a target lemma degrades links to plain out-of-catalogue text immediately"
+        (lemmas/retire-profile! ctx "brać")
+        (let [wziac (lemmas/profile ctx "wziąć")
+              brac-conn (first (filter #(= "brać" (:target-lemma %)) (:connections wziac)))]
+          (is (false? (:in-catalogue brac-conn)))
+          (is (nil? (:target-slug brac-conn)))))
+
+      (testing "publishing a previously out-of-catalogue lemma activates its link immediately"
+        (lemmas/publish-profile!
+         ctx
+         (sample-profile {:slug "robić"
+                          :lemma "robić"
+                          :rank 37
+                          :summary "to do, to make (ongoing) — imperfective partner of zrobić"
+                          :senses [{:pos :verb
+                                    :gloss "to do, to make"
+                                    :when-to-use "Ongoing or habitual doing and making."
+                                    :patterns [{:polish "Co robisz?" :english "What are you doing?"}]}]
+                          :grammar {:verb-aspect :imperfective
+                                    :aspect-partner "zrobić (perfective)"}
+                          :surface-forms [{:form "robić" :frequency 28000 :label "to do / make (infinitive)"}]}))
+        (let [zrobic (lemmas/profile ctx "zrobić")
+              robic-conn (first (filter #(= "robić" (:target-lemma %)) (:connections zrobic)))]
+          (is (true? (:in-catalogue robic-conn)))
+          (is (= "robić" (:target-slug robic-conn))))))))
+
+(deftest contextual-glance-queries-and-reusable-components
+  (with-context
+    (fn [ctx]
+      (lemmas/ensure-seed-catalogue! ctx)
+
+      (testing "glance data query returns compact summary for active lemmas and not-found for unknown or retired slugs"
+        (let [res (:query/result (run-query ctx :lemma/glance {:slug "wziąć"}))
+              missing (run-query ctx :lemma/glance {:slug "robić"})]
+          (is (= "wziąć" (:lemma res)))
+          (is (= 47 (:rank res)))
+          (is (= :verb (:primary-pos res)))
+          (is (str/includes? (:grammar-cue res) "Perfective verb"))
+          (is (<= 1 (count (:top-forms res)) 4))
+          (is (= :cognitect.anomalies/not-found (:cognitect.anomalies/category missing)))))
+
+      (testing "glance-panel Datastar fragment renders compact, expanded and unavailable states"
+        (let [compact (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded false :return-to "/study/deck-1"})
+              expanded (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded true :return-to "/study/deck-1" :back-slug "brać"})
+              unavailable (run-query ctx :lemma/glance-panel {:slug "robić"})]
+          (is (= :div#lemma-glance-panel (first (:datastar/hiccup compact))))
+          (is (= "glance" (get-in compact [:datastar/hiccup 1 :data-glance-mode])))
+          (is (= :div#lemma-glance-panel (first (:datastar/hiccup expanded))))
+          (is (= "full" (get-in expanded [:datastar/hiccup 1 :data-glance-mode])))
+          (is (= :div#lemma-glance-panel (first (:datastar/hiccup unavailable))))
+          (is (= "unavailable" (get-in unavailable [:datastar/hiccup 1 :data-glance-mode])))))
+
+      (testing "profile-page accepts safe relative return-to paths and ignores external URLs"
+        (let [safe-view (run-query ctx :lemma/profile-page {:slug "wziąć" :return-to "/study/session-1"})
+              unsafe-http (run-query ctx :lemma/profile-page {:slug "wziąć" :return-to "https://evil.example/phish"})
+              unsafe-proto (run-query ctx :lemma/profile-page {:slug "wziąć" :return-to "//evil.example/phish"})]
+          (is (= "/study/session-1" (get-in safe-view [:query/result :return-to])))
+          (is (nil? (get-in unsafe-http [:query/result :return-to])))
+          (is (nil? (get-in unsafe-proto [:query/result :return-to])))))
+
+      (testing "reusable contextual glance dialog and trigger compile through ui/hiccup and reject invalid IDs"
+        (let [compiled (ui/hiccup
+                        [:section
+                         (lemmas/contextual-glance-trigger {:slug "wziąć" :label "Peek wziąć" :return-to "/study"})
+                         (lemmas/contextual-glance-dialog)]
+                        {:query-registry @qp/query-registry*})]
+          (is (= :section (first compiled)))
+          (is (thrown? clojure.lang.ExceptionInfo
+                       (lemmas/contextual-glance-dialog {:dialog-id "bad id; alert(1)"})))
+          (is (thrown? clojure.lang.ExceptionInfo
+                       (lemmas/contextual-glance-trigger {:slug "wziąć" :dialog-id "bad'id"}))))))))
