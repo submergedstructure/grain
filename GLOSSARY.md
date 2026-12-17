@@ -26,6 +26,11 @@ grammar cues, everyday usage patterns, top **Surface Forms**, and related
 **Lemmas**.
 _Avoid_: Dictionary entry, word card, lexicon record
 
+**Lemma Glimpse**:
+A compact, context-preserving overlay showing a **Lemma**'s everyday **Core Senses**
+without leaving the current view, with one-click expansion into the full **Lemma Profile**.
+_Avoid_: Popup, preview card, tooltip, glanceable summary
+
 **Sense**:
 One distinct meaning and grammatical role of a **Lemma** under a specific part
 of speech, classified as either a **Core Sense** or an **Extended Sense**.

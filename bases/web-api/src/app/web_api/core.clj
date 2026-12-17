@@ -21,7 +21,7 @@
             [integrant.core :as ig]
             [io.pedestal.http :as http]
             [nrepl.server :as nrepl]
-            [app.lemma-service.interface]
+            [app.lemma-service.interface :as lemmas]
             [app.status-service.interface]
             [app.ui-agent.interface :as agent]
             [app.ui-agent-sdk.interface :as sdk]
@@ -86,6 +86,7 @@
     (auth-http/with-session
      context
      (set/union (auth-http/routes context)
+               (lemmas/audio-routes context)
                (commands/routes context)
                (queries/routes context)
                (datastar/routes context {}
@@ -95,6 +96,8 @@
                                          :src (str ui-asset-root "/starbase-modal-95880e351cf3.js")}]
                                [:script {:type "module"
                                          :src (str ui-asset-root "/starbase-details-944a4431231b.js")}]
+                               [:script {:type "module"
+                                         :src (str ui-asset-root "/starbase-toggle-3ac44fbb4e28.js")}]
                                (agent/page-head (or agent-adapter sdk/adapter) ui-asset-root))}})
                #{["/actions" :post [(datastar/action-handler context {})] :route-name ::actions]
                  ["/healthcheck" :get (fn [_] {:status 200 :body "OK"}) :route-name ::health]}))}))

@@ -33,9 +33,11 @@
 ;; --- Normalization & Reciprocity Audit ---
 
 (defn- lemma->slug [lemma]
-  (-> (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
-      (str/replace #"/" "-")
-      (str/replace #"\s+" "-")))
+  (let [lowered (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
+        base (str/replace lowered #"\s+się\z" "")]
+    (-> base
+        (str/replace #"/" "-")
+        (str/replace #"\s+" "-"))))
 
 (defn- normalize-profile-links [profile index-slugs]
   (let [own-slug (:slug profile)

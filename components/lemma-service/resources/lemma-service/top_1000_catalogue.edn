@@ -383,7 +383,7 @@
     :note "Use 'sam / sama' for 'alone' or 'myself' in the sense of doing something without help."}
    {:kind :fixed-expression,
     :display "bać się (to be afraid of)",
-    :target-lemma "bać",
+    :target-lemma "bać się",
     :in-catalogue true,
     :target-slug "bać",
     :note "Classic inherently reflexive verb that cannot be used without 'się'."}],
@@ -2010,7 +2010,7 @@
     :note "Use 'umieć' + infinitive for learned abilities ('Umiem gotować')."}
    {:kind :confusable-contrast,
     :display "dowiedzieć się (to find out)",
-    :target-lemma "dowiedzieć",
+    :target-lemma "dowiedzieć się",
     :in-catalogue true,
     :target-slug "dowiedzieć",
     :note "'Dowiedzieć się' means 'to find out / learn new information', not simply 'to know'."}],
@@ -5274,7 +5274,7 @@
     :note "'Uważam, że...' states a firmer, more considered opinion than 'Myślę, że...'."}
    {:kind :confusable-contrast,
     :display "zastanawiać się (to wonder, think over)",
-    :target-lemma "zastanawiać",
+    :target-lemma "zastanawiać się",
     :in-catalogue true,
     :target-slug "zastanawiać",
     :note "Use 'zastanawiać się' when weighing a decision or wondering about something."}],
@@ -6471,8 +6471,8 @@
     :note
     "Imperfective partner of reflexive 'stać się' ('stawać się' = to be becoming / happening repeatedly)."}
    {:kind :confusable-contrast,
-    :display "dziać (to be happening — 'dziać się')",
-    :target-lemma "dziać",
+    :display "dziać się (to be happening)",
+    :target-lemma "dziać się",
     :in-catalogue true,
     :target-slug "dziać",
     :note
@@ -15226,8 +15226,8 @@
     :in-catalogue false,
     :note "Perfective partner meaning 'to grow fond of' or 'to click Like'."}
    {:kind :confusable-contrast,
-    :display "podobać (to appeal to — podobać się)",
-    :target-lemma "podobać",
+    :display "podobać się (to appeal to)",
+    :target-lemma "podobać się",
     :in-catalogue true,
     :target-slug "podobać",
     :note
@@ -15523,8 +15523,8 @@
     :note
     "Modal verb for having permission or ability, while 'pozwolić' means granting permission."}
    {:kind :confusable-contrast,
-    :display "zgodzić (to agree — zgodzić się)",
-    :target-lemma "zgodzić",
+    :display "zgodzić się (to agree / consent)",
+    :target-lemma "zgodzić się",
     :in-catalogue true,
     :target-slug "zgodzić",
     :note
@@ -17913,7 +17913,7 @@
     :note "Perfective partner used for a single attempt or taste ('Spróbuj tego ciasta!')."}
    {:kind :confusable-contrast,
     :display "starać się (to make an effort / do one's best)",
-    :target-lemma "starać",
+    :target-lemma "starać się",
     :in-catalogue true,
     :target-slug "starać",
     :note
@@ -19214,7 +19214,7 @@
    "Takes 'z + instrumental' for the person or thing affected ('Co się dzieje z samochodem?').",
    :structural-note
    "Used only in the 3rd person singular ('dzieje się', 'działo się', 'będzie się działo') and 3rd person plural ('dzieją się', 'działy się')."},
-  :lemma "dziać",
+  :lemma "dziać się",
   :summary
   "to happen, to go on (dziać się) — inherently reflexive imperfective verb used in the 3rd person ('Co się dzieje?')",
   :pitfall
@@ -25474,7 +25474,7 @@
    "Takes genitive for the source of fear ('bać się ciemności' = to be afraid of the dark), 'o' + accusative when worried about someone ('bać się o dziecko'), an infinitive ('bać się latać' = to be afraid of flying), or a 'że' clause.",
    :structural-note
    "Irregular stem change between infinitive/past ('bać się, bał się, bała się, bali się') and present/imperative ('boję się, boisz się, boi się, boimy się, boicie się, boją się; bój się!')."},
-  :lemma "bać",
+  :lemma "bać się",
   :summary
   "to be afraid of, to fear (bać się) — inherently reflexive imperfective verb; always used with 'się', taking genitive ('bać się psów') or an infinitive",
   :pitfall
@@ -26522,7 +26522,7 @@
     :note "Imperfective partner for ongoing thinking and expressing opinions."}
    {:kind :confusable-contrast,
     :display "zastanawiać się (to wonder / ponder)",
-    :target-lemma "zastanawiać",
+    :target-lemma "zastanawiać się",
     :in-catalogue true,
     :target-slug "zastanawiać",
     :note "Use 'zastanawiać się' for mulling over a question or weighing a decision."}],
@@ -27238,7 +27238,7 @@
    "Takes genitive for a direct thing learned ('dowiedzieć się prawdy' = to learn the truth, 'dowiedzieć się czegoś' = to find something out), 'o' + locative for a topic ('dowiedzieć się o zmianie' = to find out about the change), 'od' + genitive for the source, or a 'że / czy / jak'-clause.",
    :structural-note
    "Conjugates like 'wiedzieć' with prefix 'do-'; perfective future uses present-style endings: 'dowiem się, dowiesz się, dowie się, dowiemy się, dowiecie się, dowiedzą się'. Past tense: 'dowiedziałem się, dowiedziałam się, dowiedział się, dowiedzieliśmy się'."},
-  :lemma "dowiedzieć",
+  :lemma "dowiedzieć się",
   :summary
   "to find out, to learn (dowiedzieć się) — inherently reflexive perfective verb (always with 'się'); takes genitive or 'o' + locative",
   :pitfall
@@ -30432,7 +30432,7 @@
    "Inverted compared to English 'like': the liked thing or person is the nominative subject controlling the verb ('podoba się' sg / 'podobają się' pl), while the person who likes it is in the dative ('mi', 'ci', 'mu', 'jej', 'nam', 'Annie').",
    :structural-note
    "Regular '-am/-asz' conjugation, heard overwhelmingly in 3rd person ('podoba się', 'podobają się'; past 'podobał/podobała/podobało się')."},
-  :lemma "podobać",
+  :lemma "podobać się",
   :summary
   "to like, to appeal to (podobać się) — always reflexive; the liked thing is the subject and the person who likes it takes dative ('Podoba mi się to')",
   :pitfall
@@ -30501,7 +30501,7 @@
     "Perfective partner for a single piece of bad news causing worry ('Ta wiadomość mnie zmartwiła')."}
    {:kind :confusable-contrast,
     :display "bać się (to be afraid)",
-    :target-lemma "bać",
+    :target-lemma "bać się",
     :in-catalogue true,
     :target-slug "bać",
     :note
@@ -35222,7 +35222,7 @@
     :note "Imperfective partner for ongoing or repeated attempts."}
    {:kind :confusable-contrast,
     :display "starać się (to make an effort / strive)",
-    :target-lemma "starać",
+    :target-lemma "starać się",
     :in-catalogue true,
     :target-slug "starać",
     :note
@@ -37798,7 +37798,7 @@
    "Followed by an infinitive ('staram się zrozumieć') or by 'o' + accusative when seeking or applying for something ('starać się o wizę', 'o pracę').",
    :structural-note
    "Regular '-ać' conjugation: 'staram się, starasz się, stara się, staramy się, starają się'; past 'starałem się, starała się'."},
-  :lemma "starać",
+  :lemma "starać się",
   :summary
   "to try hard, to make an effort; to apply for (starać się) — inherently reflexive imperfective verb, always used with 'się'",
   :pitfall
@@ -38258,7 +38258,7 @@
    "Takes a location phrase with 'w' + locative, 'na' + locative, or 'u' + genitive ('pojawić się w pracy', 'pojawić się na spotkaniu', 'pojawić się u lekarza').",
    :structural-note
    "Perfective conjugation gives future meaning with present endings: 'pojawię się, pojawisz się, pojawi się, pojawimy się, pojawicie się, pojawią się'. Past: 'pojawił się, pojawiła się, pojawiły się'."},
-  :lemma "pojawić",
+  :lemma "pojawić się",
   :summary
   "to appear, to show up (pojawić się) — inherently reflexive perfective verb for someone or something coming into view, arriving, or arising",
   :pitfall
@@ -43303,7 +43303,7 @@
    "In modern Polish, 'zgadzać' is virtually always used with 'się' ('zgadzać się'). Omitting 'się' sounds ungrammatical in standard speech.",
    :government
    "Takes 'z + instrumental' for agreeing with a person or opinion ('zgadzać się z tobą', 'zgadzać się z decyzją'), and 'na + accusative' for consenting to a proposal ('zgadzać się na wyjazd')."},
-  :lemma "zgadzać",
+  :lemma "zgadzać się",
   :summary
   "to agree, to match ('zgadzać się') — used almost exclusively with 'się'; takes 'z + instrumental' for a person or 'na + accusative' for a proposal",
   :pitfall
@@ -43311,7 +43311,7 @@
   :connections
   [{:kind :aspect-partner,
     :display "zgodzić się (to agree / consent — perfective)",
-    :target-lemma "zgodzić",
+    :target-lemma "zgodzić się",
     :in-catalogue true,
     :target-slug "zgodzić",
     :note
@@ -56077,7 +56077,7 @@
    "Takes 'nad' + instrumental for the topic considered ('zastanawiać się nad ofertą', 'nad tym'), or an indirect question introduced by 'czy', 'co', 'jak', 'dlaczego'.",
    :structural-note
    "Regular '-am/-asz' conjugation: present 'zastanawiam się, zastanawiasz się, zastanawia się, zastanawiamy się, zastanawiacie się, zastanawiają się'; past 'zastanawiałem się / zastanawiałam się'."},
-  :lemma "zastanawiać",
+  :lemma "zastanawiać się",
   :summary
   "to wonder, to think over (zastanawiać się — imperfective) — used reflexively with 'się', taking 'nad' + instrumental or a question clause",
   :pitfall
@@ -64341,7 +64341,7 @@
   :connections
   [{:kind :confusable-contrast,
     :display "zgodzić się (to agree / consent)",
-    :target-lemma "zgodzić",
+    :target-lemma "zgodzić się",
     :in-catalogue true,
     :target-slug "zgodzić",
     :note "Corresponding perfective verb ('to agree / consent') for the noun 'zgoda'."}
@@ -65130,7 +65130,7 @@
     :note "Perfective partner for a single occurrence, performance, or formal application."}
    {:kind :confusable-contrast,
     :display "pojawić się (to appear / show up)",
-    :target-lemma "pojawić",
+    :target-lemma "pojawić się",
     :in-catalogue true,
     :target-slug "pojawić",
     :note
@@ -65686,14 +65686,14 @@
   :rank 948,
   :grammar
   {:verb-aspect :perfective,
-   :aspect-partner "zgadzać / zgadzać się (imperfective)",
+   :aspect-partner "zgadzać się (imperfective)",
    :reflexive-note
    "In modern Polish, almost always used reflexively as 'zgodzić się'. Non-reflexive 'zgodzić' ('to hire' or 'to reconcile two people') is rare or dated.",
    :government
    "'Zgodzić się na + accusative' ('agree to a proposal/request'), 'zgodzić się z + instrumental' ('agree with a person/opinion'), or 'zgodzić się + infinitive' ('agree to do something').",
    :structural-note
    "Present-form conjugations express future: 'zgodzę się, zgodzisz się, zgodzi się, zgodzimy się, zgodzicie się, zgodzą się' (stem softens 'dz' to 'dzi' before '-i-')."},
-  :lemma "zgodzić",
+  :lemma "zgodzić się",
   :summary
   "to agree, consent (almost always reflexive: 'zgodzić się') — perfective verb (impf: 'zgadzać się')",
   :pitfall
@@ -65701,7 +65701,7 @@
   :connections
   [{:kind :aspect-partner,
     :display "zgadzać się (to agree — imperfective)",
-    :target-lemma "zgadzać",
+    :target-lemma "zgadzać się",
     :in-catalogue true,
     :target-slug "zgadzać",
     :note "Imperfective partner used in the present tense ('zgadzam się' = I agree)."}

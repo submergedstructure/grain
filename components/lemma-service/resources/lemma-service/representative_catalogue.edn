@@ -593,7 +593,7 @@
                   {:form "okien" :frequency 4300 :label "of windows (gen pl)"}]
   :connections []}
 
- {:slug "bać-się"
+ {:slug "bać"
   :lemma "bać się"
   :rank 195
   :summary "to be afraid of, to fear — obligatory reflexive verb governing the genitive case"

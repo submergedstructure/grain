@@ -34,7 +34,7 @@ This script:
 Before fanning out across the full rank range, run the 25-lemma `pilot/input.edn` batch through Pass 1 → Pass 2 → Pass 3 and inspect the output for:
 - Plain-English A1–B2 learner tone and concise summaries.
 - Clean separation between **Core Senses** (everyday A1–B2 usages) and **Extended Senses** (optional B2–C1 less common, formal, literary, specialized, colloquial, or secondary-POS usages).
-- Inherently reflexive verbs (such as `bać`, `starać`, `dziać`) retaining canonical single-word headwords while foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and `:patterns`.
+- Inherently reflexive verbs (such as `bać się`, `starać się`, `dziać się`) displaying `<verb> się` in `:lemma` (and in cross-Lemma connection labels targeting them) while retaining their canonical single-word `:slug` and foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and `:patterns`.
 - Accurate Polish grammar cues (verb aspect, noun gender, case government, fleeting vowels, plural-only nouns) and zero FreeDict/IPA leakage.
 
 Validate the pilot output after each pass:
@@ -58,7 +58,7 @@ bb scripts/lemma_catalogue_merge.bb --work-dir storage/lemma-curation/top-1000 -
 ### Editorial Rubric: Pass 1 (Core Profile Generation)
 
 For each lemma in `inputs/batch-XX.edn`, produce a complete **Lemma Profile** map in `pass1/batch-XX.edn`:
-- `:slug`, `:lemma`, `:rank`: copy verbatim from input.
+- `:slug`, `:rank`: copy verbatim from input. Copy `:lemma` verbatim from input except for inherently reflexive verbs, which display `<verb> się` as `:lemma` while retaining the single-word `:slug`.
 - `:summary`: one crisp plain-English glanceable line naming the core translation(s) and key grammatical takeaway. For inherently reflexive verbs (e.g. `bać`, `starać`, `dziać`), foreground `się` immediately (e.g. `"to be afraid of (bać się) — obligatory reflexive verb governing the genitive case"`).
 - `:senses`: 1–3 everyday A1–B2 **Core Senses**, ordered by everyday usefulness and grouped naturally by learner `:pos`. Each sense has:
   - `:pos` in `{:verb :noun :adjective :adverb :preposition :pronoun :conjunction :particle :numeral :interjection :expression}`

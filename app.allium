@@ -218,18 +218,20 @@ contract LemmaCatalogueQuality {
         -- for inflecting words, or all available forms for invariable words), and
         -- optional structured cross-Lemma connections that explicitly identify each
         -- target Lemma and whether it belongs to the catalogue. Inherently reflexive
-        -- verbs retain their canonical single-word headword while foregrounding 'się'
-        -- in their summary, reflexive grammar note and everyday usage patterns.
+        -- verbs display '<verb> się' as their Lemma headword (and in cross-Lemma
+        -- connection labels targeting them) while retaining their canonical
+        -- single-word slug without 'się', and foreground 'się' in their summary,
+        -- reflexive grammar note and everyday usage patterns.
 
     @invariant ProgressivePresentation
-        -- Browse rows, search results and compact contextual glanceable summaries
-        -- reflect strictly everyday Core Senses without rarer-usage clutter. Opening
-        -- a full Lemma Profile displays the summary and Core Senses immediately at
-        -- the top, presents any Extended Senses behind an optional collapsed reveal
-        -- control that preserves its expanded or collapsed state across live refreshes,
-        -- omits the optional reveal altogether whenever a Lemma Profile has zero
-        -- Extended Senses, and follows with grammar essentials, pitfalls, surface
-        -- forms and cross-Lemma connections.
+        -- Browse rows, search results and Lemma Glimpses reflect strictly everyday
+        -- Core Senses without rarer-usage clutter. Opening a full Lemma Profile
+        -- displays the summary and Core Senses immediately at the top, presents any
+        -- Extended Senses behind an optional collapsed reveal control that preserves
+        -- its expanded or collapsed state across live refreshes, omits the optional
+        -- reveal altogether whenever a Lemma Profile has zero Extended Senses, and
+        -- follows with grammar essentials, pitfalls, surface forms and cross-Lemma
+        -- connections.
 }
 
 contract LemmaLookupAndRanking {
@@ -243,18 +245,49 @@ contract LemmaLookupAndRanking {
     @invariant MultiMatchSearch
         -- Searching matches case-insensitively and Polish-diacritic-insensitively
         -- across Lemma headwords, Surface Forms and English glosses across both Core
-        -- Senses and Extended Senses. Reflexive verb queries containing 'się' (such
-        -- as 'bać się' or 'boję się') also match the canonical single-word verb
-        -- headword and its Surface Forms. Ambiguous lookups return every matching
-        -- Lemma ranked by exact Lemma match, then exact Surface Form match, then
-        -- Lemma or Surface Form prefix match, then Core Sense English gloss match,
-        -- then Extended Sense English gloss match, then partial Polish substring
-        -- match, with everyday frequency rank breaking ties. Unmatched lookups
-        -- return a clear empty state.
+        -- Senses and Extended Senses. Reflexive verb queries match whether or not the
+        -- Learner includes 'się' (for example 'bać', 'bać się', 'boję' or 'boję się').
+        -- Ambiguous lookups return every matching Lemma ranked by exact Lemma headword
+        -- match, then exact reflexive-stem Lemma match, then exact Surface Form match,
+        -- then Lemma or Surface Form prefix match, then Core Sense English gloss match,
+        -- then Extended Sense English gloss match, then partial Polish substring match,
+        -- with everyday frequency rank breaking ties. Unmatched lookups return a clear
+        -- empty state.
 
     @invariant DirectStableProfileUrl
-        -- Each active Lemma Profile has a direct stable URL derived from its slug.
+        -- Each active Lemma Profile has a direct stable URL derived from its slug
+        -- (retaining the single-word verb slug for inherently reflexive verbs).
         -- Unknown or retired slugs render a clear not-found state.
+}
+
+contract LemmaPronunciationPlayback {
+    @invariant PublicClipAvailability
+        -- Each active Lemma Profile with an available Pronunciation Clip exposes it
+        -- for public playback without signing in, including partial byte-range
+        -- requests for cross-device browser playback. Unknown slugs, retired Lemma
+        -- Profiles and Lemmas without a Pronunciation Clip return not-found.
+
+    @invariant ManualHeadwordPlayback
+        -- Whenever an active Lemma has an available Pronunciation Clip, an icon-only
+        -- play control appears beside its headword on browse rows, search results,
+        -- Lemma Profiles and Lemma Glimpses. Activating the control on a browse or
+        -- search row plays the clip in place without navigating away or opening a
+        -- Lemma Glimpse. Starting any Pronunciation Clip immediately stops any
+        -- previously playing clip so speech never overlaps. When a Lemma has no
+        -- Pronunciation Clip, the play control is omitted cleanly with no error.
+
+    @invariant ContextualAutoplayAndPreference
+        -- Opening a Lemma Profile or Lemma Glimpse automatically plays the Lemma's
+        -- Pronunciation Clip when available and autoplay is enabled, except when
+        -- expanding directly from a Lemma Glimpse into the full Lemma Profile for
+        -- the same Lemma (in context or on its full page) or during live refreshes
+        -- of the same Lemma Profile. Closing a Lemma Glimpse stops any clip
+        -- currently playing for it. Autoplay defaults to enabled and is controlled
+        -- by a switch beside the play control in Lemma Profile and Lemma Glimpse
+        -- headers (never on browse or search rows); the preference persists per
+        -- browser or device across visits regardless of sign-in state. When a
+        -- browser blocks uninitiated autoplay on a cold load, playback fails
+        -- silently and leaves the play control ready to activate.
 }
 
 contract LemmaNavigationAndGlance {
@@ -322,8 +355,9 @@ rule RetireLemmaProfile {
     requires: profile.active
     ensures: profile.active = false
     @guidance
-        -- Retiring hides a Lemma Profile from Learner browse, search and direct URLs
-        -- while preserving event history.
+        -- Retiring hides a Lemma Profile and its Pronunciation Clip from Learner
+        -- browse, search, direct URLs and public audio playback while preserving
+        -- event history.
 }
 
 surface OperatorCatalogueManagement {
@@ -349,8 +383,9 @@ surface LearnerLemmaReference {
             profile.connections
     @guarantee PublicUnauthenticatedLookup
         -- Every Learner can browse ranked lemmas, search by Lemma, Surface Form or
-        -- English gloss, follow interactive in-catalogue cross-Lemma references and
-        -- inspect any active Lemma Profile without signing in.
+        -- English gloss, play available Pronunciation Clips, follow interactive
+        -- in-catalogue cross-Lemma references and inspect any active Lemma Profile
+        -- without signing in.
 }
 
 surface ContextualLemmaLookup {
@@ -368,9 +403,10 @@ surface ContextualLemmaLookup {
             profile.surface_forms
             profile.connections
     @guarantee ContextPreservingGlance
-        -- Any host learner view can display a Lemma's compact glanceable summary
-        -- in context and expand in one click into the full Lemma Profile without
-        -- navigating away or discarding unsaved host view state.
+        -- Any host learner view can display a Lemma Glimpse in context with
+        -- available Pronunciation Clip playback and expand in one click into the
+        -- full Lemma Profile without navigating away, replaying the same clip, or
+        -- discarding unsaved host view state.
 }
 
 -- Repository conventions

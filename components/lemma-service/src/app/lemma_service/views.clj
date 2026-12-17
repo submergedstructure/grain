@@ -107,7 +107,25 @@
    "--sb-brand-light: #9b2226; --sb-radius: 0.65rem; --sb-notch: 0; }"
    "sb-details.lemma-extended-details::part(summary) { font-size: 0.98rem; padding: 0.9rem 1.15rem; }"
    "sb-details.lemma-extended-details::part(content) { padding: 0.95rem 1.15rem 1.05rem; background: #ffffff; color: #1d1f23; }"
-   ".lemma-extended-intro { margin: 0 0 0.75rem; color: #5a606c; font-size: 0.9rem; }"))
+   ".lemma-extended-intro { margin: 0 0 0.75rem; color: #5a606c; font-size: 0.9rem; }"
+   ".lemma-headword-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; margin: 0 0 0.35rem; }"
+   ".lemma-headword-row h1, .lemma-headword-row .lemma-glance-title { margin: 0; }"
+   ".lemma-audio-controls { display: inline-flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }"
+   ".lemma-audio-btn { display: inline-flex; align-items: center; justify-content: center; "
+   "inline-size: 2rem; block-size: 2rem; padding: 0; border-radius: 999px; "
+   "border: 1px solid #d7d2c5; background: #faf9f6; color: #9b2226; cursor: pointer; flex: none; "
+   "transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }"
+   ".lemma-audio-btn:hover { background: #fdf2f2; border-color: #9b2226; }"
+   ".lemma-audio-btn:focus-visible { outline: 2px solid #9b2226; outline-offset: 2px; }"
+   ".lemma-audio-btn[data-audio-state='playing'] { background: #9b2226; border-color: #9b2226; color: #ffffff; }"
+   ".lemma-audio-btn-sm { inline-size: 1.75rem; block-size: 1.75rem; }"
+   ".lemma-audio-icon { display: block; inline-size: 1rem; block-size: 1rem; }"
+   ".lemma-audio-btn[data-audio-state='playing'] .lemma-audio-wave-1 { opacity: 0.95; }"
+   ".lemma-audio-btn[data-audio-state='playing'] .lemma-audio-wave-2 { opacity: 1; }"
+   "sb-toggle.lemma-autoplay-toggle { "
+   "--sb-brand: #9b2226; --sb-brand-light: #9b2226; --sb-border-strong: #c8c3b6; "
+   "--sb-toggle-knob: #ffffff; --sb-notch: 0; font-size: 0.84rem; color: #5a606c; }"
+   "sb-toggle.lemma-autoplay-toggle::part(label) { font-weight: 500; color: #5a606c; }"))
 
 (def ^:private page-css
   (str
@@ -157,6 +175,48 @@
 (defn- glance-refresh-effect [params]
   (ui/refresh :lemma/glance-panel params {:include-nonce? false}))
 
+(defn- audio-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaAudioControllerInitialized || import('/assets/lemma-audio.js')"}])
+
+(defn- play-clip-button
+  ([entry] (play-clip-button entry {}))
+  ([{:keys [slug lemma has-pronunciation-clip pronunciation-clip-url]} {:keys [compact?]}]
+   (when (and has-pronunciation-clip (seq pronunciation-clip-url))
+     [:button
+      {:type "button"
+       :class (if compact? "lemma-audio-btn lemma-audio-btn-sm" "lemma-audio-btn")
+       :data-lemma-audio-play slug
+       :data-lemma-audio-src pronunciation-clip-url
+       :data-audio-state "idle"
+       :aria-pressed "false"
+       :aria-label (str "Play pronunciation for " lemma)
+       :title (str "Play pronunciation for " lemma)}
+      [:svg.lemma-audio-icon
+       {:viewBox "0 0 24 24"
+        :width "18"
+        :height "18"
+        :fill "none"
+        :stroke "currentColor"
+        :stroke-width "2"
+        :stroke-linecap "round"
+        :stroke-linejoin "round"
+        :aria-hidden "true"}
+       [:polygon {:points "11 5 6 9 2 9 2 15 6 15 11 19 11 5"
+                  :fill "currentColor"
+                  :stroke "none"}]
+       [:path.lemma-audio-wave-1 {:d "M15.54 8.46a5 5 0 0 1 0 7.07"}]
+       [:path.lemma-audio-wave-2 {:d "M19.07 4.93a10 10 0 0 1 0 14.14"}]]])))
+
+(defn- autoplay-toggle []
+  [:sb-toggle.lemma-autoplay-toggle
+   {:size "sm"
+    :label "Autoplay"
+    :checked true
+    :data-lemma-autoplay-toggle "true"
+    :data-preserve-attr "checked"}])
+
 ;; --- Reusable Contextual Glance Components ---
 
 (defn contextual-glance-dialog
@@ -167,6 +227,7 @@
      [:div.lemma-glance-host
       (when include-styles?
         [:style glance-css])
+      (audio-loader)
       [:sb-modal.lemma-glance-modal
        {:id resolved-id
         :heading (or heading "Lemma glance")
@@ -306,15 +367,24 @@
         g-rows (grammar-rows (:grammar profile) (:connections profile) nav-opts)
         connection-groups (logic/group-connections-by-kind (:connections profile))
         id-for (fn [base] (if in-modal? (str "lemma-glance-" base) (str "lemma-" base)))]
-    [:article {:id (id-for "profile") :data-lemma-slug (:slug profile)}
+    [:article
+     (cond-> {:id (id-for "profile") :data-lemma-slug (:slug profile)}
+       (and (not in-modal?)
+            (:has-pronunciation-clip profile)
+            (seq (:pronunciation-clip-url profile)))
+       (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
      [:header.lemma-header
       [:div.lemma-card-head
        [:span.lemma-rank (str "Rank #" (:rank profile))]
        (for [{:keys [pos]} sense-groups]
          [:span.lemma-pill (pos-label pos)])]
-      (if in-modal?
-        [:h3.lemma-glance-title (:lemma profile)]
-        [:h1 (:lemma profile)])
+      [:div.lemma-headword-row
+       (if in-modal?
+         [:h3.lemma-glance-title (:lemma profile)]
+         [:h1 (:lemma profile)])
+       [:div.lemma-audio-controls
+        (play-clip-button profile)
+        (autoplay-toggle)]]
       [:p {:id (if in-modal? "lemma-glance-full-summary" "lemma-glanceable-summary")
            :class "lemma-summary"}
        (:summary profile)]]
@@ -390,7 +460,10 @@
       [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {})} "Browse Polish lemmas"]]]
 
     expanded?
-    [:div#lemma-glance-panel {:data-glance-mode "full" :data-lemma-slug (:slug profile)}
+    [:div#lemma-glance-panel
+     (cond-> {:data-glance-mode "full" :data-lemma-slug (:slug profile)}
+       (and (:has-pronunciation-clip profile) (seq (:pronunciation-clip-url profile)))
+       (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
      [:div.lemma-glance-toolbar
       (when (and (seq back-slug) (not= back-slug (:slug profile)))
         [:button#lemma-glance-back.lemma-btn.lemma-btn-sm
@@ -406,18 +479,26 @@
                               return-to (assoc :return-to return-to)))}}
        "Compact summary"]
       [:a#lemma-glance-full-link.lemma-btn.lemma-btn-sm
-       {:href (profile-href (:slug profile) return-to)}
+       {:href (profile-href (:slug profile) return-to)
+        :data-lemma-expand-from-glimpse (:slug profile)}
        "Open full page →"]]
      (profile-article-body profile {:in-modal? true :return-to return-to})]
 
     :else
     (let [{:keys [lemma rank summary pos-list primary-sense grammar-cue top-forms]} glance]
-      [:div#lemma-glance-panel {:data-glance-mode "glance" :data-lemma-slug (:slug glance)}
+      [:div#lemma-glance-panel
+       (cond-> {:data-glance-mode "glance" :data-lemma-slug (:slug glance)}
+         (and (:has-pronunciation-clip glance) (seq (:pronunciation-clip-url glance)))
+         (assoc :data-lemma-autoplay-src (:pronunciation-clip-url glance)))
        [:div.lemma-glance-head
         [:span.lemma-rank (str "Rank #" rank)]
         (for [pos pos-list]
           [:span.lemma-pill (pos-label pos)])]
-       [:h3.lemma-glance-title lemma]
+       [:div.lemma-headword-row
+        [:h3.lemma-glance-title lemma]
+        [:div.lemma-audio-controls
+         (play-clip-button glance)
+         (autoplay-toggle)]]
        [:p#lemma-glance-summary.lemma-summary summary]
        (when primary-sense
          [:div.lemma-glance-block
@@ -443,7 +524,8 @@
                                 back-slug (assoc :back-slug back-slug)))}}
          "Expand full Lemma Profile"]
         [:a#lemma-glance-full-link.lemma-btn
-         {:href (profile-href (:slug glance) return-to)}
+         {:href (profile-href (:slug glance) return-to)
+          :data-lemma-expand-from-glimpse (:slug glance)}
          "Open full page →"]]])))
 
 ;; --- Catalogue Browse & Search View ---
@@ -461,6 +543,7 @@
     [:span.lemma-rank (str "#" rank)]
     [:a.lemma-link {:href (profile-href slug return-to)}
      lemma]
+    (play-clip-button entry {:compact? true})
     (when primary-pos
       [:span.lemma-pill (pos-label primary-pos)])
     (match-badge entry)
@@ -550,6 +633,7 @@
   [{:keys [slug return-to profile]}]
   [:main#app.lemma-shell
    [:style page-css]
+   (audio-loader)
    [:nav.lemma-nav-row {:aria-label "Lemma navigation"}
     (when (seq return-to)
       [:a#lemma-return-link.lemma-btn.lemma-btn-primary {:href return-to}

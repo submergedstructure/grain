@@ -24,11 +24,35 @@
     (rmp/read-session ctx [:lemma/profiles]
       (fn [session]
         (when-let [p (rmp/value session :lemma/profiles slug)]
-          (assoc p :connections
-                 (logic/resolve-connections
-                  (:connections p)
-                  #(rmp/value session :lemma/profiles %)
-                  (:slug p))))))))
+          (logic/attach-pronunciation-clip
+           (assoc p :connections
+                  (logic/resolve-connections
+                   (:connections p)
+                   #(rmp/value session :lemma/profiles %)
+                   (:slug p)))))))))
+
+(defn profile-active?
+  "Return true when an active Lemma Profile currently exists for slug."
+  [ctx slug]
+  (boolean
+   (and (string? slug)
+        (seq slug)
+        (rmp/value ctx :lemma/profiles slug))))
+
+(defn pronunciation-clip-response
+  "Serve a Lemma Profile's Pronunciation Clip over HTTP when the profile is active and a clip exists."
+  [ctx request]
+  (let [slug (logic/decode-slug-param (get-in request [:path-params :slug]))
+        clip-bytes (when (and slug (profile-active? ctx slug))
+                     (logic/read-resource-bytes (logic/pronunciation-clip-resource slug)))]
+    (logic/audio-clip-response request clip-bytes)))
+
+(defn audio-routes
+  "Return Pedestal routes serving Pronunciation Clips for active Lemma Profiles."
+  [ctx]
+  (let [handler (fn [request] (pronunciation-clip-response ctx request))]
+    #{["/lemmas/:slug/audio" :get handler :route-name :app.lemma-service/audio-get]
+      ["/lemmas/:slug/audio" :head handler :route-name :app.lemma-service/audio-head]}))
 
 (defn glance
   "Look up a compact contextual glanceable summary for an active Lemma Profile by slug."

@@ -24,6 +24,8 @@
 (def profile reads/profile)
 (def glance reads/glance)
 (def active-slugs reads/active-slugs)
+(def audio-routes reads/audio-routes)
+(def pronunciation-clip-response reads/pronunciation-clip-response)
 
 (def default-glance-dialog-id views/default-glance-dialog-id)
 (def contextual-glance-dialog views/contextual-glance-dialog)
@@ -33,3 +35,5 @@
 (def validate-catalogue-entries logic/validate-catalogue-entries)
 (def fold-polish logic/fold-polish)
 (def lemma->slug logic/lemma->slug)
+(def pronunciation-clip-available? logic/pronunciation-clip-available?)
+(def pronunciation-clip-path logic/pronunciation-clip-path)

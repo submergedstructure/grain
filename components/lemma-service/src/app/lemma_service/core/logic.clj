@@ -1,14 +1,21 @@
 (ns app.lemma-service.core.logic
   (:require [ai.obney.grain.event-store-v3.interface :as es]
+            [clojure.java.io :as io]
             [clojure.set :as set]
             [clojure.string :as str]
             [malli.core :as m]
             [malli.error :as me]
             [app.lemma-service.core.events :as events]
             [app.lemma-service.interface.schemas :as s])
-  (:import java.nio.charset.StandardCharsets
+  (:import java.io.ByteArrayInputStream
+           java.io.ByteArrayOutputStream
+           java.net.URLDecoder
+           java.net.URLEncoder
+           java.nio.charset.StandardCharsets
+           java.security.MessageDigest
            java.text.Normalizer
            java.text.Normalizer$Form
+           java.util.Arrays
            java.util.Locale
            java.util.UUID))
 
@@ -33,11 +40,13 @@
           str/trim))))
 
 (defn lemma->slug
-  "Derive a deterministic stable URL slug from a Polish Lemma headword."
+  "Derive a deterministic stable single-word URL slug from a Polish Lemma headword."
   [lemma]
-  (-> (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
-      (str/replace #"/" "-")
-      (str/replace #"\s+" "-")))
+  (let [lowered (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
+        base (str/replace lowered #"\s+się\z" "")]
+    (-> base
+        (str/replace #"/" "-")
+        (str/replace #"\s+" "-"))))
 
 (defn slug-tag
   "Build the Grain UUID event tag identifying a Lemma Profile by slug."
@@ -64,13 +73,174 @@
       [[] {}]
       ordered))))
 
+;; --- Pronunciation Clip Assets & HTTP Media Responses ---
+
+(defn encode-path-segment
+  "Percent-encode a UTF-8 URL path segment without turning spaces into plus signs."
+  [segment]
+  (-> (URLEncoder/encode (str segment) StandardCharsets/UTF_8)
+      (str/replace "+" "%20")))
+
+(defn decode-slug-param
+  "Safely decode and NFC-normalize a URL slug path parameter, returning nil when invalid."
+  [raw-slug]
+  (when (and (string? raw-slug) (seq raw-slug))
+    (try
+      (let [decoded (if (str/includes? raw-slug "%")
+                      (URLDecoder/decode (str/replace raw-slug "+" "%2B") StandardCharsets/UTF_8)
+                      raw-slug)
+            normalized (Normalizer/normalize decoded Normalizer$Form/NFC)]
+        (when (and (re-matches #"\A[^\s/\\]{1,120}\z" normalized)
+                   (not= "." normalized)
+                   (not= ".." normalized)
+                   (not (str/includes? normalized "..")))
+          normalized))
+      (catch IllegalArgumentException _ nil))))
+
+(defn pronunciation-clip-path
+  "Build the dedicated public HTTP audio path for a Lemma Profile slug."
+  [slug]
+  (str "/lemmas/" (encode-path-segment slug) "/audio"))
+
+(defn pronunciation-clip-resource-path
+  "Return the classpath resource path for a Lemma slug's WAV Pronunciation Clip, or nil if unsafe."
+  [slug]
+  (when-let [safe-slug (decode-slug-param slug)]
+    (str "lemma-service/audio/" safe-slug ".wav")))
+
+(defn pronunciation-clip-resource
+  "Resolve the classpath resource URL for a Lemma slug's Pronunciation Clip, or nil when absent."
+  [slug]
+  (when-let [path (pronunciation-clip-resource-path slug)]
+    (io/resource path)))
+
+(defn pronunciation-clip-available?
+  "Return true when a Pronunciation Clip asset exists for the given Lemma slug."
+  [slug]
+  (boolean (pronunciation-clip-resource slug)))
+
+(defn attach-pronunciation-clip
+  "Annotate a Lemma view or query entry map with Pronunciation Clip availability and URL."
+  [entry]
+  (when entry
+    (let [available? (pronunciation-clip-available? (:slug entry))]
+      (cond-> (assoc entry :has-pronunciation-clip available?)
+        available? (assoc :pronunciation-clip-url (pronunciation-clip-path (:slug entry)))
+        (not available?) (dissoc :pronunciation-clip-url)))))
+
+(defn read-resource-bytes
+  "Read the full byte array of a classpath resource URL."
+  [resource]
+  (when resource
+    (with-open [in (io/input-stream resource)
+                out (ByteArrayOutputStream.)]
+      (io/copy in out)
+      (.toByteArray out))))
+
+(defn- header-value [headers target]
+  (let [needle (str/lower-case target)]
+    (some (fn [[k v]]
+            (when (= needle (str/lower-case (name k)))
+              v))
+          headers)))
+
+(defn- sha256-hex [^bytes data]
+  (let [digest (.digest (MessageDigest/getInstance "SHA-256") data)]
+    (apply str (map #(format "%02x" (bit-and 0xff %)) digest))))
+
+(defn parse-byte-range
+  "Parse a single RFC 9110 HTTP Range header value against total-length bytes."
+  [range-header total-length]
+  (when (and (string? range-header)
+             (str/starts-with? (str/lower-case (str/trim range-header)) "bytes="))
+    (let [spec (str/trim (subs (str/trim range-header) 6))]
+      (when-not (str/includes? spec ",")
+        (if-let [[_ start-s end-s] (re-matches #"\A(\d*)-(\d*)\z" spec)]
+          (cond
+            (or (<= total-length 0) (and (str/blank? start-s) (str/blank? end-s)))
+            {:unsatisfiable true}
+
+            (str/blank? start-s)
+            (let [suffix (parse-long end-s)]
+              (if (or (nil? suffix) (<= suffix 0))
+                {:unsatisfiable true}
+                {:start (max 0 (- total-length suffix))
+                 :end (dec total-length)}))
+
+            :else
+            (let [start (parse-long start-s)
+                  end (if (str/blank? end-s)
+                        (dec total-length)
+                        (parse-long end-s))]
+              (if (or (nil? start) (nil? end) (>= start total-length) (> start end))
+                {:unsatisfiable true}
+                {:start start
+                 :end (min end (dec total-length))})))
+          {:unsatisfiable true})))))
+
+(defn- etag-matches? [if-none-match etag]
+  (when (and (string? if-none-match) (seq if-none-match))
+    (let [tokens (map str/trim (str/split if-none-match #","))]
+      (boolean (some #(or (= "*" %) (= etag %) (= (str "W/" etag) %)) tokens)))))
+
+(defn audio-clip-response
+  "Build a cross-device HTTP audio/wav response with byte-range, HEAD and ETag support."
+  [{:keys [request-method headers]} clip-bytes]
+  (let [head? (= :head request-method)]
+    (if-not clip-bytes
+      {:status 404
+       :headers {"Content-Type" "text/plain; charset=utf-8"
+                 "Cache-Control" "no-store"}
+       :body (if head? "" "Pronunciation clip not found.")}
+      (let [^bytes data clip-bytes
+            total (alength data)
+            etag (str "\"" (subs (sha256-hex data) 0 24) "\"")
+            range-header (header-value headers "range")
+            if-none-match (header-value headers "if-none-match")
+            parsed-range (parse-byte-range range-header total)
+            base-headers {"Content-Type" "audio/wav"
+                          "Accept-Ranges" "bytes"
+                          "Cache-Control" "no-cache"
+                          "ETag" etag}]
+        (cond
+          (:unsatisfiable parsed-range)
+          {:status 416
+           :headers {"Content-Range" (str "bytes */" total)
+                     "Accept-Ranges" "bytes"
+                     "Cache-Control" "no-cache"
+                     "Content-Length" "0"}
+           :body ""}
+
+          parsed-range
+          (let [{:keys [start end]} parsed-range
+                length (inc (- end start))
+                slice (Arrays/copyOfRange data (int start) (int (inc end)))]
+            {:status 206
+             :headers (assoc base-headers
+                             "Content-Range" (str "bytes " start "-" end "/" total)
+                             "Content-Length" (str length)
+                             "Vary" "Range")
+             :body (if head? "" (ByteArrayInputStream. slice))})
+
+          (etag-matches? if-none-match etag)
+          {:status 304
+           :headers {"ETag" etag
+                     "Cache-Control" "no-cache"
+                     "Accept-Ranges" "bytes"}
+           :body ""}
+
+          :else
+          {:status 200
+           :headers (assoc base-headers "Content-Length" (str total))
+           :body (if head? "" (ByteArrayInputStream. data))})))))
+
 ;; --- Projection Folding & Events ---
 
 (defn build-search-text
-  "Build a compact diacritic-folded search text covering headword, Surface Forms, and Core and Extended Sense glosses."
-  [{:keys [lemma senses extended-senses surface-forms]}]
+  "Build a compact diacritic-folded search text covering headword, slug, Surface Forms, and Core and Extended Sense glosses."
+  [{:keys [slug lemma senses extended-senses surface-forms]}]
   (->> (concat
-        [lemma]
+        [lemma slug]
         (map :form surface-forms)
         (map :gloss senses)
         (map :gloss extended-senses))
@@ -183,6 +353,8 @@
   (when (and (seq folded-q) (:active profile))
     (let [q-len (count folded-q)
           folded-lemma (:folded-lemma profile)
+          verb? (verb-profile? profile)
+          lemma-stem (when verb? (reflexive-query-stem folded-lemma))
           surface-forms (:surface-forms profile)
           folded-forms (mapv (fn [sf] (assoc sf :folded (fold-polish (:form sf)))) surface-forms)
           exact-forms (vec (keep #(when (= folded-q (:folded %)) (:form %)) folded-forms))
@@ -190,35 +362,42 @@
                          (vec (keep #(when (str/starts-with? (:folded %) folded-q) (:form %)) folded-forms)))
           substr-forms (when (>= q-len 3)
                          (vec (keep #(when (str/includes? (:folded %) folded-q) (:form %)) folded-forms)))
-          reflexive-stem (when (verb-profile? profile) (reflexive-query-stem folded-q))
+          reflexive-stem (when verb? (reflexive-query-stem folded-q))
           stem-len (count (or reflexive-stem ""))
-          stem-exact-lemma? (and (some? reflexive-stem) (= reflexive-stem folded-lemma))
+          lemma-exact? (= folded-q folded-lemma)
+          lemma-stem-exact? (and (some? lemma-stem) (= folded-q lemma-stem))
+          stem-exact-lemma? (and (some? reflexive-stem)
+                                 (or (= reflexive-stem folded-lemma)
+                                     (and (some? lemma-stem) (= reflexive-stem lemma-stem))))
           stem-exact-forms (when reflexive-stem
                              (vec (keep #(when (= reflexive-stem (:folded %)) (:form %)) folded-forms)))
+          lemma-prefix? (and (>= q-len 2)
+                             (or (str/starts-with? folded-lemma folded-q)
+                                 (and (some? lemma-stem) (str/starts-with? lemma-stem folded-q))))
           stem-prefix-lemma? (and (some? reflexive-stem) (>= stem-len 2)
-                                  (str/starts-with? folded-lemma reflexive-stem))
+                                  (or (str/starts-with? folded-lemma reflexive-stem)
+                                      (and (some? lemma-stem) (str/starts-with? lemma-stem reflexive-stem))))
           stem-prefix-forms (when (and reflexive-stem (>= stem-len 2))
                               (vec (keep #(when (str/starts-with? (:folded %) reflexive-stem) (:form %)) folded-forms)))
           core-gloss-match (gloss-match-kind folded-q q-len (:senses profile))
           extended-gloss-match (gloss-match-kind folded-q q-len (:extended-senses profile))
-          lemma-exact? (= folded-q folded-lemma)
-          lemma-prefix? (and (>= q-len 2) (str/starts-with? folded-lemma folded-q))
           lemma-substr? (and (>= q-len 3) (str/includes? folded-lemma folded-q))
           [tier reason matched-forms]
           (cond
             lemma-exact? [0 :exact-lemma exact-forms]
-            stem-exact-lemma? [0 :exact-lemma (or (seq stem-exact-forms) exact-forms)]
-            (seq exact-forms) [1 :exact-surface-form exact-forms]
-            (seq stem-exact-forms) [1 :exact-surface-form stem-exact-forms]
-            lemma-prefix? [2 :lemma-prefix (or prefix-forms [])]
-            stem-prefix-lemma? [2 :lemma-prefix (or stem-prefix-forms [])]
-            (seq prefix-forms) [3 :surface-form-prefix prefix-forms]
-            (seq stem-prefix-forms) [3 :surface-form-prefix stem-prefix-forms]
-            (= :exact core-gloss-match) [4 :english-gloss []]
-            (= :partial core-gloss-match) [5 :english-gloss []]
-            (= :exact extended-gloss-match) [6 :extended-english-gloss []]
-            (= :partial extended-gloss-match) [7 :extended-english-gloss []]
-            (or lemma-substr? (seq substr-forms)) [8 :substring (or substr-forms [])]
+            lemma-stem-exact? [1 :exact-lemma exact-forms]
+            stem-exact-lemma? [1 :exact-lemma (or (seq stem-exact-forms) exact-forms)]
+            (seq exact-forms) [2 :exact-surface-form exact-forms]
+            (seq stem-exact-forms) [2 :exact-surface-form stem-exact-forms]
+            lemma-prefix? [3 :lemma-prefix (or prefix-forms [])]
+            stem-prefix-lemma? [3 :lemma-prefix (or stem-prefix-forms [])]
+            (seq prefix-forms) [4 :surface-form-prefix prefix-forms]
+            (seq stem-prefix-forms) [4 :surface-form-prefix stem-prefix-forms]
+            (= :exact core-gloss-match) [5 :english-gloss []]
+            (= :partial core-gloss-match) [6 :english-gloss []]
+            (= :exact extended-gloss-match) [7 :extended-english-gloss []]
+            (= :partial extended-gloss-match) [8 :extended-english-gloss []]
+            (or lemma-substr? (seq substr-forms)) [9 :substring (or substr-forms [])]
             :else nil)]
       (when (some? tier)
         {:tier tier
@@ -230,14 +409,15 @@
   "Project a full Lemma Profile into its compact glanceable summary for browse and search lists."
   ([profile] (glanceable-entry profile nil nil))
   ([profile match-reason matched-forms]
-   (cond-> {:slug (:slug profile)
-            :lemma (:lemma profile)
-            :rank (:rank profile)
-            :summary (:summary profile)
-            :primary-pos (some-> profile :senses first :pos)
-            :top-forms (vec (take 4 (map :form (:surface-forms profile))))}
-     match-reason (assoc :match-reason match-reason)
-     (seq matched-forms) (assoc :matched-forms (vec (distinct matched-forms))))))
+   (attach-pronunciation-clip
+    (cond-> {:slug (:slug profile)
+             :lemma (:lemma profile)
+             :rank (:rank profile)
+             :summary (:summary profile)
+             :primary-pos (some-> profile :senses first :pos)
+             :top-forms (vec (take 4 (map :form (:surface-forms profile))))}
+      match-reason (assoc :match-reason match-reason)
+      (seq matched-forms) (assoc :matched-forms (vec (distinct matched-forms)))))))
 
 (defn paginate-entries
   "Slice an ordered sequence of entries into a bounded page result map."
@@ -346,7 +526,10 @@
                                    (or (and resolved (= current-slug (:slug resolved)))
                                        (self-connection? {:slug current-slug} conn)))]
              (if (and resolved (not self-target?))
-               (assoc conn :in-catalogue true :target-slug (:slug resolved))
+               (assoc conn
+                      :in-catalogue true
+                      :target-slug (:slug resolved)
+                      :target-lemma (:lemma resolved))
                (-> conn
                    (assoc :in-catalogue false)
                    (dissoc :target-slug)))))
@@ -382,16 +565,17 @@
   [profile]
   (let [pos-list (mapv :pos (group-senses-by-pos (:senses profile)))
         cue (grammar-cue (:grammar profile))]
-    (cond-> {:slug (:slug profile)
-             :lemma (:lemma profile)
-             :rank (:rank profile)
-             :summary (:summary profile)
-             :primary-pos (first pos-list)
-             :pos-list pos-list
-             :primary-sense (first (:senses profile))
-             :top-forms (vec (take 4 (:surface-forms profile)))
-             :connections (vec (or (:connections profile) []))}
-      cue (assoc :grammar-cue cue))))
+    (attach-pronunciation-clip
+     (cond-> {:slug (:slug profile)
+              :lemma (:lemma profile)
+              :rank (:rank profile)
+              :summary (:summary profile)
+              :primary-pos (first pos-list)
+              :pos-list pos-list
+              :primary-sense (first (:senses profile))
+              :top-forms (vec (take 4 (:surface-forms profile)))
+              :connections (vec (or (:connections profile) []))}
+       cue (assoc :grammar-cue cue)))))
 
 ;; --- Operator Import & Validation Helpers ---
 

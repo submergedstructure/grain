@@ -584,13 +584,24 @@
     (is (pos? (count (filter #(seq (:extended-senses %)) entries))))
     (is (pos? (count (filter #(empty? (:extended-senses %)) entries))))
     (is (not (str/includes? (str/lower-case (pr-str (get by-slug "jak"))) "yak")))
-    (testing "inherently reflexive bać keeps canonical single-word headword while foregrounding się"
-      (is (= "bać" (:lemma bac)))
-      (is (= 363 (:rank bac)))
-      (is (str/includes? (str/lower-case (:summary bac)) "się"))
-      (is (str/includes? (str/lower-case (get-in bac [:grammar :reflexive-note])) "się"))
-      (is (some #(str/includes? (str/lower-case (:polish %)) "się")
-                (mapcat :patterns (:senses bac)))))))
+    (testing "inherently reflexive verbs display '<verb> się' headwords with single-word slugs and matching audio clips"
+      (let [reflexive-slugs ["dziać" "bać" "dowiedzieć" "podobać" "starać"
+                             "pojawić" "zgadzać" "zastanawiać" "zgodzić"]]
+        (doseq [slug reflexive-slugs]
+          (let [entry (get by-slug slug)]
+            (is (= (str slug " się") (:lemma entry)) slug)
+            (is (true? (lemmas/pronunciation-clip-available? slug)) slug)))
+        (is (= "bać się" (:lemma bac)))
+        (is (= 363 (:rank bac)))
+        (is (str/includes? (str/lower-case (:summary bac)) "się"))
+        (is (str/includes? (str/lower-case (get-in bac [:grammar :reflexive-note])) "się"))
+        (is (some #(str/includes? (str/lower-case (:polish %)) "się")
+                  (mapcat :patterns (:senses bac))))
+        (is (every? #(lemmas/pronunciation-clip-available? (:slug %)) entries))
+        (doseq [{:keys [connections]} entries
+                {:keys [target-slug target-lemma]} connections
+                :when (contains? (set reflexive-slugs) target-slug)]
+          (is (= (str target-slug " się") target-lemma)))))))
 
 (deftest live-1000-catalogue-loading-and-reflexive-verb-lookup
   (with-context
@@ -612,39 +623,51 @@
           (is (= "być" (-> page1 :entries first :lemma)))
           (is (= "spotykać" (-> page20 :entries last :lemma)))))
 
-      (testing "inherently reflexive verbs match canonical headword and reflexive się queries"
+      (testing "inherently reflexive verbs match with or without się while displaying '<verb> się'"
         (let [by-headword (:query/result (run-query ctx :lemma/search {:q "bać"}))
               by-reflexive (:query/result (run-query ctx :lemma/search {:q "bać się"}))
               by-ascii (:query/result (run-query ctx :lemma/search {:q "bac sie"}))
               by-form (:query/result (run-query ctx :lemma/search {:q "boję się"}))
+              by-bare-form (:query/result (run-query ctx :lemma/search {:q "boję"}))
               by-reversed (:query/result (run-query ctx :lemma/search {:q "się boję"}))
               by-starac (:query/result (run-query ctx :lemma/search {:q "starać się"}))
+              by-starac-stem (:query/result (run-query ctx :lemma/search {:q "starać"}))
               bare-sie (:query/result (run-query ctx :lemma/search {:q "się"}))
               ma-sie (:query/result (run-query ctx :lemma/search {:q "ma się"}))]
-          (is (= "bać" (-> by-headword :entries first :lemma)))
-          (is (= "bać" (-> by-reflexive :entries first :lemma)))
+          (is (= "bać się" (-> by-headword :entries first :lemma)))
+          (is (= "bać" (-> by-headword :entries first :slug)))
+          (is (= :exact-lemma (-> by-headword :entries first :match-reason)))
+          (is (= "bać się" (-> by-reflexive :entries first :lemma)))
           (is (= :exact-lemma (-> by-reflexive :entries first :match-reason)))
-          (is (= "bać" (-> by-ascii :entries first :lemma)))
-          (is (= "bać" (-> by-form :entries first :lemma)))
+          (is (= "bać się" (-> by-ascii :entries first :lemma)))
+          (is (= "bać się" (-> by-form :entries first :lemma)))
           (is (= :exact-surface-form (-> by-form :entries first :match-reason)))
           (is (= ["boję"] (-> by-form :entries first :matched-forms)))
-          (is (= "bać" (-> by-reversed :entries first :lemma)))
-          (is (= "starać" (-> by-starac :entries first :lemma)))
+          (is (= "bać się" (-> by-bare-form :entries first :lemma)))
+          (is (= "bać się" (-> by-reversed :entries first :lemma)))
+          (is (= "starać się" (-> by-starac :entries first :lemma)))
+          (is (= "starać się" (-> by-starac-stem :entries first :lemma)))
           (is (= "się" (-> bare-sie :entries first :lemma)))
           (is (= "mieć" (-> ma-sie :entries first :lemma)))
           (is (not (some #(= "mój" (:lemma %)) (:entries ma-sie))))))
 
-      (testing "cross-catalogue links resolve reciprocally across the top 1,000 and degrade cleanly outside"
+      (testing "cross-catalogue links resolve reciprocally across the top 1,000 and display '<verb> się' targets"
         (let [robic (lemmas/profile ctx "robić")
               zrobic (lemmas/profile ctx "zrobić")
               bac (lemmas/profile ctx "bać")
+              sie (lemmas/profile ctx "się")
+              zgadzac (lemmas/profile ctx "zgadzać")
               robic-ap (first (filter #(= "zrobić" (:target-lemma %)) (:connections robic)))
               zrobic-ap (first (filter #(= "robić" (:target-lemma %)) (:connections zrobic)))
+              sie-bac (first (filter #(= "bać" (:target-slug %)) (:connections sie)))
+              zgadzac-ap (first (filter #(= "zgodzić" (:target-slug %)) (:connections zgadzac)))
               out-conn (first (filter #(false? (:in-catalogue %)) (:connections bac)))]
           (is (true? (:in-catalogue robic-ap)))
           (is (= "zrobić" (:target-slug robic-ap)))
           (is (true? (:in-catalogue zrobic-ap)))
           (is (= "robić" (:target-slug zrobic-ap)))
+          (is (= "bać się" (:target-lemma sie-bac)))
+          (is (= "zgodzić się" (:target-lemma zgadzac-ap)))
           (is (some? out-conn))
           (is (nil? (:target-slug out-conn)))))))
 
@@ -653,11 +676,152 @@
       (testing "upgrading from the representative fixture to the live top-1,000 catalogue retires removed slugs"
         (lemmas/load-representative-catalogue! ctx)
         (is (some? (lemmas/profile ctx "żółty")))
-        (is (some? (lemmas/profile ctx "bać-się")))
+        (is (= "bać się" (:lemma (lemmas/profile ctx "bać"))))
         (let [upgrade (lemmas/load-live-catalogue! ctx)]
           (is (= 1000 (:published upgrade)))
-          (is (= 3 (:retired upgrade)))
+          (is (= 2 (:retired upgrade)))
           (is (nil? (lemmas/profile ctx "żółty")))
           (is (nil? (lemmas/profile ctx "aktualny")))
-          (is (nil? (lemmas/profile ctx "bać-się")))
-          (is (some? (lemmas/profile ctx "bać"))))))))
+          (is (= "bać się" (:lemma (lemmas/profile ctx "bać")))))))))
+
+;; --- Pronunciation Clips & Reflexive Ranking ---
+
+(deftest pronunciation-clip-availability-and-http-media-responses
+  (with-context
+    (fn [ctx]
+      (lemmas/load-representative-catalogue! ctx)
+
+      (testing "clip availability and URLs annotate browse, search, profile and glance outputs"
+        (let [wziac-prof (lemmas/profile ctx "wziąć")
+              bac-prof (lemmas/profile ctx "bać")
+              zolty-prof (lemmas/profile ctx "żółty")
+              wziac-glance (lemmas/glance ctx "wziąć")
+              zolty-glance (lemmas/glance ctx "żółty")
+              browse-by-slug (into {} (map (juxt :slug identity))
+                                   (:entries (lemmas/browse ctx {:page 1 :limit 50})))]
+          (is (true? (:has-pronunciation-clip wziac-prof)))
+          (is (= (lemmas/pronunciation-clip-path "wziąć") (:pronunciation-clip-url wziac-prof)))
+          (is (true? (:has-pronunciation-clip bac-prof)))
+          (is (= (lemmas/pronunciation-clip-path "bać") (:pronunciation-clip-url bac-prof)))
+          (is (false? (:has-pronunciation-clip zolty-prof)))
+          (is (nil? (:pronunciation-clip-url zolty-prof)))
+          (is (true? (:has-pronunciation-clip wziac-glance)))
+          (is (false? (:has-pronunciation-clip zolty-glance)))
+          (is (true? (get-in browse-by-slug ["być" :has-pronunciation-clip])))
+          (is (false? (get-in browse-by-slug ["żółty" :has-pronunciation-clip])))))
+
+      (testing "audio handler serves WAV bytes, HEAD, partial ranges, 304 ETag and 416 errors for active slugs"
+        (let [full-resp (lemmas/pronunciation-clip-response
+                         ctx {:request-method :get :path-params {:slug "wziąć"} :headers {}})
+              encoded-resp (lemmas/pronunciation-clip-response
+                            ctx {:request-method :get :path-params {:slug "wzi%C4%85%C4%87"} :headers {}})
+              head-resp (lemmas/pronunciation-clip-response
+                         ctx {:request-method :head :path-params {:slug "wziąć"} :headers {}})
+              full-bytes (with-open [in (:body full-resp)] (.readAllBytes in))
+              total (alength full-bytes)
+              etag (get-in full-resp [:headers "ETag"])
+              range-resp (lemmas/pronunciation-clip-response
+                          ctx {:request-method :get
+                               :path-params {:slug "wziąć"}
+                               :headers {"range" "bytes=0-15"}})
+              range-bytes (with-open [in (:body range-resp)] (.readAllBytes in))
+              suffix-resp (lemmas/pronunciation-clip-response
+                           ctx {:request-method :get
+                                :path-params {:slug "wziąć"}
+                                :headers {"range" "bytes=-32"}})
+              suffix-bytes (with-open [in (:body suffix-resp)] (.readAllBytes in))
+              bad-range-resp (lemmas/pronunciation-clip-response
+                              ctx {:request-method :get
+                                   :path-params {:slug "wziąć"}
+                                   :headers {"range" (str "bytes=" total "-")}})
+              not-mod-resp (lemmas/pronunciation-clip-response
+                            ctx {:request-method :get
+                                 :path-params {:slug "wziąć"}
+                                 :headers {"if-none-match" etag}})]
+          (is (= 200 (:status full-resp)))
+          (is (= "audio/wav" (get-in full-resp [:headers "Content-Type"])))
+          (is (= "bytes" (get-in full-resp [:headers "Accept-Ranges"])))
+          (is (= "no-cache" (get-in full-resp [:headers "Cache-Control"])))
+          (is (= (str total) (get-in full-resp [:headers "Content-Length"])))
+          (is (= "RIFF" (String. full-bytes 0 4 "US-ASCII")))
+          (is (= "WAVE" (String. full-bytes 8 4 "US-ASCII")))
+          (is (= 200 (:status encoded-resp)))
+          (is (= 200 (:status head-resp)))
+          (is (= "" (:body head-resp)))
+          (is (= 206 (:status range-resp)))
+          (is (= (str "bytes 0-15/" total) (get-in range-resp [:headers "Content-Range"])))
+          (is (= "16" (get-in range-resp [:headers "Content-Length"])))
+          (is (= 16 (alength range-bytes)))
+          (is (= "RIFF" (String. range-bytes 0 4 "US-ASCII")))
+          (is (= 206 (:status suffix-resp)))
+          (is (= 32 (alength suffix-bytes)))
+          (is (= 416 (:status bad-range-resp)))
+          (is (= (str "bytes */" total) (get-in bad-range-resp [:headers "Content-Range"])))
+          (is (= 304 (:status not-mod-resp)))))
+
+      (testing "missing clips, unknown slugs, unsafe paths and retired profiles return 404"
+        (is (= 404 (:status (lemmas/pronunciation-clip-response
+                             ctx {:request-method :get :path-params {:slug "żółty"} :headers {}}))))
+        (is (= 404 (:status (lemmas/pronunciation-clip-response
+                             ctx {:request-method :get :path-params {:slug "no-such-slug"} :headers {}}))))
+        (is (= 404 (:status (lemmas/pronunciation-clip-response
+                             ctx {:request-method :get :path-params {:slug "../top_1000_catalogue.edn"} :headers {}}))))
+        (lemmas/retire-profile! ctx "wziąć")
+        (is (= 404 (:status (lemmas/pronunciation-clip-response
+                             ctx {:request-method :get :path-params {:slug "wziąć"} :headers {}})))))
+
+      (testing "views render icon-only play buttons only when clips exist and autoplay toggles only on profiles and glimpses"
+        (let [find-nodes (fn [hiccup pred]
+                           (->> (tree-seq coll? seq hiccup)
+                                (filter #(and (vector? %) (pred %)))))
+              play-btns (fn [hiccup]
+                          (find-nodes hiccup #(and (map? (second %))
+                                                   (contains? (second %) :data-lemma-audio-play))))
+              toggles (fn [hiccup]
+                        (find-nodes hiccup #(and (keyword? (first %))
+                                                 (str/starts-with? (name (first %)) "sb-toggle"))))
+              cat-hiccup (:datastar/hiccup (run-query ctx :lemma/catalogue-page {}))
+              bac-profile (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "bać"}))
+              zolty-profile (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "żółty"}))
+              bac-glance (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "bać" :expanded false}))
+              zolty-glance (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "żółty" :expanded false}))]
+          (is (some #(= "bać" (get-in % [1 :data-lemma-audio-play])) (play-btns cat-hiccup)))
+          (is (not (some #(= "żółty" (get-in % [1 :data-lemma-audio-play])) (play-btns cat-hiccup))))
+          (is (empty? (toggles cat-hiccup)))
+          (is (= 1 (count (play-btns bac-profile))))
+          (is (= 1 (count (toggles bac-profile))))
+          (is (empty? (play-btns zolty-profile)))
+          (is (= 1 (count (toggles zolty-profile))))
+          (is (= 1 (count (play-btns bac-glance))))
+          (is (= 1 (count (toggles bac-glance))))
+          (is (empty? (play-btns zolty-glance)))
+          (is (= 1 (count (toggles zolty-glance))))))
+
+      (testing "exact headword matches outrank reflexive stem matches in search tie-breaking"
+        (lemmas/publish-profile!
+         ctx
+         (sample-profile {:slug "testverb"
+                          :lemma "testverb"
+                          :rank 500
+                          :senses [{:pos :verb
+                                    :gloss "to test"
+                                    :when-to-use "Plain test verb."
+                                    :patterns [{:polish "testverb to" :english "test it"}]}]
+                          :grammar {:verb-aspect :imperfective}
+                          :surface-forms [{:form "testverb" :frequency 100 :label "infinitive"}]}))
+        (lemmas/publish-profile!
+         ctx
+         (sample-profile {:slug "testverb-r"
+                          :lemma "testverb się"
+                          :rank 10
+                          :senses [{:pos :verb
+                                    :gloss "to test oneself"
+                                    :when-to-use "Reflexive test verb."
+                                    :patterns [{:polish "testverb się" :english "test oneself"}]}]
+                          :grammar {:verb-aspect :imperfective
+                                    :reflexive-note "Always reflexive with się."}
+                          :surface-forms [{:form "testverb" :frequency 200 :label "infinitive (with się)"}]}))
+        (is (= ["testverb" "testverb się"]
+               (mapv :lemma (:entries (:query/result (run-query ctx :lemma/search {:q "testverb"}))))))
+        (is (= ["testverb się" "testverb"]
+               (mapv :lemma (:entries (:query/result (run-query ctx :lemma/search {:q "testverb się"}))))))))))

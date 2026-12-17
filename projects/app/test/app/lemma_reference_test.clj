@@ -110,6 +110,20 @@
         response (.send (HttpClient/newHttpClient) request (HttpResponse$BodyHandlers/ofString))]
     [(.statusCode response) (.body response)]))
 
+(defn- http-request-bytes
+  ([method url] (http-request-bytes method url {}))
+  ([method url headers]
+   (let [builder (-> (HttpRequest/newBuilder (URI/create url))
+                     (.timeout (Duration/ofSeconds 5)))
+         builder (reduce (fn [b [k v]] (.header b k v)) builder headers)
+         builder (case method
+                   :head (.method builder "HEAD" (HttpRequest$BodyPublishers/noBody))
+                   (.GET builder))
+         response (.send (HttpClient/newHttpClient) (.build builder) (HttpResponse$BodyHandlers/ofByteArray))]
+     {:status (.statusCode response)
+      :headers (into {} (map (fn [[k vs]] [(str/lower-case k) (first vs)])) (.map (.headers response)))
+      :body (.body response)})))
+
 (defn- encode-segment [s]
   (URLEncoder/encode s StandardCharsets/UTF_8))
 
@@ -118,19 +132,44 @@
 (deftest public-http-queries-and-routes
   (with-running-app
     (fn [{:keys [base-url]}]
-      (testing "public /reference and /lemmas/:slug return 200 HTML without authentication"
+      (testing "public /reference, /lemmas/:slug, static assets and /lemmas/:slug/audio work without authentication"
         (let [[list-status list-body] (http-get (str base-url "/reference"))
               [prof-status prof-body] (http-get (str base-url "/lemmas/" (encode-segment "wziąć")))
               [asset-status asset-body] (http-get (str base-url "/assets/starbase-details-944a4431231b.js"))
-              [no-ext-status _] (http-get (str base-url "/lemmas/" (encode-segment "stół")))]
+              [toggle-status toggle-body] (http-get (str base-url "/assets/starbase-toggle-3ac44fbb4e28.js"))
+              [audio-js-status audio-js-body] (http-get (str base-url "/assets/lemma-audio.js"))
+              [no-ext-status _] (http-get (str base-url "/lemmas/" (encode-segment "stół")))
+              wav-full (http-request-bytes :get (str base-url "/lemmas/" (encode-segment "wziąć") "/audio"))
+              wav-head (http-request-bytes :head (str base-url "/lemmas/" (encode-segment "wziąć") "/audio"))
+              wav-range (http-request-bytes :get (str base-url "/lemmas/" (encode-segment "wziąć") "/audio")
+                                            {"Range" "bytes=0-63"})
+              wav-missing-clip (http-request-bytes :get (str base-url "/lemmas/" (encode-segment "żółty") "/audio"))
+              wav-unknown (http-request-bytes :get (str base-url "/lemmas/no-such-lemma/audio"))]
           (is (= 200 list-status))
           (is (str/includes? list-body "Polish Lemma Reference"))
           (is (= 200 prof-status))
           (is (str/includes? prof-body "Lemma Profile"))
           (is (str/includes? prof-body "starbase-details-944a4431231b.js"))
+          (is (str/includes? prof-body "starbase-toggle-3ac44fbb4e28.js"))
           (is (= 200 asset-status))
           (is (str/includes? asset-body "sb-details"))
-          (is (= 200 no-ext-status))))
+          (is (= 200 toggle-status))
+          (is (str/includes? toggle-body "sb-toggle"))
+          (is (= 200 audio-js-status))
+          (is (str/includes? audio-js-body "lemma.pronunciation.autoplay"))
+          (is (= 200 no-ext-status))
+          (is (= 200 (:status wav-full)))
+          (is (= "audio/wav" (get-in wav-full [:headers "content-type"])))
+          (is (= "bytes" (get-in wav-full [:headers "accept-ranges"])))
+          (is (= "RIFF" (String. ^bytes (:body wav-full) 0 4 "US-ASCII")))
+          (is (= 200 (:status wav-head)))
+          (is (= "audio/wav" (get-in wav-head [:headers "content-type"])))
+          (is (= 0 (alength ^bytes (:body wav-head))))
+          (is (= 206 (:status wav-range)))
+          (is (= 64 (alength ^bytes (:body wav-range))))
+          (is (str/starts-with? (get-in wav-range [:headers "content-range"]) "bytes 0-63/"))
+          (is (= 404 (:status wav-missing-clip)))
+          (is (= 404 (:status wav-unknown)))))
 
       (testing "public HTTP /query serves ranked browse, multi-match search, direct profile and contextual glance"
         (let [[browse-status browse-body] (post-transit (str base-url "/query")
@@ -199,23 +238,34 @@
                                                   {:query {:query/name :lemma/browse :page 20 :limit 50}})
               [ref-status ref-body] (post-transit (str base-url "/query")
                                                   {:query {:query/name :lemma/search :q "bać się"}})
+              [stem-status stem-body] (post-transit (str base-url "/query")
+                                                    {:query {:query/name :lemma/search :q "bać"}})
               [form-status form-body] (post-transit (str base-url "/query")
                                                     {:query {:query/name :lemma/search :q "boję się"}})
               [bac-html-status bac-html] (http-get (str base-url "/lemmas/" (encode-segment "bać")))
-              [spot-html-status spot-html] (http-get (str base-url "/lemmas/" (encode-segment "spotykać")))]
+              [spot-html-status spot-html] (http-get (str base-url "/lemmas/" (encode-segment "spotykać")))
+              bac-audio-before (http-request-bytes :get (str base-url "/lemmas/" (encode-segment "bać") "/audio"))]
           (is (= 200 p1-status))
           (is (= 1000 (:total p1-body)))
           (is (= "być" (-> p1-body :entries first :lemma)))
           (is (= 200 p20-status))
           (is (= "spotykać" (-> p20-body :entries last :lemma)))
           (is (= 200 ref-status))
-          (is (= "bać" (-> ref-body :entries first :lemma)))
+          (is (= "bać się" (-> ref-body :entries first :lemma)))
+          (is (= "bać" (-> ref-body :entries first :slug)))
+          (is (= 200 stem-status))
+          (is (= "bać się" (-> stem-body :entries first :lemma)))
+          (is (= "bać" (-> stem-body :entries first :slug)))
           (is (= 200 form-status))
-          (is (= "bać" (-> form-body :entries first :lemma)))
+          (is (= "bać się" (-> form-body :entries first :lemma)))
           (is (= 200 bac-html-status))
-          (is (str/includes? bac-html "bać"))
+          (is (str/includes? bac-html "/lemmas/bać/__stream"))
           (is (= 200 spot-html-status))
-          (is (str/includes? spot-html "spotykać"))))
+          (is (str/includes? spot-html "/lemmas/spotykać/__stream"))
+          (is (= 200 (:status bac-audio-before)))
+          (lemmas/retire-profile! ctx "bać")
+          (let [bac-audio-after (http-request-bytes :get (str base-url "/lemmas/" (encode-segment "bać") "/audio"))]
+            (is (= 404 (:status bac-audio-after))))))
       (finally
         (app/stop system)
         (doseq [file (reverse (file-seq dir))]
@@ -467,3 +517,161 @@
             (with-open [browser (.launch engine)
                         page (.newPage browser)]
               (is (empty? (exercise-live-refresh-disclosure-state page base-url ctx (str "live-" (.name engine))))))))))))
+
+(def ^:private audio-probe-init-script
+  "(() => {
+     const log = { plays: [], pauses: 0, blockedNext: false };
+     window.__audioProbe = log;
+     const origPause = HTMLMediaElement.prototype.pause;
+     HTMLMediaElement.prototype.play = function () {
+       const src = this.getAttribute('src') || this.currentSrc || this.src || '';
+       if (log.blockedNext) {
+         log.blockedNext = false;
+         log.plays.push({ src, blocked: true });
+         return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+       }
+       log.plays.push({ src, blocked: false });
+       return Promise.resolve();
+     };
+     HTMLMediaElement.prototype.pause = function () {
+       log.pauses += 1;
+       try { return origPause.call(this); } catch { return undefined; }
+     };
+   })();")
+
+(defn- exercise-pronunciation-playback-and-autoplay [page base-url ctx]
+  (let [errors (atom [])]
+    (.onPageError page (reify Consumer (accept [_ msg] (swap! errors conj msg))))
+    (.setDefaultTimeout page 10000)
+    (.addInitScript page audio-probe-init-script)
+
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-search"))
+    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+
+    (is (= 0 (.count (.locator page "#lemma-results sb-toggle"))))
+    (is (= 1 (.count (.locator page "[data-lemma-audio-play='być']"))))
+    (is (= "" (str/trim (.textContent (.locator page "[data-lemma-audio-play='być']")))))
+    (is (= 0 (.count (.locator page "[data-lemma-audio-play='żółty']"))))
+    (is (= "bać się" (str/trim (.textContent (.locator page "[data-lemma-slug='bać'] a.lemma-link")))))
+    (is (= 1 (.count (.locator page "[data-lemma-audio-play='bać']"))))
+    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
+
+    (.click (.locator page "[data-lemma-audio-play='być']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
+    (is (str/ends-with? (.url page) "/reference"))
+    (is (false? (.evaluate page "!!document.querySelector('#lemma-glance-dialog')?.isOpen")))
+    (is (str/includes? (.evaluate page "window.__audioProbe.plays[0].src") (str "/lemmas/" (encode-segment "być") "/audio")))
+    (is (= "playing" (.getAttribute (.locator page "[data-lemma-audio-play='być']") "data-audio-state")))
+
+    (let [pauses-before (.evaluate page "window.__audioProbe.pauses")]
+      (.click (.locator page "[data-lemma-audio-play='wziąć']"))
+      (.waitForFunction page "() => window.__audioProbe.plays.length === 2")
+      (is (> (.evaluate page "window.__audioProbe.pauses") pauses-before))
+      (is (= "idle" (.getAttribute (.locator page "[data-lemma-audio-play='być']") "data-audio-state")))
+      (is (= "playing" (.getAttribute (.locator page "[data-lemma-audio-play='wziąć']") "data-audio-state"))))
+
+    (.click (.locator page "[data-lemma-glance-trigger='wziąć']"))
+    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 3")
+    (is (str/includes? (.evaluate page "window.__audioProbe.plays[2].src") (str "/lemmas/" (encode-segment "wziąć") "/audio")))
+    (is (true? (.evaluate page "document.querySelector('#lemma-glance-panel sb-toggle')?.checked === true")))
+
+    (.click (.locator page "#lemma-glance-expand"))
+    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
+    (.waitForTimeout page 150)
+    (is (= 3 (.evaluate page "window.__audioProbe.plays.length")))
+
+    (.click (.locator page "#lemma-glance-connections [data-target-lemma='brać'] a.lemma-connection-link"))
+    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='brać']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 4")
+    (is (str/includes? (.evaluate page "window.__audioProbe.plays[3].src") (str "/lemmas/" (encode-segment "brać") "/audio")))
+
+    (let [pauses-before-close (.evaluate page "window.__audioProbe.pauses")]
+      (.press (.locator page "#lemma-glance-collapse") "Escape")
+      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
+      (is (> (.evaluate page "window.__audioProbe.pauses") pauses-before-close)))
+
+    (.click (.locator page "[data-lemma-glance-trigger='bać']"))
+    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='bać']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 5")
+    (is (= "bać się" (str/trim (.textContent (.locator page "#lemma-glance-panel .lemma-glance-title")))))
+    (.click (.locator page "#lemma-glance-full-link"))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='bać']"))
+    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+    (is (= "bać się" (str/trim (.textContent (.locator page "#lemma-profile h1")))))
+    (.waitForTimeout page 150)
+    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "wziąć")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='wziąć']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
+    (let [original (lemmas/profile ctx "wziąć")
+          marker (str "audio-live-" (System/nanoTime))]
+      (lemmas/publish-profile!
+       ctx
+       (assoc (select-keys original [:slug :lemma :rank :senses :extended-senses :grammar :pitfall :surface-forms :connections])
+              :summary (str (:summary original) " [" marker "]")))
+      (.waitForFunction page
+                        (str "() => (document.querySelector('#lemma-glanceable-summary')?.textContent || '').includes('" marker "')"))
+      (.waitForTimeout page 150)
+      (is (= 1 (.evaluate page "window.__audioProbe.plays.length")))
+      (lemmas/publish-profile!
+       ctx
+       (select-keys original [:slug :lemma :rank :summary :senses :extended-senses :grammar :pitfall :surface-forms :connections])))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "żółty")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='żółty']"))
+    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+    (.waitForTimeout page 150)
+    (is (= 0 (.count (.locator page "#lemma-profile [data-lemma-audio-play]"))))
+    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "wziąć")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='wziąć']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 1 && !!customElements.get('sb-toggle')")
+    (.click (.locator page "#lemma-profile sb-toggle button"))
+    (.waitForFunction page "() => window.localStorage.getItem('lemma.pronunciation.autoplay') === 'false'")
+    (is (false? (.evaluate page "document.querySelector('#lemma-profile sb-toggle').checked")))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "brać")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='brać']"))
+    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+    (.waitForTimeout page 150)
+    (is (false? (.evaluate page "document.querySelector('#lemma-profile sb-toggle').checked")))
+    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
+    (.click (.locator page "#lemma-profile [data-lemma-audio-play='brać']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
+
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-search"))
+    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+    (.click (.locator page "[data-lemma-glance-trigger='wziąć']"))
+    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
+    (.waitForTimeout page 150)
+    (is (false? (.evaluate page "document.querySelector('#lemma-glance-panel sb-toggle').checked")))
+    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
+    (.click (.locator page "#lemma-glance-panel sb-toggle button"))
+    (.waitForFunction page "() => window.localStorage.getItem('lemma.pronunciation.autoplay') === 'true'")
+    (.press (.locator page "#lemma-glance-expand") "Escape")
+    (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
+
+    (.addInitScript page "window.__audioProbe.blockedNext = true;")
+    (.navigate page (str base-url "/lemmas/" (encode-segment "być")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='być']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 1 && window.__audioProbe.plays[0].blocked === true")
+    (.waitForFunction page "() => document.querySelector('#lemma-profile [data-lemma-audio-play=\"być\"]')?.getAttribute('data-audio-state') === 'idle'")
+    (.click (.locator page "#lemma-profile [data-lemma-audio-play='być']"))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 2 && window.__audioProbe.plays[1].blocked === false")
+
+    @errors))
+
+(deftest pronunciation-clip-playback-autoplay-and-reflexive-headwords
+  (with-running-app
+    (fn [{:keys [ctx base-url]}]
+      (with-open [playwright (Playwright/create)]
+        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
+          (testing (.name engine)
+            (with-open [browser (.launch engine)
+                        page (.newPage browser)]
+              (is (empty? (exercise-pronunciation-playback-and-autoplay page base-url ctx))))))))))

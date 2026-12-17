@@ -37,9 +37,9 @@
   #{"neutral" "standard" "everyday" "general" "common" "normal"})
 
 (def inherently-reflexive-lemmas
-  "High-frequency inherently reflexive Polish verbs whose profiles must foreground 'się'."
-  #{"bać" "starać" "dziać" "spodziewać" "opiekować" "zastanawiać"
-    "modlić" "domyślać" "troszczyć" "uśmiechać" "zdarzać"})
+  "High-frequency inherently reflexive Polish verbs whose headwords display '<verb> się' while keeping a single-word slug."
+  #{"dziać" "bać" "dowiedzieć" "podobać" "starać" "pojawić" "zgadzać" "zastanawiać" "zgodzić"
+    "spodziewać" "opiekować" "modlić" "domyślać" "troszczyć" "uśmiechać" "zdarzać"})
 
 (def single-letter-lemmas
   "Single-letter Polish function words checked against letter-name and SI unit noise."
@@ -56,9 +56,11 @@
 ;; --- Parsing & Helpers ---
 
 (defn- lemma->slug [lemma]
-  (-> (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
-      (str/replace #"/" "-")
-      (str/replace #"\s+" "-")))
+  (let [lowered (.toLowerCase (.strip ^String (str lemma)) Locale/ROOT)
+        base (str/replace lowered #"\s+się\z" "")]
+    (-> base
+        (str/replace #"/" "-")
+        (str/replace #"\s+" "-"))))
 
 (defn- non-blank-string? [v]
   (and (string? v) (not (str/blank? v))))
@@ -260,13 +262,18 @@
       (conj (str slug ": duplicate glosses across Core and Extended Senses: " (pr-str dup-glosses))))))
 
 (defn- validate-reflexive-foregrounding [slug profile]
-  (when (contains? inherently-reflexive-lemmas (:lemma profile))
-    (let [summary (str/lower-case (str (:summary profile)))
+  (when (contains? inherently-reflexive-lemmas slug)
+    (let [expected-headword (str slug " się")
+          summary (str/lower-case (str (:summary profile)))
           ref-note (str/lower-case (str (get-in profile [:grammar :reflexive-note])))
           patterns (str/lower-case
                     (str/join " " (mapcat #(map :polish (:patterns %))
                                           (concat (:senses profile) (:extended-senses profile)))))]
       (cond-> []
+        (not= expected-headword (:lemma profile))
+        (conj (str slug ": inherently reflexive verb must display :lemma " (pr-str expected-headword)
+                   ", got " (pr-str (:lemma profile))))
+
         (not (str/includes? summary "się"))
         (conj (str slug ": inherently reflexive verb must foreground 'się' in :summary"))
 
@@ -293,9 +300,10 @@
         (and (non-blank-string? slug) (nil? gt))
         (conj (str slug ": slug not found in TSV ground truth"))
 
-        (and gt (not= (:lemma profile) (:lemma gt)))
+        (and gt (not (contains? #{(:lemma gt) (str (:lemma gt) " się")} (:lemma profile))))
         (conj (str slug ": :lemma " (pr-str (:lemma profile))
-                   " does not match TSV headword " (pr-str (:lemma gt))))
+                   " does not match TSV headword " (pr-str (:lemma gt))
+                   " (or reflexive '" (:lemma gt) " się')"))
 
         (and gt (not= (:rank profile) (:rank gt)))
         (conj (str slug ": :rank " (pr-str (:rank profile))

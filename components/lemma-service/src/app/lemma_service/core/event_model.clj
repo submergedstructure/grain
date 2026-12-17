@@ -78,7 +78,7 @@
 
    :screens
    {:lemma/catalogue-screen
-    {:description "Public ranked Polish Lemma browse and multi-match lookup screen."
+    {:description "Public ranked Polish Lemma browse and multi-match lookup screen with inline Pronunciation Clip playback."
      :queries #{:lemma/catalogue-page}
      :commands #{}
      :grain/allium [{:spec "app.allium"
@@ -86,7 +86,7 @@
                      :name "LearnerLemmaReference"}]}
 
     :lemma/profile-screen
-    {:description "Public full Polish Lemma Profile reference screen."
+    {:description "Public full Polish Lemma Profile reference screen with Pronunciation Clip playback and autoplay control."
      :queries #{:lemma/profile-page}
      :commands #{}
      :grain/allium [{:spec "app.allium"
@@ -94,7 +94,7 @@
                      :name "LearnerLemmaReference"}]}
 
     :lemma/contextual-glance-screen
-    {:description "Contextual glanceable Lemma summary overlay with one-click expansion to the full Lemma Profile."
+    {:description "Contextual Lemma Glimpse overlay with Pronunciation Clip playback, autoplay control and one-click expansion to the full Lemma Profile."
      :queries #{:lemma/glance-panel}
      :commands #{}
      :grain/allium [{:spec "app.allium"
