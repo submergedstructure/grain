@@ -59,18 +59,32 @@
   "Look up active Lemma Profiles matching a headword, Surface Form or English gloss."
   [ctx {:keys [q page limit]}]
   (let [folded (logic/fold-polish (or q ""))
+        reflexive-stem (logic/reflexive-query-stem folded)
         safe-page (max 1 (or page 1))
         safe-limit (max 1 (min 100 (or limit logic/default-page-size)))]
     (if (empty? folded)
       (browse ctx {:page safe-page :limit safe-limit})
       (rmp/read-session ctx [:lemma/profiles]
         (fn [session]
-          (let [candidates
-                (if (>= (count folded) 3)
-                  (let [matched-keys (rmp/search-keys session :lemma/profiles
-                                                      {:index :search-text
-                                                       :query folded
-                                                       :mode :contains})]
+          (let [lookup-keys (fn [term]
+                              (rmp/search-keys session :lemma/profiles
+                                               {:index :search-text
+                                                :query term
+                                                :mode :contains}))
+                candidates
+                (cond
+                  (and reflexive-stem (< (count reflexive-stem) 3))
+                  (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank}))
+
+                  reflexive-stem
+                  (let [matched-keys (into (set (lookup-keys folded))
+                                           (lookup-keys reflexive-stem))]
                     (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+
+                  (>= (count folded) 3)
+                  (let [matched-keys (lookup-keys folded)]
+                    (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+
+                  :else
                   (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))]
             (logic/rank-search-matches q candidates safe-page safe-limit)))))))

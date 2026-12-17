@@ -214,9 +214,12 @@ contract LemmaCatalogueQuality {
     @invariant GrammarAndForms
         -- Every Lemma Profile includes POS-tailored Polish grammar essentials, an
         -- optional English-speaker pitfall or stress note shown only when helpful,
-        -- 3-6 top corpus Surface Forms with plain-English labels, and optional
-        -- structured cross-Lemma connections that explicitly identify each target
-        -- Lemma and whether it belongs to the catalogue.
+        -- up to 6 top corpus Surface Forms with plain-English labels (typically 3-6
+        -- for inflecting words, or all available forms for invariable words), and
+        -- optional structured cross-Lemma connections that explicitly identify each
+        -- target Lemma and whether it belongs to the catalogue. Inherently reflexive
+        -- verbs retain their canonical single-word headword while foregrounding 'się'
+        -- in their summary, reflexive grammar note and everyday usage patterns.
 
     @invariant ProgressivePresentation
         -- Browse rows, search results and compact contextual glanceable summaries
@@ -240,12 +243,14 @@ contract LemmaLookupAndRanking {
     @invariant MultiMatchSearch
         -- Searching matches case-insensitively and Polish-diacritic-insensitively
         -- across Lemma headwords, Surface Forms and English glosses across both Core
-        -- Senses and Extended Senses. Ambiguous lookups return every matching Lemma
-        -- ranked by exact Lemma match, then exact Surface Form match, then Lemma or
-        -- Surface Form prefix match, then Core Sense English gloss match, then
-        -- Extended Sense English gloss match, then partial Polish substring match,
-        -- with everyday frequency rank breaking ties. Unmatched lookups return a
-        -- clear empty state.
+        -- Senses and Extended Senses. Reflexive verb queries containing 'się' (such
+        -- as 'bać się' or 'boję się') also match the canonical single-word verb
+        -- headword and its Surface Forms. Ambiguous lookups return every matching
+        -- Lemma ranked by exact Lemma match, then exact Surface Form match, then
+        -- Lemma or Surface Form prefix match, then Core Sense English gloss match,
+        -- then Extended Sense English gloss match, then partial Polish substring
+        -- match, with everyday frequency rank breaking ties. Unmatched lookups
+        -- return a clear empty state.
 
     @invariant DirectStableProfileUrl
         -- Each active Lemma Profile has a direct stable URL derived from its slug.

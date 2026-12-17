@@ -9,6 +9,7 @@ Grain Starter includes an extensible WebMCP adapter. It supports opening and clo
 - [Run locally and try magic-link sign-in](docs/local-development.md)
 - [Configure the application and production email](docs/configuration.md)
 - [Set up and run the tests](docs/testing.md)
+- [Curate and publish the Polish lemma catalogue](docs/lemma-catalogue-curation.md)
 
 ## License
 

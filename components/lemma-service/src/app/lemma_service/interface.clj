@@ -11,8 +11,12 @@
 
 (def publish-profile! commands/publish-profile!)
 (def retire-profile! commands/retire-profile!)
+(def live-catalogue-resource commands/live-catalogue-resource)
+(def representative-catalogue-resource commands/representative-catalogue-resource)
 (def import-catalogue! commands/import-catalogue!)
 (def load-edn-catalogue! commands/load-edn-catalogue!)
+(def load-live-catalogue! commands/load-live-catalogue!)
+(def load-representative-catalogue! commands/load-representative-catalogue!)
 (def ensure-seed-catalogue! commands/ensure-seed-catalogue!)
 
 (def browse reads/browse)

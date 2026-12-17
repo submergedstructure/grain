@@ -67,18 +67,16 @@
 ;; --- Projection Folding & Events ---
 
 (defn build-search-text
-  "Build a single diacritic-folded search text covering headword, forms, Core and Extended Senses, and connections."
-  [{:keys [lemma summary senses extended-senses surface-forms connections]}]
+  "Build a compact diacritic-folded search text covering headword, Surface Forms, and Core and Extended Sense glosses."
+  [{:keys [lemma senses extended-senses surface-forms]}]
   (->> (concat
-        [lemma summary]
+        [lemma]
         (map :form surface-forms)
-        (mapcat (fn [{:keys [gloss when-to-use patterns]}]
-                  (concat [gloss when-to-use]
-                          (mapcat (juxt :polish :english) patterns)))
-                (concat senses extended-senses))
-        (mapcat (juxt :display :target-lemma) connections))
+        (map :gloss senses)
+        (map :gloss extended-senses))
        (keep fold-polish)
        (remove str/blank?)
+       distinct
        (str/join " ")))
 
 (defn profile-state
@@ -155,6 +153,30 @@
 
       :else nil)))
 
+(defn reflexive-query-stem
+  "Strip a standalone trailing or leading 'sie' particle from a folded multi-word query."
+  [folded-q]
+  (when (and (string? folded-q) (str/includes? folded-q " "))
+    (let [tokens (str/split folded-q #" ")]
+      (when (>= (count tokens) 2)
+        (cond
+          (= "sie" (peek tokens))
+          (let [stem (str/join " " (pop tokens))]
+            (when (seq stem) stem))
+
+          (= "sie" (first tokens))
+          (let [stem (str/join " " (subvec tokens 1))]
+            (when (seq stem) stem))
+
+          :else nil)))))
+
+(defn- verb-profile? [profile]
+  (boolean
+   (or (some #(= :verb (:pos %)) (:senses profile))
+       (some #(= :verb (:pos %)) (:extended-senses profile))
+       (some? (get-in profile [:grammar :verb-aspect]))
+       (seq (get-in profile [:grammar :reflexive-note])))))
+
 (defn match-profile
   "Evaluate whether a folded query matches a Lemma Profile and compute its ranking tier."
   [folded-q profile]
@@ -168,6 +190,15 @@
                          (vec (keep #(when (str/starts-with? (:folded %) folded-q) (:form %)) folded-forms)))
           substr-forms (when (>= q-len 3)
                          (vec (keep #(when (str/includes? (:folded %) folded-q) (:form %)) folded-forms)))
+          reflexive-stem (when (verb-profile? profile) (reflexive-query-stem folded-q))
+          stem-len (count (or reflexive-stem ""))
+          stem-exact-lemma? (and (some? reflexive-stem) (= reflexive-stem folded-lemma))
+          stem-exact-forms (when reflexive-stem
+                             (vec (keep #(when (= reflexive-stem (:folded %)) (:form %)) folded-forms)))
+          stem-prefix-lemma? (and (some? reflexive-stem) (>= stem-len 2)
+                                  (str/starts-with? folded-lemma reflexive-stem))
+          stem-prefix-forms (when (and reflexive-stem (>= stem-len 2))
+                              (vec (keep #(when (str/starts-with? (:folded %) reflexive-stem) (:form %)) folded-forms)))
           core-gloss-match (gloss-match-kind folded-q q-len (:senses profile))
           extended-gloss-match (gloss-match-kind folded-q q-len (:extended-senses profile))
           lemma-exact? (= folded-q folded-lemma)
@@ -176,9 +207,13 @@
           [tier reason matched-forms]
           (cond
             lemma-exact? [0 :exact-lemma exact-forms]
+            stem-exact-lemma? [0 :exact-lemma (or (seq stem-exact-forms) exact-forms)]
             (seq exact-forms) [1 :exact-surface-form exact-forms]
+            (seq stem-exact-forms) [1 :exact-surface-form stem-exact-forms]
             lemma-prefix? [2 :lemma-prefix (or prefix-forms [])]
+            stem-prefix-lemma? [2 :lemma-prefix (or stem-prefix-forms [])]
             (seq prefix-forms) [3 :surface-form-prefix prefix-forms]
+            (seq stem-prefix-forms) [3 :surface-form-prefix stem-prefix-forms]
             (= :exact core-gloss-match) [4 :english-gloss []]
             (= :partial core-gloss-match) [5 :english-gloss []]
             (= :exact extended-gloss-match) [6 :extended-english-gloss []]
@@ -188,7 +223,7 @@
       (when (some? tier)
         {:tier tier
          :reason reason
-         :matched-forms matched-forms
+         :matched-forms (vec matched-forms)
          :profile profile}))))
 
 (defn glanceable-entry

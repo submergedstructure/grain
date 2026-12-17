@@ -37,7 +37,7 @@
             jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
             port (.getLocalPort (first (.getConnectors jetty)))
             base-url (str "http://127.0.0.1:" port)]
-        (lemmas/ensure-seed-catalogue! ctx)
+        (lemmas/load-representative-catalogue! ctx)
         (f {:ctx ctx :base-url base-url}))
       (finally
         (app/stop system)
@@ -177,6 +177,49 @@
         (let [[status _] (post-transit (str base-url "/command")
                                        {:command {:command/name :lemma/retire-profile :slug "być"}})]
           (is (= 403 status)))))))
+
+(deftest live-top-1000-catalogue-http-lookup-and-reflexive-search
+  (let [dir (.toFile (Files/createTempDirectory "lemma-1000-app-test-" (make-array FileAttribute 0)))
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})
+        system (app/start opts)]
+    (try
+      (let [ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            base-url (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))
+            loaded (lemmas/ensure-seed-catalogue! ctx)]
+        (is (= 1000 (:published loaded)))
+        (let [[p1-status p1-body] (post-transit (str base-url "/query")
+                                                {:query {:query/name :lemma/browse :page 1 :limit 50}})
+              [p20-status p20-body] (post-transit (str base-url "/query")
+                                                  {:query {:query/name :lemma/browse :page 20 :limit 50}})
+              [ref-status ref-body] (post-transit (str base-url "/query")
+                                                  {:query {:query/name :lemma/search :q "bać się"}})
+              [form-status form-body] (post-transit (str base-url "/query")
+                                                    {:query {:query/name :lemma/search :q "boję się"}})
+              [bac-html-status bac-html] (http-get (str base-url "/lemmas/" (encode-segment "bać")))
+              [spot-html-status spot-html] (http-get (str base-url "/lemmas/" (encode-segment "spotykać")))]
+          (is (= 200 p1-status))
+          (is (= 1000 (:total p1-body)))
+          (is (= "być" (-> p1-body :entries first :lemma)))
+          (is (= 200 p20-status))
+          (is (= "spotykać" (-> p20-body :entries last :lemma)))
+          (is (= 200 ref-status))
+          (is (= "bać" (-> ref-body :entries first :lemma)))
+          (is (= 200 form-status))
+          (is (= "bać" (-> form-body :entries first :lemma)))
+          (is (= 200 bac-html-status))
+          (is (str/includes? bac-html "bać"))
+          (is (= 200 spot-html-status))
+          (is (str/includes? spot-html "spotykać"))))
+      (finally
+        (app/stop system)
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
 
 ;; --- Cross-Browser Playwright Acceptance ---
 

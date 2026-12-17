@@ -41,3 +41,8 @@ A less common, formal, literary, specialized, or secondary-part-of-speech
 **Sense** of a **Lemma** hidden behind an optional learner reveal on its
 **Lemma Profile**.
 _Avoid_: Rare definition, extra note, obscure sense
+
+**Pronunciation Clip**:
+A short spoken Polish audio recording demonstrating how a **Lemma** or
+**Surface Form** is pronounced.
+_Avoid_: Audio file, sound, voice sample, TTS track

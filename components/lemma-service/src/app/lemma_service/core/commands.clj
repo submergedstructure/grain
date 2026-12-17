@@ -88,9 +88,29 @@
       {:cognitect.anomalies/category :cognitect.anomalies/not-found
        :cognitect.anomalies/message (str "Catalogue EDN not found: " path-or-resource)})))
 
-(defn ensure-seed-catalogue!
-  "Populate the representative Polish catalogue when the tenant has no active Lemma Profiles."
+(def live-catalogue-resource
+  "Classpath resource for the verified top-1,000 Polish Lemma catalogue."
+  "lemma-service/top_1000_catalogue.edn")
+
+(def representative-catalogue-resource
+  "Classpath resource for the compact 26-lemma test fixture catalogue."
+  "lemma-service/representative_catalogue.edn")
+
+(defn load-live-catalogue!
+  "Operator API: load or refresh the full verified top-1,000 Polish Lemma catalogue."
   [ctx]
-  (if (empty? (reads/active-slugs ctx))
-    (load-edn-catalogue! ctx "lemma-service/representative_catalogue.edn")
-    {:published 0 :retired 0 :total (count (reads/active-slugs ctx))}))
+  (load-edn-catalogue! ctx live-catalogue-resource))
+
+(defn load-representative-catalogue!
+  "Operator API: load the compact 26-lemma representative fixture catalogue."
+  [ctx]
+  (load-edn-catalogue! ctx representative-catalogue-resource))
+
+(defn ensure-seed-catalogue!
+  "Populate the live top-1,000 Polish Lemma catalogue when the tenant has no active Lemma Profiles."
+  ([ctx]
+   (ensure-seed-catalogue! ctx live-catalogue-resource))
+  ([ctx path-or-resource]
+   (if (empty? (reads/active-slugs ctx))
+     (load-edn-catalogue! ctx path-or-resource)
+     {:published 0 :retired 0 :total (count (reads/active-slugs ctx))})))

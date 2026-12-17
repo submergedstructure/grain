@@ -25,7 +25,7 @@
         store (es/start {:conn {:type :in-memory}})
         cache (kv/start (lmdb/->KV-Store-LMDB {:storage-dir (str dir)
                                                :db-name "read-models"
-                                               :map-size (* 32 1024 1024)}))
+                                               :map-size (* 128 1024 1024)}))
         ctx {:tenant-id (random-uuid)
              :event-store store
              :cache cache}]
@@ -235,12 +235,12 @@
 (deftest operator-catalogue-refresh-retires-removed-slugs
   (with-context
     (fn [ctx]
-      (let [first-load (lemmas/ensure-seed-catalogue! ctx)]
+      (let [first-load (lemmas/ensure-seed-catalogue! ctx lemmas/representative-catalogue-resource)]
         (is (= 26 (:published first-load)))
         (is (= 0 (:retired first-load)))
         (is (= 26 (count (lemmas/active-slugs ctx)))))
 
-      (let [second-seed (lemmas/ensure-seed-catalogue! ctx)]
+      (let [second-seed (lemmas/ensure-seed-catalogue! ctx lemmas/representative-catalogue-resource)]
         (is (= 0 (:published second-seed)))
         (is (= 26 (:total second-seed))))
 
@@ -254,7 +254,7 @@
 (deftest ranked-browse-and-multi-match-lookup
   (with-context
     (fn [ctx]
-      (lemmas/ensure-seed-catalogue! ctx)
+      (lemmas/load-representative-catalogue! ctx)
 
       (testing "browse orders active lemmas by ascending everyday frequency rank with pagination"
         (let [page1 (:query/result (run-query ctx :lemma/browse {:page 1 :limit 5}))
@@ -306,7 +306,7 @@
 (deftest live-cross-lemma-connection-resolution
   (with-context
     (fn [ctx]
-      (lemmas/ensure-seed-catalogue! ctx)
+      (lemmas/load-representative-catalogue! ctx)
 
       (testing "in-catalogue and out-of-catalogue connections across all three kinds resolve accurately"
         (let [wziac-conns (into {} (map (juxt :target-lemma identity)) (:connections (lemmas/profile ctx "wziąć")))
@@ -394,7 +394,7 @@
 (deftest contextual-glance-queries-and-reusable-components
   (with-context
     (fn [ctx]
-      (lemmas/ensure-seed-catalogue! ctx)
+      (lemmas/load-representative-catalogue! ctx)
 
       (testing "glance data query returns compact summary for active lemmas and not-found for unknown or retired slugs"
         (let [res (:query/result (run-query ctx :lemma/glance {:slug "wziąć"}))
@@ -442,7 +442,7 @@
 (deftest extended-senses-replay-presentation-and-ranking
   (with-context
     (fn [ctx]
-      (lemmas/ensure-seed-catalogue! ctx)
+      (lemmas/load-representative-catalogue! ctx)
 
       (testing "compact browse and contextual glance summaries focus strictly on Core Senses"
         (let [browse-entry (first (filter #(= "wziąć" (:slug %))
@@ -558,3 +558,106 @@
             (is (= [] (:extended-senses replayed)))
             (is (empty? (find-sb-details page)))
             (is (not (str/includes? (pr-str page) "lemma-extended-senses")))))))))
+
+;; --- Top 1000 Polish Lemma Catalogue & Reflexive Lookup ---
+
+(deftest top-1000-catalogue-satisfies-schemas-reciprocity-and-quality-obligations
+  (let [entries (edn/read-string (slurp (io/resource lemmas/live-catalogue-resource)))
+        verdict (lemmas/validate-catalogue-entries entries)
+        by-slug (into {} (map (juxt :slug identity)) entries)
+        slug-set (set (keys by-slug))
+        bac (get by-slug "bać")
+        asymmetric-aspects
+        (for [{:keys [slug connections]} entries
+              {:keys [kind target-slug in-catalogue]} connections
+              :when (and (= :aspect-partner kind) in-catalogue (contains? slug-set target-slug))
+              :let [target (get by-slug target-slug)]
+              :when (not (some #(and (= :aspect-partner (:kind %)) (= slug (:target-slug %)))
+                               (:connections target)))]
+          [slug target-slug])]
+    (is (= 1000 (count entries)))
+    (is (= (vec (range 1 1001)) (mapv :rank entries)))
+    (is (= "być" (:lemma (first entries))))
+    (is (= "spotykać" (:lemma (last entries))))
+    (is (:valid? verdict) (pr-str (take 10 (:errors verdict))))
+    (is (empty? asymmetric-aspects) (pr-str asymmetric-aspects))
+    (is (pos? (count (filter #(seq (:extended-senses %)) entries))))
+    (is (pos? (count (filter #(empty? (:extended-senses %)) entries))))
+    (is (not (str/includes? (str/lower-case (pr-str (get by-slug "jak"))) "yak")))
+    (testing "inherently reflexive bać keeps canonical single-word headword while foregrounding się"
+      (is (= "bać" (:lemma bac)))
+      (is (= 363 (:rank bac)))
+      (is (str/includes? (str/lower-case (:summary bac)) "się"))
+      (is (str/includes? (str/lower-case (get-in bac [:grammar :reflexive-note])) "się"))
+      (is (some #(str/includes? (str/lower-case (:polish %)) "się")
+                (mapcat :patterns (:senses bac)))))))
+
+(deftest live-1000-catalogue-loading-and-reflexive-verb-lookup
+  (with-context
+    (fn [ctx]
+      (testing "default ensure-seed-catalogue! loads all 1,000 profiles idempotently"
+        (let [first-load (lemmas/ensure-seed-catalogue! ctx)
+              second-load (lemmas/ensure-seed-catalogue! ctx)]
+          (is (= 1000 (:published first-load)))
+          (is (= 0 (:retired first-load)))
+          (is (= 1000 (:total first-load)))
+          (is (= 0 (:published second-load)))
+          (is (= 1000 (:total second-load)))))
+
+      (testing "ranked browse spans ranks 1 through 1,000 across 20 pages of 50"
+        (let [page1 (:query/result (run-query ctx :lemma/browse {:page 1 :limit 50}))
+              page20 (:query/result (run-query ctx :lemma/browse {:page 20 :limit 50}))]
+          (is (= 1000 (:total page1)))
+          (is (= 20 (:total-pages page1)))
+          (is (= "być" (-> page1 :entries first :lemma)))
+          (is (= "spotykać" (-> page20 :entries last :lemma)))))
+
+      (testing "inherently reflexive verbs match canonical headword and reflexive się queries"
+        (let [by-headword (:query/result (run-query ctx :lemma/search {:q "bać"}))
+              by-reflexive (:query/result (run-query ctx :lemma/search {:q "bać się"}))
+              by-ascii (:query/result (run-query ctx :lemma/search {:q "bac sie"}))
+              by-form (:query/result (run-query ctx :lemma/search {:q "boję się"}))
+              by-reversed (:query/result (run-query ctx :lemma/search {:q "się boję"}))
+              by-starac (:query/result (run-query ctx :lemma/search {:q "starać się"}))
+              bare-sie (:query/result (run-query ctx :lemma/search {:q "się"}))
+              ma-sie (:query/result (run-query ctx :lemma/search {:q "ma się"}))]
+          (is (= "bać" (-> by-headword :entries first :lemma)))
+          (is (= "bać" (-> by-reflexive :entries first :lemma)))
+          (is (= :exact-lemma (-> by-reflexive :entries first :match-reason)))
+          (is (= "bać" (-> by-ascii :entries first :lemma)))
+          (is (= "bać" (-> by-form :entries first :lemma)))
+          (is (= :exact-surface-form (-> by-form :entries first :match-reason)))
+          (is (= ["boję"] (-> by-form :entries first :matched-forms)))
+          (is (= "bać" (-> by-reversed :entries first :lemma)))
+          (is (= "starać" (-> by-starac :entries first :lemma)))
+          (is (= "się" (-> bare-sie :entries first :lemma)))
+          (is (= "mieć" (-> ma-sie :entries first :lemma)))
+          (is (not (some #(= "mój" (:lemma %)) (:entries ma-sie))))))
+
+      (testing "cross-catalogue links resolve reciprocally across the top 1,000 and degrade cleanly outside"
+        (let [robic (lemmas/profile ctx "robić")
+              zrobic (lemmas/profile ctx "zrobić")
+              bac (lemmas/profile ctx "bać")
+              robic-ap (first (filter #(= "zrobić" (:target-lemma %)) (:connections robic)))
+              zrobic-ap (first (filter #(= "robić" (:target-lemma %)) (:connections zrobic)))
+              out-conn (first (filter #(false? (:in-catalogue %)) (:connections bac)))]
+          (is (true? (:in-catalogue robic-ap)))
+          (is (= "zrobić" (:target-slug robic-ap)))
+          (is (true? (:in-catalogue zrobic-ap)))
+          (is (= "robić" (:target-slug zrobic-ap)))
+          (is (some? out-conn))
+          (is (nil? (:target-slug out-conn)))))))
+
+  (with-context
+    (fn [ctx]
+      (testing "upgrading from the representative fixture to the live top-1,000 catalogue retires removed slugs"
+        (lemmas/load-representative-catalogue! ctx)
+        (is (some? (lemmas/profile ctx "żółty")))
+        (is (some? (lemmas/profile ctx "bać-się")))
+        (let [upgrade (lemmas/load-live-catalogue! ctx)]
+          (is (= 1000 (:published upgrade)))
+          (is (= 3 (:retired upgrade)))
+          (is (nil? (lemmas/profile ctx "żółty")))
+          (is (nil? (lemmas/profile ctx "aktualny")))
+          (is (nil? (lemmas/profile ctx "bać-się")))
+          (is (some? (lemmas/profile ctx "bać"))))))))
