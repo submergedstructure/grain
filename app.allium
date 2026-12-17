@@ -127,6 +127,7 @@ rule DeactivateAccount {
 
 config {
     lemma_catalogue_page_size: Integer = 50
+    personal_note_max_length: Integer = 1000
 }
 
 enum LearnerPos {
@@ -277,11 +278,14 @@ contract LemmaPronunciationPlayback {
         -- Pronunciation Clip, the play control is omitted cleanly with no error.
 
     @invariant ContextualAutoplayAndPreference
-        -- Opening a Lemma Profile or Lemma Glimpse, or presenting a new recognition
-        -- Study Card front, automatically plays the Lemma's Pronunciation Clip when
-        -- available and autoplay is enabled, except when expanding directly from a
-        -- Lemma Glimpse into the full Lemma Profile for the same Lemma (in context
-        -- or on its full page), revealing the back of the same Study Card, or during
+        -- Opening a Lemma Profile or Lemma Glimpse, presenting a new recognition
+        -- (PL -> EN) Study Card front, or revealing a production (EN -> PL) Study
+        -- Card back automatically plays the Lemma's Pronunciation Clip when
+        -- available and autoplay is enabled. Unrevealed production (EN -> PL)
+        -- Study Card fronts never autoplay or expose a play control. Playback does
+        -- not repeat when expanding directly from a Lemma Glimpse into the full
+        -- Lemma Profile for the same Lemma (in context or on its full page),
+        -- revealing the back of a recognition (PL -> EN) Study Card, or during
         -- live refreshes of the same Lemma Profile or Study Card. Closing a Lemma
         -- Glimpse stops any clip currently playing for it. Autoplay defaults to
         -- enabled and is controlled by a switch beside the play control in Lemma
@@ -414,7 +418,11 @@ surface ContextualLemmaLookup {
 -- Polish lemma spaced repetition study
 
 enum StudyDirection {
-    pl_to_en
+    pl_to_en | en_to_pl
+}
+
+enum RecallDirectionMode {
+    pl_to_en | en_to_pl | both
 }
 
 enum FsrsCardState {
@@ -444,10 +452,18 @@ entity KnownLemma {
     known: Boolean
 }
 
+entity PersonalNote {
+    account: Account
+    profile: LemmaProfile
+    note: String?
+}
+
 entity StudySettings {
     account: Account
     request_retention: Decimal
     maximum_interval: Integer
+    recall_direction: RecallDirectionMode
+    timezone: String
 }
 
 contract LemmaSpacedRepetition {
@@ -455,9 +471,10 @@ contract LemmaSpacedRepetition {
         -- Study Cards are derived exclusively from active Lemma Profiles across
         -- all published ranks with no manual flashcard authoring and no hard rank
         -- cap. Publishing or updating a Lemma Profile flows immediately into its
-        -- Study Card. Retiring a Lemma Profile removes its Study Cards from every
-        -- Study Queue while preserving each Account's prior StudyCardSchedule and
-        -- KnownLemma history if the Lemma Profile is later republished.
+        -- Study Cards. Retiring a Lemma Profile removes its Study Cards from every
+        -- Study Queue while preserving each Account's prior StudyCardSchedule,
+        -- KnownLemma and PersonalNote history if the Lemma Profile is later
+        -- republished.
 
     @invariant Fsrs6Scheduling
         -- Spaced repetition scheduling uses the FSRS-6 algorithm with 21 validated
@@ -469,30 +486,65 @@ contract LemmaSpacedRepetition {
     @invariant PerAccountStudyIsolation
         -- The Lemma catalogue is shared across Accounts within the tenant, while
         -- each Account owns independent FSRS-6 StudyCardSchedule records,
-        -- KnownLemma marks and StudySettings.
+        -- KnownLemma marks, PersonalNote entries and StudySettings.
+
+    @invariant ConfigurableRecallDirectionAndSiblingBurying
+        -- Each Account configures its recall direction mode (pl_to_en default,
+        -- en_to_pl, or both) and local timezone (UTC default) in StudySettings.
+        -- Switching recall direction never deletes StudyCardSchedule history;
+        -- unselected directions simply leave the Study Queue until re-enabled.
+        -- Recognition (PL -> EN) and production (EN -> PL) maintain independent
+        -- FSRS-6 schedules per Lemma. In both mode, reviewing one direction of a
+        -- Lemma buries its sibling direction for the remainder of the Account's
+        -- current local calendar day and unburies it at the start of the next
+        -- local calendar day so seeing the answer does not distort sibling recall.
 
     @invariant StudyQueuePriority
-        -- A signed-in Account's Study Queue excludes retired Lemma Profiles and
-        -- the Account's Known Lemmas, prioritizing: due learning or relearning
-        -- Study Cards by earliest due time, then due review Study Cards by earliest
-        -- due time, then unstarted active Lemma Profiles ordered by ascending
-        -- everyday frequency rank (breaking ties by slug).
+        -- A signed-in Account's Study Queue excludes retired Lemma Profiles, the
+        -- Account's Known Lemmas (across all enabled directions), and same-day
+        -- buried sibling cards in both mode, prioritizing: due learning or
+        -- relearning Study Cards by earliest due time, then due review Study Cards
+        -- by earliest due time, then unstarted enabled directional Study Cards
+        -- ordered by ascending everyday frequency rank (breaking ties by slug,
+        -- then pl_to_en before en_to_pl).
 
     @invariant RecognitionCardAndContextualLookup
         -- Recognition (PL -> EN) Study Cards show the Polish Lemma headword
         -- (displaying '<verb> się' for inherently reflexive verbs), a subtle
         -- frequency rank badge and a Pronunciation Clip play control on the front,
         -- reveal everyday Core Senses (gloss, usage cues and usage patterns), key
-        -- grammar cues and any English-speaker pitfall on the back while keeping
-        -- manual Pronunciation Clip replay available, and allow opening the full
-        -- Lemma Profile or any cross-Lemma Lemma Glimpse in context after reveal
-        -- without leaving the study session or losing revealed state.
+        -- grammar cues, any English-speaker pitfall and any private PersonalNote
+        -- on the back while keeping manual Pronunciation Clip replay available,
+        -- and allow opening the full Lemma Profile or any cross-Lemma Lemma
+        -- Glimpse in context after reveal without leaving the study session or
+        -- losing revealed state.
+
+    @invariant ProductionCardAndLeakPrevention
+        -- Production (EN -> PL) Study Card fronts display everyday Core Senses'
+        -- English glosses, part-of-speech tag(s) (grouped by part of speech when
+        -- Core Senses span multiple parts of speech), concise Polish-free
+        -- disambiguation cues derived from when_to_use, and verb aspect tag for
+        -- verbs, with zero Polish text, no PersonalNote and no front audio leak.
+        -- Revealing a production Study Card displays the Polish Lemma headword
+        -- (displaying '<verb> się' for inherently reflexive verbs), full Core-Sense
+        -- back, grammar cues, pitfall, PersonalNote and contextual Lemma Profile
+        -- or Glimpse links, and triggers Pronunciation Clip autoplay (respecting
+        -- the shared per-device toggle) with manual replay available.
 
     @invariant ReversibleKnownLemmaControl
         -- A signed-in Learner can mark any active Lemma as a Known Lemma
-        -- ("Already know") to exclude its Study Cards from the Study Queue, inspect
-        -- their Known Lemmas on the Study view, and restore any Known Lemma back
-        -- into the Study Queue with its prior FSRS-6 schedule history intact.
+        -- ("Already know") to exclude all recall directions of its Study Cards
+        -- from the Study Queue, inspect their Known Lemmas on the Study view, and
+        -- restore any Known Lemma back into the Study Queue with prior FSRS-6
+        -- schedule history intact for all enabled directions.
+
+    @invariant PrivatePersonalNotes
+        -- A signed-in Learner can view, create, edit or clear one private
+        -- plain-text PersonalNote per Lemma (at most config.personal_note_max_length
+        -- characters, shared across recall directions) from the revealed Study
+        -- Card back. While authoring or editing a PersonalNote, the Learner sees
+        -- an explicit notice that PersonalNotes are displayed only on the back of
+        -- Study Cards (never on the front) and on the Lemma Profile.
 
     @invariant TopLevelNavigationAndInterimSignedOutStudy
         -- Top-level navigation links between Study and the Polish Lemma Reference
@@ -565,8 +617,30 @@ rule SetKnownLemma {
         -- leaves any existing StudyCardSchedule history completely intact.
 }
 
+rule SetPersonalNote {
+    when: LearnerSetsPersonalNote(learner, account, profile, note)
+    requires: account.active
+    requires: profile.active
+    let existing = PersonalNote{account: account, profile: profile}
+    ensures:
+        if exists existing:
+            existing.note = note
+        else:
+            PersonalNote.created(
+                account: account,
+                profile: profile,
+                note: note
+            )
+    @guidance
+        -- Plain-text private mnemonic or study reminder attached to the Lemma
+        -- itself (shared across recall directions), trimmed and normalized to at
+        -- most config.personal_note_max_length characters. Blank or null input
+        -- clears the note. Preserved if the Lemma Profile is retired and later
+        -- republished.
+}
+
 rule UpdateStudySettings {
-    when: LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval)
+    when: LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone)
     requires: account.active
     requires: request_retention > 0
     requires: request_retention < 1
@@ -576,16 +650,23 @@ rule UpdateStudySettings {
         if exists existing:
             existing.request_retention = request_retention
             existing.maximum_interval = maximum_interval
+            existing.recall_direction = recall_direction
+            existing.timezone = timezone
         else:
             StudySettings.created(
                 account: account,
                 request_retention: request_retention,
-                maximum_interval: maximum_interval
+                maximum_interval: maximum_interval,
+                recall_direction: recall_direction,
+                timezone: timezone
             )
     @guidance
         -- Optional custom weights must contain exactly 21 numbers within the
         -- official FSRS-6 bounds; otherwise keep the Account's current weights or
-        -- reset to the official FSRS-6 defaults when requested.
+        -- reset to the official FSRS-6 defaults when requested. Recall direction
+        -- defaults to pl_to_en and timezone defaults to UTC (must be a valid IANA
+        -- timezone identifier when provided); omitted values preserve the
+        -- Account's current setting.
 }
 
 surface LearnerLemmaStudy {
@@ -593,12 +674,16 @@ surface LearnerLemmaStudy {
     provides:
         LearnerReviewsStudyCard(learner, account, profile, direction, rating, next_state, next_step, next_stability, next_difficulty, elapsed_days, scheduled_days, next_reps, next_lapses, due_at)
         LearnerSetsKnownLemma(learner, account, profile, known)
-        LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval)
+        LearnerSetsPersonalNote(learner, account, profile, note)
+        LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone)
     @guarantee SignedInStudyAndReferenceFlow
-        -- Signed-in Learners study recognition cards derived from active Lemma
-        -- Profiles in FSRS-6 priority order, inspect and restore Known Lemmas,
-        -- configure FSRS-6 parameters, play Pronunciation Clips, and open full
-        -- Lemma Profiles or cross-Lemma Lemma Glimpses without leaving Study.
+        -- Signed-in Learners study recognition (PL -> EN), production (EN -> PL),
+        -- or both directions of active Lemma Profiles in FSRS-6 priority order
+        -- with same-day sibling burying in both mode, inspect and restore Known
+        -- Lemmas, attach private per-Lemma PersonalNotes on revealed card backs,
+        -- configure FSRS-6 parameters and recall direction, play Pronunciation
+        -- Clips (front on PL -> EN, reveal on EN -> PL), and open full Lemma
+        -- Profiles or cross-Lemma Lemma Glimpses without leaving Study.
         -- Signed-out visitors see a clear Study explanation and sign-in prompt.
 }
 

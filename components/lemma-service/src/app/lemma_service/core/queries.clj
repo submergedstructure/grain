@@ -102,14 +102,14 @@
   [{:keys [query auth-claims] :as ctx}]
   (let [user-id (:user-id auth-claims)
         at-ms (or (:now-ms query) (logic/now-ms ctx))]
-    (assoc (reads/study-queue-snapshot ctx user-id at-ms)
+    (assoc (reads/study-queue-snapshot ctx user-id at-ms (:timezone query))
            :authenticated? true
            :email (:email auth-claims))))
 
 (defquery :lemma study-queue
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
-  "Return the signed-in account's prioritized FSRS-6 Study Queue, previews, counts, Known Lemmas, and settings."
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
+  "Return the signed-in account's prioritized FSRS-6 Study Queue, previews, counts, Known Lemmas, Personal Notes, and settings."
   [ctx]
   (if-not (logic/authenticated? ctx)
     {:cognitect.anomalies/category :cognitect.anomalies/forbidden
@@ -120,8 +120,8 @@
   {:authorized? (constantly true)
    :datastar/path "/study"
    :datastar/title "Polish Lemma Study"
-   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/study-settings 1}
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
+   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
   "Render the live Datastar Polish Lemma FSRS-6 Study page or interim signed-out prompt."
   [{:keys [query-registry] :as ctx}]
   (let [opts (cond-> {} query-registry (assoc :query-registry query-registry))]

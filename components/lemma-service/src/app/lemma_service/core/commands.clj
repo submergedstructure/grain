@@ -103,11 +103,42 @@
           :known known
           :updated-at-ms (logic/now-ms ctx)})))))
 
+(defcommand :lemma set-personal-note
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/profiles :lemma/personal-notes}
+   :grain.event-model/produces #{:lemma/personal-note-updated}}
+  "Create, edit, or clear a private per-Lemma Personal Note for the signed-in account."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])
+        slug (:slug command)
+        normalized (logic/normalize-personal-note (:note command))]
+    (cond
+      (nil? user-id)
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to update Personal Notes."}
+
+      (not (reads/profile-active? ctx slug))
+      {:cognitect.anomalies/category :cognitect.anomalies/not-found
+       :cognitect.anomalies/message "Active Lemma Profile not found."}
+
+      (:error normalized)
+      {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+       :cognitect.anomalies/message (:error normalized)}
+
+      :else
+      (let [existing (reads/personal-note-record ctx user-id slug)]
+        (logic/personal-note-transition
+         existing
+         {:user-id user-id
+          :slug slug
+          :note (:note normalized)
+          :updated-at-ms (logic/now-ms ctx)})))))
+
 (defcommand :lemma update-study-settings
   {:authorized? logic/authenticated?
    :grain.event-model/reads #{:lemma/study-settings}
    :grain.event-model/produces #{:lemma/study-settings-updated}}
-  "Update per-account FSRS-6 scheduler parameters."
+  "Update per-account FSRS-6 scheduler parameters, recall direction, and timezone."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])]
     (if-not user-id
@@ -115,17 +146,28 @@
        :cognitect.anomalies/message "Authentication required to update FSRS-6 settings."}
       (let [existing (reads/learner-study-settings ctx user-id)
             weights (logic/resolve-settings-weights command existing)
+            recall-direction (logic/resolve-settings-recall-direction command existing)
+            tz-result (logic/resolve-settings-timezone command existing)
             validated (logic/validate-study-params
                        {:weights weights
                         :request-retention (:request-retention command)
                         :maximum-interval (:maximum-interval command)})]
-        (if (:error validated)
+        (cond
+          (:error tz-result)
+          {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+           :cognitect.anomalies/message (:error tz-result)}
+
+          (:error validated)
           {:cognitect.anomalies/category :cognitect.anomalies/incorrect
            :cognitect.anomalies/message (:error validated)}
+
+          :else
           (logic/study-settings-transition
            existing
            (assoc (:params validated)
                   :user-id user-id
+                  :recall-direction recall-direction
+                  :timezone (:timezone tz-result)
                   :updated-at-ms (logic/now-ms ctx))))))))
 
 (defn invoke
@@ -159,8 +201,13 @@
   [ctx slug known]
   (invoke ctx :lemma/set-known-lemma {:slug slug :known known}))
 
+(defn set-personal-note!
+  "Create, edit, or clear a private per-Lemma Personal Note for the signed-in account."
+  [ctx slug note]
+  (invoke ctx :lemma/set-personal-note {:slug slug :note note}))
+
 (defn update-study-settings!
-  "Update per-account FSRS-6 scheduler parameters for the signed-in account."
+  "Update per-account FSRS-6 scheduler parameters, recall direction, and timezone for the signed-in account."
   [ctx payload]
   (invoke ctx :lemma/update-study-settings payload))
 

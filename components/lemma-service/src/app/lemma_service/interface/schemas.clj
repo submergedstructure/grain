@@ -155,7 +155,23 @@
 
 (def study-direction
   "Directional recall mode for a catalogue-backed Study Card."
-  [:enum :pl-to-en])
+  [:enum :pl-to-en :en-to-pl])
+
+(def recall-direction-mode
+  "Per-account recall direction preference for the Study Queue."
+  [:enum :pl-to-en :en-to-pl :both])
+
+(def timezone-id
+  "IANA timezone identifier used for local calendar day boundaries."
+  [:and [:string {:min 1 :max 80}]
+   [:re {:error/message "Timezone must be a non-empty IANA timezone identifier."}
+    #"\A[A-Za-z0-9_./+-]{1,80}\z"]])
+
+(def personal-note-text
+  "Non-blank plain-text private Personal Note attached to a Lemma (up to 1,000 characters)."
+  [:and [:string {:min 1 :max 1000}]
+   [:re {:error/message "Personal note must contain non-whitespace text."}
+    #"\S"]])
 
 (def study-rating
   "FSRS-6 four-grade recall rating."
@@ -182,23 +198,33 @@
    [:slug :lemma/slug]
    [:known :boolean]])
 
+(def set-personal-note-command
+  "Input schema for creating, editing, or clearing a private Personal Note for a Lemma."
+  [:map
+   [:slug :lemma/slug]
+   [:note [:maybe :string]]])
+
 (def update-study-settings-command
-  "Input schema for updating per-account FSRS-6 scheduler parameters."
+  "Input schema for updating per-account FSRS-6 scheduler parameters, recall direction, and timezone."
   [:map
    [:request-retention [:and [:or :double :int] [:> 0] [:< 1]]]
    [:maximum-interval [:and :int [:> 0]]]
    [:weights {:optional true} [:maybe :lemma/fsrs-weights]]
-   [:reset-weights {:optional true} :boolean]])
+   [:reset-weights {:optional true} :boolean]
+   [:recall-direction {:optional true} :lemma/recall-direction-mode]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
 (def study-queue-query
   "Input schema for the signed-in account's prioritized FSRS-6 Study Queue data query."
   [:map
-   [:now-ms {:optional true} :int]])
+   [:now-ms {:optional true} :int]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
 (def study-page-query
   "Input schema for the Datastar Polish Lemma Study page."
   [:map
-   [:now-ms {:optional true} :int]])
+   [:now-ms {:optional true} :int]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
 (def study-card-reviewed-event
   "Stored event payload after advancing a learner's FSRS-6 schedule for a Study Card."
@@ -228,13 +254,23 @@
    [:known :boolean]
    [:updated-at-ms :int]])
 
+(def personal-note-updated-event
+  "Stored event payload when a learner creates, edits, or clears a private Personal Note for a Lemma."
+  [:map
+   [:user-id :uuid]
+   [:slug :lemma/slug]
+   [:note [:maybe :lemma/personal-note-text]]
+   [:updated-at-ms :int]])
+
 (def study-settings-updated-event
-  "Stored event payload when a learner updates FSRS-6 scheduler parameters."
+  "Stored event payload when a learner updates FSRS-6 scheduler parameters, recall direction, or timezone."
   [:map
    [:user-id :uuid]
    [:request-retention [:or :double :int]]
    [:maximum-interval :int]
    [:weights :lemma/fsrs-weights]
+   [:recall-direction {:optional true} :lemma/recall-direction-mode]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]
    [:updated-at-ms :int]])
 
 (def study-schedule-state
@@ -265,13 +301,24 @@
    [:updated-at-ms :int]
    [:revision :uuid]])
 
+(def personal-note-state
+  "Projected per-account private Personal Note state for one Lemma."
+  [:map
+   [:user-id :uuid]
+   [:slug :lemma/slug]
+   [:note [:maybe :lemma/personal-note-text]]
+   [:updated-at-ms :int]
+   [:revision :uuid]])
+
 (def study-settings-state
-  "Projected per-account FSRS-6 scheduler parameters."
+  "Projected per-account FSRS-6 scheduler parameters, recall direction, and timezone."
   [:map
    [:user-id :uuid]
    [:request-retention [:or :double :int]]
    [:maximum-interval :int]
    [:weights :lemma/fsrs-weights]
+   [:recall-direction :lemma/recall-direction-mode]
+   [:timezone :lemma/timezone-id]
    [:updated-at-ms :int]
    [:revision :uuid]])
 
@@ -298,11 +345,15 @@
    :lemma/profile-page profile-page-query
    :lemma/glance-panel glance-panel-query
    :lemma/study-direction study-direction
+   :lemma/recall-direction-mode recall-direction-mode
+   :lemma/timezone-id timezone-id
+   :lemma/personal-note-text personal-note-text
    :lemma/study-rating study-rating
    :lemma/fsrs-state fsrs-state
    :lemma/fsrs-weights fsrs-weights
    :lemma/review-study-card review-study-card-command
    :lemma/set-known-lemma set-known-lemma-command
+   :lemma/set-personal-note set-personal-note-command
    :lemma/update-study-settings update-study-settings-command
    :lemma/study-queue study-queue-query
    :lemma/study-page study-page-query})

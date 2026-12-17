@@ -844,6 +844,8 @@
         (is (= :cognitect.anomalies/forbidden
                (:cognitect.anomalies/category (lemmas/set-known-lemma! ctx "być" true))))
         (is (= :cognitect.anomalies/forbidden
+               (:cognitect.anomalies/category (lemmas/set-personal-note! ctx "być" "Private mnemonic"))))
+        (is (= :cognitect.anomalies/forbidden
                (:cognitect.anomalies/category
                 (lemmas/update-study-settings! ctx {:request-retention 0.85 :maximum-interval 365}))))
         (is (= :cognitect.anomalies/forbidden
@@ -871,7 +873,7 @@
             (is (= "rank-1" (get-in q [:current-card :slug])))
             (is (= :pl-to-en (get-in q [:current-card :direction])))
             (is (= :new (get-in q [:current-card :state])))
-            (is (= {:due-learning 0 :due-review 0 :new 3 :known 0 :total-active-lemmas 3}
+            (is (= {:due-learning 0 :due-review 0 :new 3 :buried 0 :known 0 :total-active-lemmas 3}
                    (:counts q)))
             (is (= "1m" (get-in q [:preview-intervals :again :label])))
             (is (= "5m" (get-in q [:preview-intervals :hard :label])))
@@ -942,7 +944,7 @@
             (is (false? (lemmas/known-lemma? ctx user-b "byc")))
             (let [q-b (:query/result (lemmas/study-queue ctx-b {:now-ms t0}))]
               (is (= "byc" (get-in q-b [:current-card :slug])))
-              (is (= {:due-learning 0 :due-review 0 :new 2 :known 0 :total-active-lemmas 2}
+              (is (= {:due-learning 0 :due-review 0 :new 2 :buried 0 :known 0 :total-active-lemmas 2}
                      (:counts q-b)))))
 
           (testing "restoring a Known Lemma restores exact prior FSRS-6 schedule history"
@@ -1065,3 +1067,265 @@
               (is (str/includes? study-text "study-open-profile-btn"))
               (is (str/includes? study-text "/reference"))
               (is (str/includes? ref-text "/study")))))))))
+
+;; --- Recall Directions & Personal Notes ---
+
+(deftest configurable-recall-direction-independent-schedules-and-replay
+  (with-context
+    (fn [ctx]
+      (let [t0 1765972800000
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "kasia@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "byc" :lemma "być" :rank 1}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "miec" :lemma "mieć" :rank 2}))
+
+        (testing "legacy study-settings-updated events without recall-direction or timezone replay cleanly"
+          (es/append (:event-store ctx)
+                     {:tenant-id (:tenant-id ctx)
+                      :events [(es/->event {:type :lemma/study-settings-updated
+                                            :tags #{[:user user-id] [:study-settings user-id]}
+                                            :body {:user-id user-id
+                                                   :request-retention 0.88
+                                                   :maximum-interval 365
+                                                   :weights [0.212 1.2931 2.3065 8.2956 6.4133 0.8334 3.0194
+                                                             0.001 1.8722 0.1666 0.796 1.4835 0.0614 0.2629
+                                                             1.6483 0.6014 1.8729 0.5425 0.0912 0.0658 0.1542]
+                                                   :updated-at-ms t0}})]})
+          (let [replayed (lemmas/learner-study-settings ctx user-id)
+                q (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (= :pl-to-en (:recall-direction replayed)))
+            (is (= "UTC" (:timezone replayed)))
+            (is (= :pl-to-en (:recall-direction q)))
+            (is (= "UTC" (:timezone q)))))
+
+        (testing "switching recall direction keeps per-direction FSRS-6 schedules completely independent and non-destructive"
+          (lemmas/review-study-card! learner "byc" :good :pl-to-en)
+          (let [pl-sched-before (lemmas/study-schedule ctx user-id "byc" :pl-to-en)]
+            (is (= :learning (:state pl-sched-before)))
+            (is (nil? (lemmas/study-schedule ctx user-id "byc" :en-to-pl)))
+
+            (is (nil? (:cognitect.anomalies/category
+                       (lemmas/update-study-settings!
+                        learner
+                        {:request-retention 0.88
+                         :maximum-interval 365
+                         :recall-direction :en-to-pl}))))
+
+            (let [q-en (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+              (is (= :en-to-pl (:recall-direction q-en)))
+              (is (= "byc" (get-in q-en [:current-card :slug])))
+              (is (= :en-to-pl (get-in q-en [:current-card :direction])))
+              (is (= :new (get-in q-en [:current-card :state])))
+              (is (= 2 (get-in q-en [:counts :new]))))
+
+            (let [en-rev (lemmas/review-study-card! learner "byc" :easy :en-to-pl)]
+              (is (nil? (:cognitect.anomalies/category en-rev)))
+              (is (= :review (:state (:command/result en-rev))))
+              (is (= :en-to-pl (:direction (:command/result en-rev)))))
+
+            (is (nil? (:cognitect.anomalies/category
+                       (lemmas/update-study-settings!
+                        learner
+                        {:request-retention 0.88
+                         :maximum-interval 365
+                         :recall-direction :pl-to-en}))))
+
+            (let [pl-sched-after (lemmas/study-schedule ctx user-id "byc" :pl-to-en)
+                  en-sched-after (lemmas/study-schedule ctx user-id "byc" :en-to-pl)
+                  q-pl (:query/result (lemmas/study-queue learner {:now-ms (+ t0 (* 11 60 1000))}))]
+              (is (= (select-keys pl-sched-before [:state :reps :due-ms :stability :difficulty])
+                     (select-keys pl-sched-after [:state :reps :due-ms :stability :difficulty])))
+              (is (= :review (:state en-sched-after)))
+              (is (= "byc" (get-in q-pl [:current-card :slug])))
+              (is (= :pl-to-en (get-in q-pl [:current-card :direction]))))))
+
+        (testing "invalid IANA timezone identifiers are rejected"
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/update-study-settings!
+                   learner
+                   {:request-retention 0.9
+                    :maximum-interval 365
+                    :timezone "Mars/Olympus_Mons"})))))))))
+
+(deftest same-day-sibling-burying-timezone-boundary-and-known-lemma-scope
+  (with-context
+    (fn [ctx]
+      (let [t-2230-utc 1766010600000
+            t-2245-utc (+ t-2230-utc (* 15 60 1000))
+            t-2315-utc (+ t-2230-utc (* 45 60 1000))
+            t-next-utc (+ t-2230-utc (* 3 60 60 1000))
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "piotr@example.org" t-2230-utc)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "byc" :lemma "być" :rank 1}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "miec" :lemma "mieć" :rank 2}))
+
+        (is (nil? (:cognitect.anomalies/category
+                   (lemmas/update-study-settings!
+                    learner
+                    {:request-retention 0.9
+                     :maximum-interval 365
+                     :recall-direction :both
+                     :timezone "UTC"}))))
+
+        (testing "in Both mode, pl-to-en precedes en-to-pl for unstarted rank #1 and reviewing buries sibling until next local day"
+          (let [q0 (:query/result (lemmas/study-queue learner {:now-ms t-2230-utc}))]
+            (is (= "byc" (get-in q0 [:current-card :slug])))
+            (is (= :pl-to-en (get-in q0 [:current-card :direction])))
+            (is (= 4 (get-in q0 [:counts :new])))
+            (is (= 0 (get-in q0 [:counts :buried]))))
+
+          (lemmas/review-study-card! learner "byc" :good :pl-to-en)
+
+          (let [q-same-day (:query/result (lemmas/study-queue learner {:now-ms t-2230-utc}))]
+            (is (= "miec" (get-in q-same-day [:current-card :slug])))
+            (is (= :pl-to-en (get-in q-same-day [:current-card :direction])))
+            (is (= 1 (get-in q-same-day [:counts :buried])))
+            (is (= 2 (get-in q-same-day [:counts :new]))))
+
+          (testing "the reviewed direction itself still appears for its same-day learning step while its sibling remains buried"
+            (let [q-learning-due (:query/result (lemmas/study-queue learner {:now-ms t-2245-utc}))]
+              (is (= "byc" (get-in q-learning-due [:current-card :slug])))
+              (is (= :pl-to-en (get-in q-learning-due [:current-card :direction])))
+              (is (= 1 (get-in q-learning-due [:counts :due-learning])))
+              (is (= 1 (get-in q-learning-due [:counts :buried])))))
+
+          (testing "local timezone boundary determines when a buried sibling unburies"
+            (let [q-still-utc (:query/result (lemmas/study-queue learner {:now-ms t-2315-utc :timezone "UTC"}))
+                  q-warsaw (:query/result (lemmas/study-queue learner {:now-ms t-2315-utc :timezone "Europe/Warsaw"}))
+                  q-next-utc (:query/result (lemmas/study-queue learner {:now-ms t-next-utc :timezone "UTC"}))]
+              (is (= 1 (get-in q-still-utc [:counts :buried])))
+              (is (= 0 (get-in q-warsaw [:counts :buried])))
+              (is (= 0 (get-in q-next-utc [:counts :buried]))))))
+
+        (testing "marking a Lemma as Known excludes both directions and restoring preserves both directional schedules"
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-next-utc) "byc" :easy :en-to-pl)
+          (let [pl-before (lemmas/study-schedule ctx user-id "byc" :pl-to-en)
+                en-before (lemmas/study-schedule ctx user-id "byc" :en-to-pl)]
+            (is (some? pl-before))
+            (is (some? en-before))
+            (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! learner "byc" true))))
+            (is (= :cognitect.anomalies/conflict
+                   (:cognitect.anomalies/category (lemmas/review-study-card! learner "byc" :good :pl-to-en))))
+            (is (= :cognitect.anomalies/conflict
+                   (:cognitect.anomalies/category (lemmas/review-study-card! learner "byc" :good :en-to-pl))))
+            (let [q-known (:query/result (lemmas/study-queue learner {:now-ms t-next-utc}))
+                  known-entry (first (:known-lemmas q-known))]
+              (is (= "miec" (get-in q-known [:current-card :slug])))
+              (is (= 1 (get-in q-known [:counts :known])))
+              (is (= 2 (:reps known-entry)))
+              (is (= #{:pl-to-en :en-to-pl} (set (keys (:directions known-entry))))))
+            (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! learner "byc" false))))
+            (is (= pl-before (lemmas/study-schedule ctx user-id "byc" :pl-to-en)))
+            (is (= en-before (lemmas/study-schedule ctx user-id "byc" :en-to-pl)))))))))
+
+(deftest leak-free-production-prompts-across-catalogue-and-views
+  (with-context
+    (fn [ctx]
+      (let [t0 1765972800000
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "ola@example.org" t0)
+            polish-diacritics #"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]"]
+        (lemmas/load-representative-catalogue! ctx)
+
+        (testing "production-prompt projects Core Senses without Polish leaks, preserves POS groups and verb aspect"
+          (let [byc-prompt (lemmas/production-prompt (lemmas/profile ctx "być"))
+                wziac-prompt (lemmas/production-prompt (lemmas/profile ctx "wziąć"))
+                jak-prompt (lemmas/production-prompt (lemmas/profile ctx "jak"))
+                byc-text (pr-str byc-prompt)
+                wziac-text (pr-str wziac-prompt)]
+            (is (= :imperfective (:verb-aspect byc-prompt)))
+            (is (= :perfective (:verb-aspect wziac-prompt)))
+            (is (nil? (:verb-aspect jak-prompt)))
+            (is (= [:adverb :conjunction] (:pos-list jak-prompt)))
+            (is (= 2 (count (:sense-groups jak-prompt))))
+            (is (not (re-find polish-diacritics byc-text)))
+            (is (not (str/includes? byc-text "to jest")))
+            (is (not (str/includes? byc-text "nie ma")))
+            (is (not (re-find polish-diacritics wziac-text)))
+            (is (not (str/includes? wziac-text "brać")))))
+
+        (testing "all 1,000 live catalogue lemmas produce non-empty Polish-diacritic-free production prompts"
+          (let [entries (edn/read-string (slurp (io/resource lemmas/live-catalogue-resource)))]
+            (doseq [entry entries
+                    :let [prompt (lemmas/production-prompt entry)
+                          senses (mapcat :senses (:sense-groups prompt))]]
+              (is (seq senses) (:slug entry))
+              (doseq [{:keys [gloss when-to-use]} senses]
+                (is (not (str/blank? gloss)) (:slug entry))
+                (is (nil? (re-find polish-diacritics gloss)) (pr-str [(:slug entry) gloss]))
+                (when when-to-use
+                  (is (nil? (re-find polish-diacritics when-to-use)) (pr-str [(:slug entry) when-to-use]))))))
+
+        (testing "EN -> PL Study view keeps Polish headword, audio play button, and Personal Note strictly inside #study-card-back"
+          (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                  :maximum-interval 365
+                                                  :recall-direction :en-to-pl})
+          (lemmas/set-personal-note! learner "być" "Remember instrumental for professions!")
+          (let [hiccup (:datastar/hiccup (run-query learner :lemma/study-page {:now-ms t0}))
+                find-by-id (fn [tree target-id]
+                             (->> (tree-seq coll? seq tree)
+                                  (filter #(and (vector? %)
+                                                (keyword? (first %))
+                                                (str/includes? (name (first %)) (str "#" target-id))))
+                                  first))
+                card-node (find-by-id hiccup "study-card")
+                front-node (find-by-id hiccup "study-card-production-prompt")
+                back-node (find-by-id hiccup "study-card-back")
+                front-text (pr-str front-node)
+                back-text (pr-str back-node)]
+            (is (= "en-to-pl" (get-in card-node [1 :data-study-direction])))
+            (is (= "reveal" (get-in card-node [1 :data-study-autoplay-on])))
+            (is (some? front-node))
+            (is (not (str/includes? front-text "być")))
+            (is (not (str/includes? front-text "data-lemma-audio-play")))
+            (is (not (str/includes? front-text "Remember instrumental")))
+            (is (str/includes? (pr-str card-node) "Imperfective verb"))
+            (is (str/includes? back-text "być"))
+            (is (str/includes? back-text "data-lemma-audio-play"))
+            (is (str/includes? back-text "Remember instrumental for professions!"))
+            (is (str/includes? back-text "personal-note-visibility-notice")))))))))
+
+(deftest private-personal-notes-crud-isolation-and-retirement-preservation
+  (with-context
+    (fn [ctx]
+      (let [t0 1765972800000
+            user-a (random-uuid)
+            user-b (random-uuid)
+            ctx-a (learner-ctx ctx user-a "a@example.org" t0)
+            ctx-b (learner-ctx ctx user-b "b@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 1}))
+
+        (testing "learner creates, edits, normalizes, and shares one Personal Note across both recall directions"
+          (let [created (lemmas/set-personal-note! ctx-a "dom" "  Dom like 'dome'\r\nSecond line  ")]
+            (is (nil? (:cognitect.anomalies/category created)))
+            (is (= "Dom like 'dome'\nSecond line" (lemmas/personal-note ctx user-a "dom")))
+            (is (nil? (lemmas/personal-note ctx user-b "dom")))
+
+            (let [q-pl (:query/result (lemmas/study-queue ctx-a {:now-ms t0}))
+                  q-b (:query/result (lemmas/study-queue ctx-b {:now-ms t0}))]
+              (is (= "Dom like 'dome'\nSecond line" (get-in q-pl [:current-card :personal-note])))
+              (is (nil? (get-in q-b [:current-card :personal-note]))))
+
+            (lemmas/update-study-settings! ctx-a {:request-retention 0.9
+                                                  :maximum-interval 365
+                                                  :recall-direction :en-to-pl})
+            (let [q-en (:query/result (lemmas/study-queue ctx-a {:now-ms t0}))]
+              (is (= :en-to-pl (get-in q-en [:current-card :direction])))
+              (is (= "Dom like 'dome'\nSecond line" (get-in q-en [:current-card :personal-note]))))))
+
+        (testing "Personal Note survives Lemma Profile retirement and republication"
+          (lemmas/retire-profile! ctx "dom")
+          (is (= :cognitect.anomalies/not-found
+                 (:cognitect.anomalies/category (lemmas/set-personal-note! ctx-a "dom" "Updated"))))
+          (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 1}))
+          (is (= "Dom like 'dome'\nSecond line" (lemmas/personal-note ctx user-a "dom"))))
+
+        (testing "notes exceeding 1,000 characters are rejected and blank input clears the note"
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/set-personal-note! ctx-a "dom" (apply str (repeat 1001 "a"))))))
+          (is (nil? (:cognitect.anomalies/category (lemmas/set-personal-note! ctx-a "dom" "   "))))
+          (is (nil? (lemmas/personal-note ctx user-a "dom")))
+          (let [q-after (:query/result (lemmas/study-queue ctx-a {:now-ms t0}))]
+            (is (nil? (get-in q-after [:current-card :personal-note])))))))))

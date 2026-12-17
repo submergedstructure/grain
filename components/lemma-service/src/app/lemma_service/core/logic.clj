@@ -18,7 +18,10 @@
            java.security.MessageDigest
            java.text.Normalizer
            java.text.Normalizer$Form
+           java.time.DateTimeException
            java.time.Instant
+           java.time.ZoneId
+           java.time.ZoneOffset
            java.util.Arrays
            java.util.Locale
            java.util.UUID))
@@ -687,6 +690,26 @@
   "Default recall direction for Polish Lemma Study Cards."
   :pl-to-en)
 
+(def default-recall-direction
+  "Default per-account recall direction mode for the Study Queue."
+  :pl-to-en)
+
+(def default-timezone
+  "Default IANA timezone identifier for local calendar day boundaries."
+  "UTC")
+
+(def personal-note-max-length
+  "Maximum character count for a plain-text per-Lemma Personal Note."
+  1000)
+
+(def ^:private direction-order
+  {:pl-to-en 0
+   :en-to-pl 1})
+
+(def ^:private opposite-direction
+  {:pl-to-en :en-to-pl
+   :en-to-pl :pl-to-en})
+
 (def study-ratings
   "Ordered FSRS-6 ratings presented during Study Card review."
   [:again :hard :good :easy])
@@ -700,6 +723,47 @@
   [ctx]
   (or (:lemma/now-ms ctx) (System/currentTimeMillis)))
 
+(defn parse-zone-id
+  "Parse an IANA timezone identifier string into a ZoneId, returning nil when invalid."
+  [tz]
+  (when (and (string? tz) (not (str/blank? tz)))
+    (try
+      (ZoneId/of (str/trim tz))
+      (catch DateTimeException _
+        nil))))
+
+(defn resolve-zone-id
+  "Return a valid ZoneId for tz, falling back to UTC."
+  [tz]
+  (or (parse-zone-id tz) ZoneOffset/UTC))
+
+(defn local-day-key
+  "Return the ISO local calendar date string (YYYY-MM-DD) for epoch-ms in zone."
+  [epoch-ms ^ZoneId zone]
+  (str (.toLocalDate (.atZone (Instant/ofEpochMilli (long epoch-ms)) zone))))
+
+(defn same-local-day?
+  "Return true when two epoch-millisecond timestamps fall on the same local calendar day in zone."
+  [ms-a ms-b ^ZoneId zone]
+  (boolean
+   (and (some? ms-a)
+        (some? ms-b)
+        (= (local-day-key ms-a zone) (local-day-key ms-b zone)))))
+
+(defn next-local-day-start-ms
+  "Return the epoch-millisecond timestamp for 00:00 of the next local calendar day after epoch-ms in zone."
+  [epoch-ms ^ZoneId zone]
+  (let [local-date (.toLocalDate (.atZone (Instant/ofEpochMilli (long epoch-ms)) zone))]
+    (.toEpochMilli (.toInstant (.atStartOfDay (.plusDays local-date 1) zone)))))
+
+(defn enabled-directions
+  "Return the ordered vector of StudyDirection keywords enabled by recall-direction."
+  [recall-direction]
+  (case recall-direction
+    :en-to-pl [:en-to-pl]
+    :both [:pl-to-en :en-to-pl]
+    [:pl-to-en]))
+
 (defn study-schedule-tag
   "Deterministic event-store tag scoping CAS checks to one learner, Lemma slug, and direction."
   [user-id slug direction]
@@ -710,6 +774,12 @@
   "Deterministic event-store tag scoping CAS checks to one learner and Lemma slug."
   [user-id slug]
   [:known-lemma
+   (UUID/nameUUIDFromBytes (.getBytes (str user-id ":" slug) StandardCharsets/UTF_8))])
+
+(defn personal-note-tag
+  "Deterministic event-store tag scoping CAS checks to one learner's Personal Note for a Lemma."
+  [user-id slug]
+  [:personal-note
    (UUID/nameUUIDFromBytes (.getBytes (str user-id ":" slug) StandardCharsets/UTF_8))])
 
 (defn study-settings-tag
@@ -726,6 +796,13 @@
      :maximum-interval (long (:maximum-interval stored-settings))}
     default-study-settings))
 
+(defn effective-study-settings
+  "Return effective FSRS-6 parameters together with recall direction and local timezone defaults."
+  [stored-settings]
+  (assoc (effective-study-params stored-settings)
+         :recall-direction (or (:recall-direction stored-settings) default-recall-direction)
+         :timezone (or (:timezone stored-settings) default-timezone)))
+
 (defn resolve-settings-weights
   "Determine the candidate 21-weight vector for an FSRS-6 settings update."
   [command existing-settings]
@@ -735,6 +812,51 @@
     (and (contains? command :weights) (nil? (:weights command))) (:weights default-study-settings)
     (:weights existing-settings) (:weights existing-settings)
     :else (:weights default-study-settings)))
+
+(defn resolve-settings-recall-direction
+  "Determine the effective recall direction for a study settings update."
+  [command existing-settings]
+  (or (:recall-direction command)
+      (:recall-direction existing-settings)
+      default-recall-direction))
+
+(defn resolve-settings-timezone
+  "Validate and resolve the IANA timezone identifier for a study settings update."
+  [command existing-settings]
+  (let [raw (:timezone command)]
+    (cond
+      (and (contains? command :timezone) (some? raw))
+      (if-let [zone (parse-zone-id raw)]
+        {:timezone (.getId zone)}
+        {:error (str "Invalid IANA timezone identifier: " raw)})
+
+      (and (contains? command :timezone) (nil? raw))
+      {:timezone default-timezone}
+
+      (seq (:timezone existing-settings))
+      {:timezone (:timezone existing-settings)}
+
+      :else
+      {:timezone default-timezone})))
+
+(defn normalize-personal-note
+  "Trim and normalize a plain-text Personal Note, returning {:note text-or-nil} or {:error message}."
+  [raw-note]
+  (if (nil? raw-note)
+    {:note nil}
+    (let [normalized (-> (str raw-note)
+                         (str/replace "\r\n" "\n")
+                         (str/replace "\r" "\n")
+                         str/trim)]
+      (cond
+        (str/blank? normalized)
+        {:note nil}
+
+        (> (count normalized) personal-note-max-length)
+        {:error (str "Personal note must be at most " personal-note-max-length " characters.")}
+
+        :else
+        {:note normalized}))))
 
 (defn validate-study-params
   "Validate FSRS-6 parameters via cljc-fsrs, returning either {:params ...} or {:error ...}."
@@ -833,12 +955,20 @@
    (select-keys event [:user-id :slug :known :updated-at-ms])
    :revision (:event/id event)))
 
+(defn personal-note-state
+  "Fold per-learner Personal Note events into the current Personal Note state."
+  [_state event]
+  (assoc
+   (select-keys event [:user-id :slug :note :updated-at-ms])
+   :revision (:event/id event)))
+
 (defn study-settings-state
   "Fold per-learner FSRS-6 settings events into the current settings state."
   [_state event]
-  (assoc
-   (select-keys event [:user-id :request-retention :maximum-interval :weights :updated-at-ms])
-   :revision (:event/id event)))
+  (-> (select-keys event [:user-id :request-retention :maximum-interval :weights :updated-at-ms])
+      (assoc :recall-direction (or (:recall-direction event) default-recall-direction)
+             :timezone (or (:timezone event) default-timezone)
+             :revision (:event/id event))))
 
 (defn study-schedule-transition
   "Build an event and CAS guard for recording one learner's review on one Study Card."
@@ -877,6 +1007,24 @@
                                              (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
      :command/result body}))
 
+(defn personal-note-transition
+  "Build an event and CAS guard for creating, updating, or clearing one learner's Personal Note."
+  [existing-note body]
+  (let [user-id (:user-id body)
+        slug (:slug body)
+        n-tag (personal-note-tag user-id slug)]
+    {:command-result/events [(es/->event {:type :lemma/personal-note-updated
+                                          :tags #{[:user user-id] (slug-tag slug) n-tag}
+                                          :body body})]
+     :command-result/cas {:types events/personal-note-types
+                          :tags #{n-tag}
+                          :reverse? true
+                          :limit 1
+                          :predicate-fn (fn [history]
+                                          (= (:revision existing-note)
+                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+     :command/result body}))
+
 (defn study-settings-transition
   "Build an event and CAS guard for updating one learner's FSRS-6 settings."
   [existing-settings body]
@@ -894,84 +1042,255 @@
                                              (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
      :command/result body}))
 
+;; --- Production Prompt Projection ---
+
+(def ^:private polish-diacritic-pattern
+  #"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
+
+(def ^:private single-quoted-span-pattern
+  #"(?<!\p{L})'[^']+'(?!\p{L})")
+
+(defn- profile-polish-tokens
+  "Collect lowercase Polish tokens belonging to a Lemma Profile's headword, slug, and surface forms."
+  [profile]
+  (into #{}
+        (map #(.toLowerCase ^String % Locale/ROOT))
+        (concat (str/split (or (:lemma profile) "") #"\s+")
+                (when (seq (:slug profile)) [(:slug profile)])
+                (map :form (:surface-forms profile)))))
+
+(defn- strip-polish-parentheticals
+  "Remove parenthetical clauses that quote Polish phrases, contain Polish diacritics, or name target Lemma forms."
+  [text target-tokens]
+  (-> (or text "")
+      (str/replace #"\s*\(([^()]*)\)"
+                   (fn [[full inner]]
+                     (let [inner-tokens (set (re-seq #"\p{L}+" (.toLowerCase ^String inner Locale/ROOT)))]
+                       (if (or (re-find single-quoted-span-pattern inner)
+                               (re-find polish-diacritic-pattern inner)
+                               (some target-tokens inner-tokens))
+                         ""
+                         full))))
+      (str/replace #"\s+([,;:.!?])" "$1")
+      (str/replace #"\s{2,}" " ")
+      str/trim))
+
+(defn- clause-has-polish-leak?
+  "Return true when a disambiguation clause contains Polish diacritics, Polish citations, or target Lemma tokens."
+  [clause target-tokens]
+  (let [without-english-quote (str/replace clause #"(?i)\bEnglish\s+'[^']+'" "English")
+        tokens (set (re-seq #"\p{L}+" (.toLowerCase ^String without-english-quote Locale/ROOT)))]
+    (boolean
+     (or (re-find polish-diacritic-pattern clause)
+         (re-find single-quoted-span-pattern without-english-quote)
+         (some #(and (>= (count %) 4) (contains? target-tokens %)) tokens)))))
+
+(defn sanitize-production-gloss
+  "Remove Polish citations and headword leaks from a Core Sense English gloss for EN -> PL card fronts."
+  [gloss target-tokens]
+  (let [stripped (strip-polish-parentheticals gloss target-tokens)
+        parts (->> (str/split stripped #"\s*;\s*")
+                   (remove (fn [part]
+                             (or (str/blank? part)
+                                 (re-find polish-diacritic-pattern part)
+                                 (some (fn [quoted]
+                                         (let [q-tokens (set (re-seq #"\p{L}+"
+                                                                     (.toLowerCase ^String quoted Locale/ROOT)))]
+                                           (or (re-find polish-diacritic-pattern quoted)
+                                               (some target-tokens q-tokens))))
+                                       (re-seq single-quoted-span-pattern part)))))
+                   (map str/trim))
+        joined (str/join "; " parts)]
+    (if-not (str/blank? joined)
+      joined
+      (let [fallback (-> stripped
+                         (str/replace single-quoted-span-pattern "")
+                         (str/replace #"\s+([,;:.!?])" "$1")
+                         (str/replace #"\s{2,}" " ")
+                         str/trim)]
+        (if (str/blank? fallback) stripped fallback)))))
+
+(defn sanitize-production-cue
+  "Return a concise, Polish-free English disambiguation cue from a Core Sense when-to-use description, or nil."
+  [cue target-tokens]
+  (let [stripped (strip-polish-parentheticals cue target-tokens)
+        clauses (->> (str/split stripped #"\s*;\s*")
+                     (map str/trim)
+                     (remove str/blank?)
+                     (keep (fn [clause]
+                             (if-not (clause-has-polish-leak? clause target-tokens)
+                               clause
+                               (let [trimmed (str/replace
+                                              clause
+                                              #",?\s+(?:such as|including|for example|especially|like|often with|often followed by|or with common verbs|as well as|in fixed|in phrases)\b.*$"
+                                              "")]
+                                 (when (and (not= trimmed clause)
+                                            (>= (count trimmed) 15)
+                                            (not (clause-has-polish-leak? trimmed target-tokens)))
+                                   trimmed))))))]
+    (when (seq clauses)
+      (let [joined (str/join "; " clauses)]
+        (if (re-find #"[.!?]\z" joined) joined (str joined "."))))))
+
+(defn production-prompt
+  "Build a leak-free English-only prompt for an EN -> PL production Study Card from active Core Senses."
+  [profile]
+  (let [target-tokens (profile-polish-tokens profile)
+        sense-groups (group-senses-by-pos (:senses profile))
+        sanitized-groups
+        (mapv (fn [{:keys [pos senses]}]
+                {:pos pos
+                 :senses (mapv (fn [{:keys [gloss when-to-use register]}]
+                                 (let [clean-cue (sanitize-production-cue when-to-use target-tokens)]
+                                   (cond-> {:gloss (sanitize-production-gloss gloss target-tokens)}
+                                     (seq clean-cue) (assoc :when-to-use clean-cue)
+                                     (and (seq register)
+                                          (not (re-find polish-diacritic-pattern register)))
+                                     (assoc :register register))))
+                               senses)})
+              sense-groups)]
+    (cond-> {:rank (:rank profile)
+             :pos-list (mapv :pos sanitized-groups)
+             :sense-groups sanitized-groups}
+      (get-in profile [:grammar :verb-aspect])
+      (assoc :verb-aspect (get-in profile [:grammar :verb-aspect])))))
+
+(defn sibling-buried?
+  "Return true when a Study Card in :both mode is buried for the rest of the current local day because its sibling direction was reviewed today."
+  [recall-direction schedule sibling-schedule at-ms zone]
+  (boolean
+   (and (= :both recall-direction)
+        sibling-schedule
+        (<= (:last-repeat-ms sibling-schedule) at-ms)
+        (same-local-day? (:last-repeat-ms sibling-schedule) at-ms zone)
+        (or (nil? schedule)
+            (not (same-local-day? (:last-repeat-ms schedule) at-ms zone))
+            (< (:last-repeat-ms schedule) (:last-repeat-ms sibling-schedule))))))
+
 (defn- enrich-study-card
-  "Prepare the active Study Card with live-resolved connections, Pronunciation Clip metadata, and card key."
-  [{:keys [profile schedule state]} lookup-active-profile]
+  "Prepare the active Study Card with live-resolved connections, Pronunciation Clip metadata, Personal Note, and card key."
+  [{:keys [profile direction schedule state]} personal-note lookup-active-profile]
   (let [resolved-profile (attach-pronunciation-clip
                           (assoc profile :connections
                                  (resolve-connections (:connections profile)
                                                       lookup-active-profile
                                                       (:slug profile))))]
-    {:slug (:slug profile)
-     :direction default-study-direction
-     :profile resolved-profile
-     :schedule schedule
-     :state state
-     :card-key (str (:slug profile) ":" (or (:last-repeat-ms schedule) "new"))}))
+    (cond-> {:slug (:slug profile)
+             :direction direction
+             :profile resolved-profile
+             :schedule schedule
+             :state state
+             :personal-note personal-note
+             :card-key (str (:slug profile) ":" (name direction) ":" (or (:last-repeat-ms schedule) "new"))}
+      (= :en-to-pl direction)
+      (assoc :production-prompt (production-prompt resolved-profile)))))
 
 (defn build-study-queue
-  "Assemble a signed-in learner's prioritized catalogue-backed FSRS-6 Study Queue, counts, previews, and Known Lemmas."
-  [active-profiles schedules-by-slug known-slugs settings at-ms lookup-active-profile]
-  (let [params (effective-study-params settings)
-        known-set (set known-slugs)
-        enriched (mapv (fn [profile]
-                         (let [sched (get schedules-by-slug (:slug profile))]
-                           {:profile profile
-                            :schedule sched
-                            :known (contains? known-set (:slug profile))
-                            :state (if sched (:state sched) :new)}))
-                       active-profiles)
-        known-items (filter :known enriched)
-        studyable (remove :known enriched)
-        due-learning (->> studyable
-                          (filter (fn [{:keys [schedule]}]
-                                    (and schedule
-                                         (contains? #{:learning :relearning} (:state schedule))
-                                         (<= (:due-ms schedule) at-ms))))
-                          (sort-by (fn [{:keys [schedule profile]}]
-                                     [(:due-ms schedule) (:rank profile) (:slug profile)])))
-        due-review (->> studyable
+  "Assemble a signed-in learner's prioritized catalogue-backed FSRS-6 Study Queue across enabled recall directions."
+  ([active-profiles schedules-by-key known-slugs settings at-ms lookup-active-profile]
+   (build-study-queue active-profiles schedules-by-key known-slugs {} settings at-ms nil lookup-active-profile))
+  ([active-profiles schedules-by-key known-slugs notes-by-slug settings at-ms query-timezone lookup-active-profile]
+   (let [effective (effective-study-settings settings)
+         params (select-keys effective [:weights :request-retention :maximum-interval])
+         recall-direction (:recall-direction effective)
+         timezone-str (or (when-let [z (parse-zone-id query-timezone)] (.getId z))
+                          (:timezone effective)
+                          default-timezone)
+         zone (resolve-zone-id timezone-str)
+         directions (enabled-directions recall-direction)
+         known-set (set known-slugs)
+         known-profiles (filter #(contains? known-set (:slug %)) active-profiles)
+         studyable-profiles (remove #(contains? known-set (:slug %)) active-profiles)
+         candidate-cards
+         (for [profile studyable-profiles
+               direction directions
+               :let [slug (:slug profile)
+                     sched (get schedules-by-key [slug direction])
+                     sibling-sched (get schedules-by-key [slug (get opposite-direction direction)])
+                     buried? (sibling-buried? recall-direction sched sibling-sched at-ms zone)]]
+           {:profile profile
+            :direction direction
+            :schedule sched
+            :state (if sched (:state sched) :new)
+            :buried? buried?})
+         buried-cards (filter :buried? candidate-cards)
+         eligible-cards (remove :buried? candidate-cards)
+         due-learning (->> eligible-cards
+                           (filter (fn [{:keys [schedule]}]
+                                     (and schedule
+                                          (contains? #{:learning :relearning} (:state schedule))
+                                          (<= (:due-ms schedule) at-ms))))
+                           (sort-by (fn [{:keys [schedule profile direction]}]
+                                      [(:due-ms schedule) (:rank profile) (:slug profile)
+                                       (get direction-order direction 0)])))
+         due-review (->> eligible-cards
+                         (filter (fn [{:keys [schedule]}]
+                                   (and schedule
+                                        (= :review (:state schedule))
+                                        (<= (:due-ms schedule) at-ms))))
+                         (sort-by (fn [{:keys [schedule profile direction]}]
+                                    [(:due-ms schedule) (:rank profile) (:slug profile)
+                                     (get direction-order direction 0)])))
+         unstarted (->> eligible-cards
                         (filter (fn [{:keys [schedule]}]
-                                  (and schedule
-                                       (= :review (:state schedule))
-                                       (<= (:due-ms schedule) at-ms))))
-                        (sort-by (fn [{:keys [schedule profile]}]
-                                   [(:due-ms schedule) (:rank profile) (:slug profile)])))
-        unstarted (->> studyable
-                       (filter (fn [{:keys [schedule]}]
-                                 (or (nil? schedule) (= :new (:state schedule))))))
-        next-due-ms (->> studyable
-                         (keep (fn [{:keys [schedule]}]
-                                 (when (and schedule
-                                            (not= :new (:state schedule))
-                                            (> (:due-ms schedule) at-ms))
-                                   (:due-ms schedule))))
-                         (reduce (fn [acc t] (if (or (nil? acc) (< t acc)) t acc)) nil))
-        current-raw (or (first due-learning) (first due-review) (first unstarted))
-        current-card (when current-raw
-                       (enrich-study-card current-raw lookup-active-profile))
-        previews (when current-card
-                   (preview-ratings (:schedule current-card) at-ms params))
-        known-lemmas (mapv (fn [{:keys [profile schedule state]}]
-                             {:slug (:slug profile)
-                              :lemma (:lemma profile)
-                              :rank (:rank profile)
-                              :summary (:summary profile)
-                              :state state
-                              :reps (if schedule (:reps schedule) 0)
-                              :lapses (if schedule (:lapses schedule) 0)
-                              :stability (when schedule (:stability schedule))
-                              :difficulty (when schedule (:difficulty schedule))})
-                           known-items)]
-    {:current-card current-card
-     :preview-intervals previews
-     :counts {:due-learning (count due-learning)
-              :due-review (count due-review)
-              :new (count unstarted)
-              :known (count known-items)
-              :total-active-lemmas (count active-profiles)}
-     :known-lemmas known-lemmas
-     :next-due-ms next-due-ms
-     :now-ms at-ms
-     :settings params
-     :custom-weights? (custom-weights? (:weights params))}))
+                                  (or (nil? schedule) (= :new (:state schedule)))))
+                        (sort-by (fn [{:keys [profile direction]}]
+                                   [(:rank profile) (:slug profile) (get direction-order direction 0)])))
+         unbury-at-ms (next-local-day-start-ms at-ms zone)
+         future-eligible-ms (keep (fn [{:keys [schedule]}]
+                                    (when (and schedule
+                                               (not= :new (:state schedule))
+                                               (> (:due-ms schedule) at-ms))
+                                      (:due-ms schedule)))
+                                  eligible-cards)
+         future-buried-ms (map (fn [{:keys [schedule]}]
+                                 (if (and schedule (not= :new (:state schedule)))
+                                   (max unbury-at-ms (:due-ms schedule))
+                                   unbury-at-ms))
+                               buried-cards)
+         next-due-ms (reduce (fn [acc t] (if (or (nil? acc) (< t acc)) t acc))
+                             nil
+                             (concat future-eligible-ms future-buried-ms))
+         current-raw (or (first due-learning) (first due-review) (first unstarted))
+         current-card (when current-raw
+                        (enrich-study-card current-raw
+                                           (get notes-by-slug (get-in current-raw [:profile :slug]))
+                                           lookup-active-profile))
+         previews (when current-card
+                    (preview-ratings (:schedule current-card) at-ms params))
+         known-lemmas (mapv (fn [profile]
+                              (let [slug (:slug profile)
+                                    pl-sched (get schedules-by-key [slug :pl-to-en])
+                                    en-sched (get schedules-by-key [slug :en-to-pl])
+                                    all-scheds (remove nil? [pl-sched en-sched])
+                                    primary (or pl-sched en-sched)]
+                                {:slug slug
+                                 :lemma (:lemma profile)
+                                 :rank (:rank profile)
+                                 :summary (:summary profile)
+                                 :state (if primary (:state primary) :new)
+                                 :reps (reduce + 0 (map :reps all-scheds))
+                                 :lapses (reduce + 0 (map :lapses all-scheds))
+                                 :stability (when primary (:stability primary))
+                                 :difficulty (when primary (:difficulty primary))
+                                 :directions (into {}
+                                                   (map (fn [s]
+                                                          [(:direction s)
+                                                           (select-keys s [:state :reps :lapses :stability :difficulty :due-ms])]))
+                                                   all-scheds)}))
+                            known-profiles)]
+     {:current-card current-card
+      :preview-intervals previews
+      :counts {:due-learning (count due-learning)
+               :due-review (count due-review)
+               :new (count unstarted)
+               :buried (count buried-cards)
+               :known (count known-profiles)
+               :total-active-lemmas (count active-profiles)}
+      :known-lemmas known-lemmas
+      :next-due-ms next-due-ms
+      :now-ms at-ms
+      :settings effective
+      :recall-direction recall-direction
+      :timezone timezone-str
+      :custom-weights? (custom-weights? (:weights params))})))

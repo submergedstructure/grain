@@ -13,6 +13,7 @@ if (!window.__lemmaAudioControllerInitialized) {
   let activeOrigin = null;
   let playToken = 0;
   let lastAutoplayedPageSlug = null;
+  let lastStudyCardKey = null;
   let lastAutoplayedStudyCardKey = null;
   let activeModalSlug = null;
   let pendingModalSlug = null;
@@ -169,18 +170,38 @@ if (!window.__lemmaAudioControllerInitialized) {
     playClip({ src, button, origin: "page" });
   };
 
+  const isElementVisible = (el) => {
+    if (!el || el.hidden) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden";
+  };
+
   const checkStudyCardAutoplay = () => {
     const card = document.querySelector("main#app #study-card[data-study-card-key]");
     if (!card) {
       if (activeOrigin === "study") stopPlayback();
+      lastStudyCardKey = null;
       lastAutoplayedStudyCardKey = null;
       return;
     }
     const key = card.dataset.studyCardKey;
-    if (!key || key === lastAutoplayedStudyCardKey) return;
+    if (!key) return;
+
+    if (key !== lastStudyCardKey) {
+      lastStudyCardKey = key;
+      if (activeOrigin === "study") stopPlayback();
+    }
+
+    if (key === lastAutoplayedStudyCardKey) return;
+
+    const autoplayOn = card.dataset.studyAutoplayOn || "front";
+    if (autoplayOn === "reveal") {
+      const back = card.querySelector("#study-card-back");
+      if (!isElementVisible(back)) return;
+    }
+
     lastAutoplayedStudyCardKey = key;
 
-    if (activeOrigin === "study") stopPlayback();
     if (!readAutoplayPreference()) return;
 
     const src = card.dataset.lemmaAutoplaySrc;
@@ -311,6 +332,9 @@ if (!window.__lemmaAudioControllerInitialized) {
         "data-glance-mode",
         "data-lemma-autoplay-src",
         "data-study-card-key",
+        "data-study-autoplay-on",
+        "style",
+        "hidden",
       ],
     });
     reconcile();

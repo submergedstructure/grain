@@ -18,8 +18,12 @@
   "A signed-in learner marked or restored a Known Lemma."
   {:schema s/known-lemma-updated-event})
 
+(defevent :lemma/personal-note-updated
+  "A signed-in learner created, edited, or cleared a private Personal Note for a Lemma."
+  {:schema s/personal-note-updated-event})
+
 (defevent :lemma/study-settings-updated
-  "A signed-in learner updated their personal FSRS-6 scheduler parameters."
+  "A signed-in learner updated their personal FSRS-6 scheduler parameters, recall direction, or timezone."
   {:schema s/study-settings-updated-event})
 
 (def types
@@ -33,6 +37,10 @@
 (def known-lemma-types
   "Event types consumed by the per-account Known Lemmas read model."
   #{:lemma/known-lemma-updated})
+
+(def personal-note-types
+  "Event types consumed by the per-account Personal Notes read model."
+  #{:lemma/personal-note-updated})
 
 (def study-settings-types
   "Event types consumed by the per-account FSRS-6 study settings read model."

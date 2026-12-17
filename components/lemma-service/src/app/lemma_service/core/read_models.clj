@@ -39,12 +39,23 @@
   [state event]
   (logic/known-lemma-state state event))
 
+(rmp/defreadmodel :lemma personal-notes
+  {:events events/personal-note-types
+   :version 1
+   :key (fn [{:keys [user-id slug]}] [user-id slug])
+   :state-schema s/personal-note-state
+   :include? (fn [state] (some? (:note state)))
+   :indexes {:by-user :user-id}}
+  "Per-account private Personal Notes attached to Lemmas."
+  [state event]
+  (logic/personal-note-state state event))
+
 (rmp/defreadmodel :lemma study-settings
   {:events events/study-settings-types
    :version 1
    :key :user-id
    :state-schema s/study-settings-state}
-  "Per-account FSRS-6 scheduler parameters."
+  "Per-account FSRS-6 scheduler parameters, recall direction, and timezone."
   [state event]
   (logic/study-settings-state state event))
 
@@ -163,6 +174,16 @@
   [ctx user-id slug]
   (rmp/state ctx :lemma/known-lemmas [user-id slug]))
 
+(defn personal-note
+  "Look up a learner's current non-empty private Personal Note text for slug, or nil."
+  [ctx user-id slug]
+  (:note (rmp/value ctx :lemma/personal-notes [user-id slug])))
+
+(defn personal-note-record
+  "Look up the raw reducer state for a learner's Personal Note including cleared entries."
+  [ctx user-id slug]
+  (rmp/state ctx :lemma/personal-notes [user-id slug]))
+
 (defn learner-study-settings
   "Look up a learner's FSRS-6 parameter settings."
   [ctx user-id]
@@ -170,28 +191,36 @@
 
 (defn study-queue-snapshot
   "Build the signed-in learner's prioritized Study Queue in one consistent read session."
-  [ctx user-id at-ms]
-  (rmp/read-session
-   ctx
-   [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
-   (fn [session]
-     (let [profiles (into [] (map :value)
-                          (rmp/values session :lemma/profiles {:index :rank}))
-           schedules-by-slug (into {}
-                                   (keep (fn [{:keys [value]}]
-                                           (when (= logic/default-study-direction (:direction value))
-                                             [(:slug value) value])))
+  ([ctx user-id at-ms]
+   (study-queue-snapshot ctx user-id at-ms nil))
+  ([ctx user-id at-ms query-timezone]
+   (rmp/read-session
+    ctx
+    [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings]
+    (fn [session]
+      (let [profiles (into [] (map :value)
+                           (rmp/values session :lemma/profiles {:index :rank}))
+            schedules-by-key (into {}
+                                   (map (fn [{:keys [value]}]
+                                          [[(:slug value) (:direction value)] value]))
                                    (rmp/values session :lemma/study-schedules
                                                {:index :by-user :equals user-id}))
-           known-slugs (into #{}
-                             (map (comp :slug :value))
-                             (rmp/values session :lemma/known-lemmas
-                                         {:index :by-user :equals user-id}))
-           settings (rmp/value session :lemma/study-settings user-id)]
-       (logic/build-study-queue
-        profiles
-        schedules-by-slug
-        known-slugs
-        settings
-        at-ms
-        #(rmp/value session :lemma/profiles %))))))
+            known-slugs (into #{}
+                              (map (comp :slug :value))
+                              (rmp/values session :lemma/known-lemmas
+                                          {:index :by-user :equals user-id}))
+            notes-by-slug (into {}
+                                (map (fn [{:keys [value]}]
+                                       [(:slug value) (:note value)]))
+                                (rmp/values session :lemma/personal-notes
+                                            {:index :by-user :equals user-id}))
+            settings (rmp/value session :lemma/study-settings user-id)]
+        (logic/build-study-queue
+         profiles
+         schedules-by-key
+         known-slugs
+         notes-by-slug
+         settings
+         at-ms
+         query-timezone
+         #(rmp/value session :lemma/profiles %)))))))

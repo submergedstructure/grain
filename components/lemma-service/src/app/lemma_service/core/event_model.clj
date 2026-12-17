@@ -42,8 +42,17 @@
                      :kind :rule
                      :name "SetKnownLemma"}]}
 
+    :lemma/set-personal-note
+    {:description "Create, edit, or clear a private per-Lemma Personal Note for the signed-in account."
+     :schema s/set-personal-note-command
+     :reads #{:lemma/profiles :lemma/personal-notes}
+     :produces #{:lemma/personal-note-updated}
+     :grain/allium [{:spec "app.allium"
+                     :kind :rule
+                     :name "SetPersonalNote"}]}
+
     :lemma/update-study-settings
-    {:description "Update per-account FSRS-6 scheduler parameters."
+    {:description "Update per-account FSRS-6 scheduler parameters, recall direction, and timezone."
      :schema s/update-study-settings-command
      :reads #{:lemma/study-settings}
      :produces #{:lemma/study-settings-updated}
@@ -68,8 +77,12 @@
     {:description "A signed-in learner marked or restored a Known Lemma."
      :schema s/known-lemma-updated-event}
 
+    :lemma/personal-note-updated
+    {:description "A signed-in learner created, edited, or cleared a private Personal Note for a Lemma."
+     :schema s/personal-note-updated-event}
+
     :lemma/study-settings-updated
-    {:description "A signed-in learner updated their personal FSRS-6 scheduler parameters."
+    {:description "A signed-in learner updated their personal FSRS-6 scheduler parameters, recall direction, or timezone."
      :schema s/study-settings-updated-event}}
 
    :read-models
@@ -91,8 +104,14 @@
      :version 1
      :schema s/known-lemma-state}
 
+    :lemma/personal-notes
+    {:description "Per-account private Personal Notes attached to Lemmas."
+     :consumes events/personal-note-types
+     :version 1
+     :schema s/personal-note-state}
+
     :lemma/study-settings
-    {:description "Per-account FSRS-6 scheduler parameters."
+    {:description "Per-account FSRS-6 scheduler parameters, recall direction, and timezone."
      :consumes events/study-settings-types
      :version 1
      :schema s/study-settings-state}}
@@ -134,14 +153,14 @@
      :reads #{:lemma/profiles}}
 
     :lemma/study-queue
-    {:description "Prioritized FSRS-6 Study Queue, interval previews, counts, Known Lemmas, and settings for the signed-in account."
+    {:description "Prioritized FSRS-6 Study Queue, interval previews, counts, Known Lemmas, Personal Notes, and settings for the signed-in account."
      :schema s/study-queue-query
-     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
 
     :lemma/study-page
-    {:description "Live Datastar Polish Lemma FSRS-6 Study page with contextual Lemma Glimpse and signed-out prompt."
+    {:description "Live Datastar Polish Lemma FSRS-6 Study page with recognition and production cards, Personal Notes, contextual Lemma Glimpse, and signed-out prompt."
      :schema s/study-page-query
-     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}}
 
    :screens
    {:lemma/catalogue-screen
@@ -169,10 +188,11 @@
                      :name "ContextualLemmaLookup"}]}
 
     :lemma/study-screen
-    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with recognition cards, Pronunciation Clips, Known Lemma controls, and contextual Lemma Glimpse."
+    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
      :queries #{:lemma/study-page}
      :commands #{:lemma/review-study-card
                  :lemma/set-known-lemma
+                 :lemma/set-personal-note
                  :lemma/update-study-settings}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
@@ -195,18 +215,22 @@
              {:from [:query :lemma/glance-panel] :to [:screen :lemma/contextual-glance-screen]}]}
 
     :lemma/study-lifecycle
-    {:description "Signed-in learners review Study Cards, mark or restore Known Lemmas, and update FSRS-6 settings, projecting into the live Study screen."
+    {:description "Signed-in learners review directional Study Cards, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study screen."
      :steps [{:from nil :to [:command :lemma/review-study-card]}
              {:from [:command :lemma/review-study-card] :to [:event :lemma/study-card-reviewed]}
              {:from [:event :lemma/study-card-reviewed] :to [:read-model :lemma/study-schedules]}
              {:from nil :to [:command :lemma/set-known-lemma]}
              {:from [:command :lemma/set-known-lemma] :to [:event :lemma/known-lemma-updated]}
              {:from [:event :lemma/known-lemma-updated] :to [:read-model :lemma/known-lemmas]}
+             {:from nil :to [:command :lemma/set-personal-note]}
+             {:from [:command :lemma/set-personal-note] :to [:event :lemma/personal-note-updated]}
+             {:from [:event :lemma/personal-note-updated] :to [:read-model :lemma/personal-notes]}
              {:from nil :to [:command :lemma/update-study-settings]}
              {:from [:command :lemma/update-study-settings] :to [:event :lemma/study-settings-updated]}
              {:from [:event :lemma/study-settings-updated] :to [:read-model :lemma/study-settings]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-schedules] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/known-lemmas] :to [:query :lemma/study-page]}
+             {:from [:read-model :lemma/personal-notes] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-settings] :to [:query :lemma/study-page]}
              {:from [:query :lemma/study-page] :to [:screen :lemma/study-screen]}]}}})
