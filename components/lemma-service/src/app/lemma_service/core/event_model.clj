@@ -47,7 +47,7 @@
      :reads #{:lemma/profiles}}
 
     :lemma/search
-    {:description "Search active Lemma Profiles by headword, Surface Form or English gloss."
+    {:description "Search active Lemma Profiles by headword, Surface Form or Core/Extended English gloss."
      :schema s/search-query
      :reads #{:lemma/profiles}}
 

@@ -45,6 +45,7 @@
    :lemma-prefix "Lemma prefix"
    :surface-form-prefix "Surface form prefix"
    :english-gloss "English meaning"
+   :extended-english-gloss "Extended sense"
    :substring "Partial match"})
 
 (def ^:private glance-css
@@ -98,7 +99,15 @@
    ".lemma-connection-head { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; }"
    ".lemma-connection-link { color: #9b2226; font-weight: 600; text-decoration: none; }"
    ".lemma-connection-link:hover { text-decoration: underline; }"
-   ".lemma-connection-plain { color: #1d1f23; }"))
+   ".lemma-connection-plain { color: #1d1f23; }"
+   ".lemma-extended-section { margin-top: 0.9rem; }"
+   "sb-details.lemma-extended-details { "
+   "--sb-surface-card: #faf9f6; --sb-surface-hover: #f3f1ea; --sb-border: #e4e1d8; "
+   "--sb-text-1: #1d1f23; --sb-text-2: #5a606c; --sb-text-muted: #5a606c; "
+   "--sb-brand-light: #9b2226; --sb-radius: 0.65rem; --sb-notch: 0; }"
+   "sb-details.lemma-extended-details::part(summary) { font-size: 0.98rem; padding: 0.9rem 1.15rem; }"
+   "sb-details.lemma-extended-details::part(content) { padding: 0.95rem 1.15rem 1.05rem; background: #ffffff; color: #1d1f23; }"
+   ".lemma-extended-intro { margin: 0 0 0.75rem; color: #5a606c; font-size: 0.9rem; }"))
 
 (def ^:private page-css
   (str
@@ -277,9 +286,20 @@
      (when (seq note)
        [:p.lemma-cue note])]))
 
+(defn- sense-groups-content [sense-groups]
+  (for [{:keys [pos senses]} sense-groups]
+    [:div.lemma-pos-group
+     [:h3.lemma-pos-heading (pos-label pos)]
+     [:ol.lemma-sense-list
+      (for [s senses]
+        (sense-item s))]]))
+
 (defn- profile-article-body
   [profile {:keys [in-modal? return-to]}]
   (let [sense-groups (logic/group-senses-by-pos (:senses profile))
+        extended-senses (:extended-senses profile)
+        extended-sense-groups (when (seq extended-senses)
+                                (logic/group-senses-by-pos extended-senses))
         nav-opts {:in-modal? in-modal?
                   :return-to return-to
                   :current-slug (:slug profile)}
@@ -301,12 +321,24 @@
 
      [:section {:id (id-for "senses") :class "lemma-section"}
       [:h2 "Everyday meanings & usage"]
-      (for [{:keys [pos senses]} sense-groups]
-        [:div.lemma-pos-group
-         [:h3.lemma-pos-heading (pos-label pos)]
-         [:ol.lemma-sense-list
-          (for [s senses]
-            (sense-item s))]])]
+      (sense-groups-content sense-groups)]
+
+     (when (seq extended-sense-groups)
+       (let [ext-count (count extended-senses)
+             summary-label (str "Extended senses (" ext-count
+                                (if (= 1 ext-count) " less common usage)" " less common usages)"))]
+         [:section {:id (id-for "extended-senses")
+                    :class "lemma-extended-section"
+                    :aria-label "Extended senses"
+                    :data-extended-sense-count (str ext-count)}
+          [:sb-details.lemma-extended-details
+           {:id (str (id-for "extended-senses-disclosure-") (logic/slug-dom-id (:slug profile)))
+            :summary summary-label
+            :name "extended-senses"
+            :data-extended-senses-slug (:slug profile)}
+           [:p.lemma-extended-intro
+            "Less common, formal, literary, colloquial, specialized, or secondary meanings."]
+           (sense-groups-content extended-sense-groups)]]))
 
      (when (seq g-rows)
        [:section {:id (id-for "grammar") :class "lemma-section"}

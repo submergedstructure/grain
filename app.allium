@@ -189,6 +189,7 @@ entity LemmaProfile {
     rank: Integer
     summary: String
     senses: List<Sense>
+    extended_senses: List<Sense>
     grammar: GrammarEssentials
     pitfall: String?
     surface_forms: List<SurfaceForm>
@@ -199,11 +200,16 @@ entity LemmaProfile {
 contract LemmaCatalogueQuality {
     @invariant OriginalLearnerContent
         -- Every Lemma Profile provides original plain-English A1-B2 learner content
-        -- without FreeDict text or IPA pronunciation fields. Senses are grouped by
-        -- meaningful learner parts of speech and ordered by everyday usefulness,
-        -- suppressing obscure homograph noise. Each sense carries a concise English
-        -- gloss, a plain-English usage cue, 1-2 everyday Polish patterns with English
-        -- glosses, and an optional register label omitted when neutral.
+        -- without FreeDict text or IPA pronunciation fields. Required Core Senses
+        -- (senses) capture everyday meanings grouped by meaningful learner parts of
+        -- speech and ordered by everyday usefulness; optional Extended Senses
+        -- (extended_senses, zero or more) capture less common, formal, literary,
+        -- specialized or secondary-part-of-speech meanings using the same structured
+        -- Sense shape. Pure dictionary and corpus noise (single-letter names, unit
+        -- abbreviations, obscure unrelated homographs such as jak = yak) is excluded
+        -- from both tiers. Each sense carries a concise English gloss, a plain-English
+        -- usage cue, 1-2 Polish usage patterns with English glosses, and an optional
+        -- register label omitted when neutral.
 
     @invariant GrammarAndForms
         -- Every Lemma Profile includes POS-tailored Polish grammar essentials, an
@@ -213,10 +219,14 @@ contract LemmaCatalogueQuality {
         -- Lemma and whether it belongs to the catalogue.
 
     @invariant ProgressivePresentation
-        -- Browse and search results display each Lemma's compact glanceable summary
-        -- (primary everyday meaning plus key grammar or register cue). Opening a
-        -- Lemma Profile displays the summary at the top followed by full senses,
-        -- grammar essentials, surface forms, pitfalls and cross-Lemma connections.
+        -- Browse rows, search results and compact contextual glanceable summaries
+        -- reflect strictly everyday Core Senses without rarer-usage clutter. Opening
+        -- a full Lemma Profile displays the summary and Core Senses immediately at
+        -- the top, presents any Extended Senses behind an optional collapsed reveal
+        -- control that preserves its expanded or collapsed state across live refreshes,
+        -- omits the optional reveal altogether whenever a Lemma Profile has zero
+        -- Extended Senses, and follows with grammar essentials, pitfalls, surface
+        -- forms and cross-Lemma connections.
 }
 
 contract LemmaLookupAndRanking {
@@ -229,11 +239,13 @@ contract LemmaLookupAndRanking {
 
     @invariant MultiMatchSearch
         -- Searching matches case-insensitively and Polish-diacritic-insensitively
-        -- across Lemma headwords, Surface Forms and English glosses. Ambiguous Surface
-        -- Forms return every matching Lemma ranked by exact Lemma match, then exact
-        -- Surface Form match, then Lemma or Surface Form prefix match, then English
-        -- gloss match, with everyday frequency rank breaking ties. Unmatched lookups
-        -- return a clear empty state.
+        -- across Lemma headwords, Surface Forms and English glosses across both Core
+        -- Senses and Extended Senses. Ambiguous lookups return every matching Lemma
+        -- ranked by exact Lemma match, then exact Surface Form match, then Lemma or
+        -- Surface Form prefix match, then Core Sense English gloss match, then
+        -- Extended Sense English gloss match, then partial Polish substring match,
+        -- with everyday frequency rank breaking ties. Unmatched lookups return a
+        -- clear empty state.
 
     @invariant DirectStableProfileUrl
         -- Each active Lemma Profile has a direct stable URL derived from its slug.
@@ -256,14 +268,16 @@ contract LemmaNavigationAndGlance {
     @invariant ContextualGlanceableLookup
         -- From any host learner view (including future study or flashcard views and
         -- the reference catalogue), a Learner can open a Lemma's compact glanceable
-        -- summary in an overlay dialog without navigating away or losing unsaved host
-        -- view state, expand in one click into the full Lemma Profile in context or at
-        -- its direct stable URL with an optional safe relative return link, and see a
-        -- clean unavailable state when the referenced Lemma is missing or retired.
+        -- summary (focused strictly on everyday Core Senses) in an overlay dialog
+        -- without navigating away or losing unsaved host view state, expand in one
+        -- click into the full Lemma Profile (including optional collapsed Extended
+        -- Senses when present) in context or at its direct stable URL with an optional
+        -- safe relative return link, and see a clean unavailable state when the
+        -- referenced Lemma is missing or retired.
 }
 
 rule PublishLemmaProfile {
-    when: OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, grammar, pitfall, surface_forms, connections)
+    when: OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, extended_senses, grammar, pitfall, surface_forms, connections)
     let existing = LemmaProfile{slug: slug}
     requires: rank >= 1
     ensures:
@@ -272,6 +286,7 @@ rule PublishLemmaProfile {
             existing.rank = rank
             existing.summary = summary
             existing.senses = senses
+            existing.extended_senses = extended_senses
             existing.grammar = grammar
             existing.pitfall = pitfall
             existing.surface_forms = surface_forms
@@ -284,6 +299,7 @@ rule PublishLemmaProfile {
                 rank: rank,
                 summary: summary,
                 senses: senses,
+                extended_senses: extended_senses,
                 grammar: grammar,
                 pitfall: pitfall,
                 surface_forms: surface_forms,
@@ -308,7 +324,7 @@ rule RetireLemmaProfile {
 surface OperatorCatalogueManagement {
     facing operator: Operator
     provides:
-        OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, grammar, pitfall, surface_forms, connections)
+        OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, extended_senses, grammar, pitfall, surface_forms, connections)
         OperatorRetiresLemmaProfile(operator, profile)
 }
 
@@ -321,6 +337,7 @@ surface LearnerLemmaReference {
             profile.rank
             profile.summary
             profile.senses
+            profile.extended_senses
             profile.grammar
             profile.pitfall
             profile.surface_forms
@@ -340,6 +357,7 @@ surface ContextualLemmaLookup {
             profile.rank
             profile.summary
             profile.senses
+            profile.extended_senses
             profile.grammar
             profile.pitfall
             profile.surface_forms

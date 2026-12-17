@@ -44,6 +44,11 @@
   [slug]
   [:lemma (UUID/nameUUIDFromBytes (.getBytes ^String slug StandardCharsets/UTF_8))])
 
+(defn slug-dom-id
+  "Derive a deterministic ASCII-safe DOM ID token from a Lemma Profile slug."
+  [slug]
+  (str (second (slug-tag (str slug)))))
+
 (defn disambiguate-slugs
   "Assign unique deterministic slugs across a sequence of profile maps sorted by rank."
   [profiles]
@@ -62,15 +67,15 @@
 ;; --- Projection Folding & Events ---
 
 (defn build-search-text
-  "Build a single diacritic-folded search text covering headword, forms, senses and connections."
-  [{:keys [lemma summary senses surface-forms connections]}]
+  "Build a single diacritic-folded search text covering headword, forms, Core and Extended Senses, and connections."
+  [{:keys [lemma summary senses extended-senses surface-forms connections]}]
   (->> (concat
         [lemma summary]
         (map :form surface-forms)
         (mapcat (fn [{:keys [gloss when-to-use patterns]}]
                   (concat [gloss when-to-use]
                           (mapcat (juxt :polish :english) patterns)))
-                senses)
+                (concat senses extended-senses))
         (mapcat (juxt :display :target-lemma) connections))
        (keep fold-polish)
        (remove str/blank?)
@@ -83,11 +88,13 @@
    (case (:event/type event)
      :lemma/profile-published
      (let [connections (vec (or (:connections event) []))
+           extended-senses (vec (or (:extended-senses event) []))
            base (cond-> {:slug (:slug event)
                          :lemma (:lemma event)
                          :rank (:rank event)
                          :summary (:summary event)
                          :senses (vec (:senses event))
+                         :extended-senses extended-senses
                          :grammar (:grammar event)
                          :surface-forms (vec (:surface-forms event))
                          :connections connections
@@ -106,6 +113,7 @@
   [command]
   (cond-> (select-keys command [:slug :lemma :rank :summary :senses :grammar :surface-forms])
     (some? (:pitfall command)) (assoc :pitfall (:pitfall command))
+    (contains? command :extended-senses) (assoc :extended-senses (vec (or (:extended-senses command) [])))
     (contains? command :connections) (assoc :connections (vec (or (:connections command) [])))))
 
 (defn transition
@@ -129,6 +137,24 @@
   (->> (str/split (or (fold-polish gloss) "") #"[^a-z0-9'-]+")
        (remove str/blank?)))
 
+(defn- gloss-match-kind [folded-q q-len senses]
+  (let [glosses (map :gloss senses)]
+    (cond
+      (some (fn [g]
+              (or (some #(= folded-q %) (gloss-segments g))
+                  (some #(= folded-q %) (gloss-words g))))
+            glosses)
+      :exact
+
+      (and (>= q-len 3)
+           (or (some (fn [g]
+                       (some #(str/starts-with? % folded-q) (gloss-words g)))
+                     glosses)
+               (some #(str/includes? (fold-polish %) folded-q) glosses)))
+      :partial
+
+      :else nil)))
+
 (defn match-profile
   "Evaluate whether a folded query matches a Lemma Profile and compute its ranking tier."
   [folded-q profile]
@@ -142,21 +168,8 @@
                          (vec (keep #(when (str/starts-with? (:folded %) folded-q) (:form %)) folded-forms)))
           substr-forms (when (>= q-len 3)
                          (vec (keep #(when (str/includes? (:folded %) folded-q) (:form %)) folded-forms)))
-          senses (:senses profile)
-          glosses (map :gloss senses)
-          exact-gloss? (boolean
-                        (some (fn [g]
-                                (or (some #(= folded-q %) (gloss-segments g))
-                                    (some #(= folded-q %) (gloss-words g))))
-                              glosses))
-          prefix-gloss? (boolean
-                         (and (>= q-len 3)
-                              (some (fn [g]
-                                      (some #(str/starts-with? % folded-q) (gloss-words g)))
-                                    glosses)))
-          substr-gloss? (boolean
-                         (and (>= q-len 3)
-                              (some #(str/includes? (fold-polish %) folded-q) glosses)))
+          core-gloss-match (gloss-match-kind folded-q q-len (:senses profile))
+          extended-gloss-match (gloss-match-kind folded-q q-len (:extended-senses profile))
           lemma-exact? (= folded-q folded-lemma)
           lemma-prefix? (and (>= q-len 2) (str/starts-with? folded-lemma folded-q))
           lemma-substr? (and (>= q-len 3) (str/includes? folded-lemma folded-q))
@@ -166,9 +179,11 @@
             (seq exact-forms) [1 :exact-surface-form exact-forms]
             lemma-prefix? [2 :lemma-prefix (or prefix-forms [])]
             (seq prefix-forms) [3 :surface-form-prefix prefix-forms]
-            exact-gloss? [4 :english-gloss []]
-            (or prefix-gloss? substr-gloss?) [5 :english-gloss []]
-            (or lemma-substr? (seq substr-forms)) [6 :substring (or substr-forms [])]
+            (= :exact core-gloss-match) [4 :english-gloss []]
+            (= :partial core-gloss-match) [5 :english-gloss []]
+            (= :exact extended-gloss-match) [6 :extended-english-gloss []]
+            (= :partial extended-gloss-match) [7 :extended-english-gloss []]
+            (or lemma-substr? (seq substr-forms)) [8 :substring (or substr-forms [])]
             :else nil)]
       (when (some? tier)
         {:tier tier

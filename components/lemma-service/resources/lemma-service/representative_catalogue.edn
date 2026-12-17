@@ -16,6 +16,12 @@
             :gloss "to exist; to happen"
             :when-to-use "Used in statements about existence or scheduled events; negative 'there is no' uses 'nie ma' instead of 'nie jest'."
             :patterns [{:polish "Jutro będzie spotkanie." :english "There will be a meeting tomorrow."}]}]
+  :extended-senses [{:pos :verb
+                     :gloss "to be over, to be finished ('być po + locative')"
+                     :when-to-use "Combined with 'po' and the locative case to say that a meal, event, or milestone is already behind someone."
+                     :patterns [{:polish "Jestem już po obiedzie." :english "I have already had lunch."}
+                                {:polish "Jesteśmy po rozmowie." :english "We have finished our talk."}]
+                     :register "colloquial"}]
   :grammar {:verb-aspect :imperfective
             :government "Noun predicates take instrumental case after a subject (być studentem, ona jest lekarzem), but stay nominative after 'to jest / to są' (To jest książka); adjective predicates also stay nominative (jestem zmęczony)."
             :structural-note "Highly irregular across present (jestem, jesteś, jest, są), past (był, była), and future (będę, będzie)."}
@@ -111,6 +117,12 @@
             :gloss "there is / there isn't (impersonal 'nie ma')"
             :when-to-use "Negated 3rd-person singular 'nie ma' + genitive expresses absence or non-existence."
             :patterns [{:polish "Nie ma problemu." :english "No problem."}]}]
+  :extended-senses [{:pos :verb
+                     :gloss "to be doing, to feel; to relate to (reflexive 'mieć się')"
+                     :when-to-use "Used in greetings about someone's well-being ('jak się masz?') or formally to describe how one matter compares to another ('mieć się do')."
+                     :patterns [{:polish "Jak się masz?" :english "How are you doing?"}
+                                {:polish "Jak to się ma do naszego planu?" :english "How does that relate to our plan?"}]
+                     :register "formal"}]
   :grammar {:verb-aspect :imperfective
             :government "Direct object in accusative when positive (mieć czas), genitive when negated (nie mieć czasu); infinitive for 'supposed to' (mieć zrobić)."
             :structural-note "No single perfective partner for possession; present tense uses -am/-asz/-a endings (mam, masz, ma, mają)."}
@@ -276,6 +288,12 @@
             :when-to-use "Agrees with the noun being owned, not with the speaker (a woman still says 'mój dom' because 'dom' is masculine)."
             :patterns [{:polish "moja rodzina" :english "my family"}
                        {:polish "moje mieszkanie" :english "my apartment"}]}]
+  :extended-senses [{:pos :noun
+                     :gloss "my partner, my family, my folks ('mój / moi')"
+                     :when-to-use "Used informally as a standalone noun without repeating the person's noun — 'mój' for one's partner and plural 'moi' for one's family or team."
+                     :patterns [{:polish "Moi już wrócili." :english "My family is already back."}
+                                {:polish "Mój pracuje dzisiaj do późna." :english "My partner is working late today."}]
+                     :register "colloquial"}]
   :grammar {:structural-note "Declines like an adjective (mój / moja / moje / moi / moje); short contracted forms like feminine 'ma' and genitive 'mego' appear mostly in literary or set phrases."}
   :pitfall "When the owner is the subject of the sentence, Polish prefers the reflexive possessive 'swój' ('Kocham swój kraj') rather than repeating 'mój'."
   :surface-forms [{:form "moja" :frequency 24000 :label "my (feminine nom sg)"}
@@ -338,6 +356,12 @@
             :when-to-use "Used before a man's surname or first name, or to refer politely to a man."
             :patterns [{:polish "pan Nowak" :english "Mr. Nowak"}
                        {:polish "Ten pan czeka na ciebie." :english "That gentleman is waiting for you."}]}]
+  :extended-senses [{:pos :noun
+                     :gloss "lord, master, owner"
+                     :when-to-use "Used in historical, literary, or religious contexts (such as 'Pan Bóg' — the Lord God) and in idioms about being master of a situation."
+                     :patterns [{:polish "być panem sytuacji" :english "to be in control of the situation"}
+                                {:polish "Pan Bóg" :english "the Lord God"}]
+                     :register "literary"}]
   :grammar {:noun-gender :masculine-personal
             :structural-note "Crucial Polish structure: when 'pan' means polite 'you', the verb MUST be in 3rd-person singular ('Czy pan wie?', literally 'Does sir know?'), never 2nd-person ('wiesz')."}
   :pitfall "Combining 'pan' with a 2nd-person verb ('Czy pan wiesz?') sounds ungrammatical in Polish; always match 'pan' with 3rd-person singular."
@@ -429,6 +453,17 @@
             :when-to-use "Informal everyday expression for finally starting a task."
             :patterns [{:polish "Muszę się wziąć za naukę." :english "I need to get down to studying."}]
             :register "informal"}]
+  :extended-senses [{:pos :verb
+                     :gloss "to marry, to take as a spouse ('wziąć ślub')"
+                     :when-to-use "Used in the collocation 'wziąć ślub' (to get married) or formally 'wziąć kogoś za żonę / męża'."
+                     :patterns [{:polish "Wzięli ślub w czerwcu." :english "They got married in June."}]
+                     :register "formal"}
+                    {:pos :particle
+                     :gloss "come on, go ahead (emphatic 'weź')"
+                     :when-to-use "Spoken imperative 'weź' acts as an informal discourse marker expressing urging, disbelief, or mild exasperation before another verb."
+                     :patterns [{:polish "Weź przestań!" :english "Come on, stop it!"}
+                                {:polish "Weź mi powiedz prawdę." :english "Just tell me the truth."}]
+                     :register "colloquial"}]
   :grammar {:verb-aspect :perfective
             :aspect-partner "brać (imperfective)"
             :reflexive-note "With 'się za + accusative', means 'to get down to / start tackling a task'."
@@ -606,6 +641,11 @@
             :when-to-use "Standard everyday word for a dog of any breed."
             :patterns [{:polish "Mam dużego psa." :english "I have a big dog."}
                        {:polish "Idę z psem na spacer." :english "I'm going for a walk with the dog."}]}]
+  :extended-senses [{:pos :noun
+                     :gloss "police officer, cop"
+                     :when-to-use "Slang and often derogatory word for a police officer heard in crime shows and casual speech; avoid in polite conversation."
+                     :patterns [{:polish "Uwaga, psy jadą!" :english "Watch out, the cops are coming!"}]
+                     :register "colloquial"}]
   :grammar {:noun-gender :masculine-animate
             :structural-note "Because 'pies' is masculine animate, its accusative singular matches its genitive ('widzę psa', NOT 'widzę pies'). The 'e' disappears in every inflected form (psa, psu, psem, psy)."}
   :pitfall "Remember the fleeting 'e': say 'psa' and 'psem', never 'piesa' or 'piesem'."
@@ -684,6 +724,11 @@
             :when-to-use "Used for schedules, offers, prices, news, or plans that still apply right now."
             :patterns [{:polish "Czy oferta jest jeszcze aktualna?" :english "Is the offer still valid?"}
                        {:polish "aktualny rozkład jazdy" :english "current timetable"}]}]
+  :extended-senses [{:pos :adjective
+                     :gloss "topical, timely, relevant to current debate"
+                     :when-to-use "Used in journalism, essays, and formal discussion for an issue or question that remains pressing and widely discussed."
+                     :patterns [{:polish "To bardzo aktualny temat." :english "That is a very topical subject."}]
+                     :register "formal"}]
   :grammar {:structural-note "Standard adjective agreeing with its noun (aktualny, aktualna, aktualne); adverb form is 'aktualnie' (currently)."}
   :pitfall "False friend for English speakers: 'aktualny' means 'current / up-to-date', NEVER 'actual / real'. For English 'actual', use 'rzeczywisty' or 'faktyczny'."
   :surface-forms [{:form "aktualne" :frequency 4100 :label "current / still valid (neut sg / pl)"}

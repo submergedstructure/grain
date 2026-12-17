@@ -27,6 +27,17 @@ grammar cues, everyday usage patterns, top **Surface Forms**, and related
 _Avoid_: Dictionary entry, word card, lexicon record
 
 **Sense**:
-One distinct everyday meaning and grammatical role of a **Lemma** under a
-specific part of speech.
+One distinct meaning and grammatical role of a **Lemma** under a specific part
+of speech, classified as either a **Core Sense** or an **Extended Sense**.
 _Avoid_: Translation, gloss, definition
+
+**Core Sense**:
+An everyday, high-frequency **Sense** of a **Lemma** displayed by default on
+its **Lemma Profile**.
+_Avoid_: Primary definition, basic translation
+
+**Extended Sense**:
+A less common, formal, literary, specialized, or secondary-part-of-speech
+**Sense** of a **Lemma** hidden behind an optional learner reveal on its
+**Lemma Profile**.
+_Avoid_: Rare definition, extra note, obscure sense

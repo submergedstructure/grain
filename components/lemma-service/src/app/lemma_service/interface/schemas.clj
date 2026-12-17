@@ -38,7 +38,7 @@
    [:english :lemma/non-empty-string]])
 
 (def sense
-  "One distinct everyday meaning and grammatical role of a Lemma."
+  "One distinct meaning and grammatical role of a Lemma (Core Sense or Extended Sense)."
   [:map
    [:pos :lemma/learner-pos]
    [:gloss :lemma/non-empty-string]
@@ -82,6 +82,7 @@
    [:rank [:int {:min 1}]]
    [:summary :lemma/non-empty-string]
    [:senses [:vector {:min 1} :lemma/sense]]
+   [:extended-senses {:optional true} [:vector :lemma/sense]]
    [:grammar :lemma/grammar-essentials]
    [:pitfall {:optional true} [:maybe :lemma/non-empty-string]]
    [:surface-forms [:vector {:min 1 :max 6} :lemma/surface-form]]
@@ -99,6 +100,7 @@
    [:rank [:int {:min 1}]]
    [:summary :lemma/non-empty-string]
    [:senses [:vector {:min 1} :lemma/sense]]
+   [:extended-senses [:vector :lemma/sense]]
    [:grammar :lemma/grammar-essentials]
    [:pitfall {:optional true} [:maybe :lemma/non-empty-string]]
    [:surface-forms [:vector {:min 1 :max 6} :lemma/surface-form]]

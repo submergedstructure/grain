@@ -120,11 +120,17 @@
     (fn [{:keys [base-url]}]
       (testing "public /reference and /lemmas/:slug return 200 HTML without authentication"
         (let [[list-status list-body] (http-get (str base-url "/reference"))
-              [prof-status prof-body] (http-get (str base-url "/lemmas/" (encode-segment "wziąć")))]
+              [prof-status prof-body] (http-get (str base-url "/lemmas/" (encode-segment "wziąć")))
+              [asset-status asset-body] (http-get (str base-url "/assets/starbase-details-944a4431231b.js"))
+              [no-ext-status _] (http-get (str base-url "/lemmas/" (encode-segment "stół")))]
           (is (= 200 list-status))
           (is (str/includes? list-body "Polish Lemma Reference"))
           (is (= 200 prof-status))
-          (is (str/includes? prof-body "Lemma Profile"))))
+          (is (str/includes? prof-body "Lemma Profile"))
+          (is (str/includes? prof-body "starbase-details-944a4431231b.js"))
+          (is (= 200 asset-status))
+          (is (str/includes? asset-body "sb-details"))
+          (is (= 200 no-ext-status))))
 
       (testing "public HTTP /query serves ranked browse, multi-match search, direct profile and contextual glance"
         (let [[browse-status browse-body] (post-transit (str base-url "/query")
@@ -133,8 +139,12 @@
                                                 {:query {:query/name :lemma/search :q "ma"}})
               [zolty-status zolty-body] (post-transit (str base-url "/query")
                                                       {:query {:query/name :lemma/search :q "zolty"}})
+              [lord-status lord-body] (post-transit (str base-url "/query")
+                                                    {:query {:query/name :lemma/search :q "lord"}})
               [prof-status prof-body] (post-transit (str base-url "/query")
                                                     {:query {:query/name :lemma/profile :slug "wziąć"}})
+              [stol-status stol-body] (post-transit (str base-url "/query")
+                                                    {:query {:query/name :lemma/profile :slug "stół"}})
               [glance-status glance-body] (post-transit (str base-url "/query")
                                                         {:query {:query/name :lemma/glance :slug "wziąć"}})
               [missing-status _] (post-transit (str base-url "/query")
@@ -147,10 +157,18 @@
           (is (= ["mieć" "mój"] (mapv :lemma (:entries ma-body))))
           (is (= 200 zolty-status))
           (is (= ["żółty"] (mapv :lemma (:entries zolty-body))))
+          (is (= 200 lord-status))
+          (is (= ["pan"] (mapv :lemma (:entries lord-body))))
+          (is (= :extended-english-gloss (-> lord-body :entries first :match-reason)))
           (is (= 200 prof-status))
           (is (= :perfective (get-in prof-body [:grammar :verb-aspect])))
+          (is (= 2 (count (:extended-senses prof-body))))
+          (is (= 200 stol-status))
+          (is (= [] (:extended-senses stol-body)))
           (is (= 200 glance-status))
           (is (= "wziąć" (:lemma glance-body)))
+          (is (= [:verb] (:pos-list glance-body)))
+          (is (not (contains? glance-body :extended-senses)))
           (is (str/includes? (:grammar-cue glance-body) "Perfective verb"))
           (is (= 404 missing-status))
           (is (= 404 missing-glance-status))))
@@ -168,7 +186,7 @@
     (.setDefaultTimeout page 10000)
     (.navigate page (str base-url "/reference"))
     (.waitFor (.locator page "#lemma-search"))
-    (.waitForFunction page "() => !!customElements.get('sb-modal')")
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-details')")
     (is (str/includes? (.textContent (.locator page "#lemma-results")) "być"))
 
     (.fill (.locator page "#lemma-search") "ma")
@@ -189,6 +207,11 @@
     (.waitForFunction page
                       "() => (document.querySelector('#lemma-results')?.textContent || '').includes('mieć')")
 
+    (.fill (.locator page "#lemma-search") "lord")
+    (.waitForFunction page
+                      "() => (document.querySelector('#lemma-results')?.textContent || '').includes('pan')")
+    (is (str/includes? (.textContent (.locator page "#lemma-results")) "Extended sense"))
+
     (.fill (.locator page "#lemma-search") "xyzzypl")
     (.waitFor (.locator page "#lemma-empty"))
     (is (str/includes? (.textContent (.locator page "#lemma-empty")) "No matching lemmas found"))
@@ -201,15 +224,32 @@
     (.waitFor (.locator page "sb-modal dialog:modal"))
     (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
     (is (str/includes? (.textContent (.locator page "#lemma-glance-summary")) "perfective partner of brać"))
+    (is (= 0 (.count (.locator page "#lemma-glance-panel sb-details"))))
     (.click (.locator page "#lemma-glance-expand"))
     (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
     (is (str/includes? (.textContent (.locator page "#lemma-glance-pitfall")) "wziąść"))
+    (is (false? (.evaluate page "document.querySelector('#lemma-glance-extended-senses sb-details').open")))
+    (.click (.locator page "#lemma-glance-extended-senses sb-details summary"))
+    (.waitForFunction page "() => document.querySelector('#lemma-glance-extended-senses sb-details')?.open === true")
+    (is (str/includes? (.textContent (.locator page "#lemma-glance-extended-senses")) "to marry, to take as a spouse"))
     (.press (.locator page "#lemma-glance-collapse") "Escape")
     (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
 
     (.click (.locator page "#lemma-results a.lemma-link"))
     (.waitFor (.locator page "#lemma-profile"))
+    (.waitForFunction page "() => !!customElements.get('sb-details') && !!document.querySelector('#lemma-extended-senses sb-details')")
     (is (= "wziąć" (.textContent (.locator page "#lemma-profile h1"))))
+    (is (false? (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').open")))
+    (is (= "false" (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').shadowRoot.querySelector('summary').getAttribute('aria-expanded')")))
+    (.click (.locator page "#lemma-extended-senses sb-details summary"))
+    (.waitForFunction page "() => document.querySelector('#lemma-extended-senses sb-details')?.open === true")
+    (is (= "true" (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').shadowRoot.querySelector('summary').getAttribute('aria-expanded')")))
+    (let [ext-text (.textContent (.locator page "#lemma-extended-senses"))]
+      (is (str/includes? ext-text "to marry, to take as a spouse"))
+      (is (str/includes? ext-text "come on, go ahead"))
+      (is (str/includes? ext-text "Particle"))
+      (is (str/includes? ext-text "formal"))
+      (is (str/includes? ext-text "colloquial")))
     (is (str/includes? (.textContent (.locator page "#lemma-surface-forms")) "weź"))
     (is (str/includes? (.textContent (.locator page "#lemma-pitfall")) "wziąść"))
     (is (= "brać" (.getAttribute (.locator page "[data-target-lemma='brać']") "data-target-lemma")))
@@ -251,8 +291,16 @@
     (.navigate page (str base-url "/lemmas/" (encode-segment "zrobić")))
     (.waitFor (.locator page "#lemma-profile[data-lemma-slug='zrobić']"))
     (is (= "zrobić" (.textContent (.locator page "#lemma-profile h1"))))
+    (is (= 0 (.count (.locator page "#lemma-extended-senses"))))
+    (is (= 0 (.count (.locator page "sb-details"))))
     (is (= "false" (.getAttribute (.locator page "[data-target-lemma='robić']") "data-in-catalogue")))
     (is (= 0 (.count (.locator page "[data-target-lemma='robić'] a"))))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "stół")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='stół']"))
+    (is (= "stół" (.textContent (.locator page "#lemma-profile h1"))))
+    (is (= 0 (.count (.locator page "#lemma-extended-senses"))))
+    (is (= 0 (.count (.locator page "sb-details"))))
 
     (.navigate page (str base-url "/lemmas/no-such-lemma"))
     (.waitFor (.locator page "#lemma-not-found"))
@@ -277,12 +325,17 @@
     (.click (.locator page "#lemma-glance-expand"))
     (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
     (is (str/includes? (.textContent (.locator page "#lemma-glance-senses")) "Take an umbrella."))
+    (is (false? (.evaluate page "document.querySelector('#lemma-glance-extended-senses sb-details').open")))
+    (.click (.locator page "#lemma-glance-extended-senses sb-details summary"))
+    (.waitForFunction page "() => document.querySelector('#lemma-glance-extended-senses sb-details')?.open === true")
 
     (.click (.locator page "#lemma-glance-connections [data-target-lemma='brać'] a.lemma-connection-link"))
     (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='brać']"))
+    (is (= 0 (.count (.locator page "#lemma-glance-extended-senses"))))
     (is (str/includes? (.textContent (.locator page "#lemma-glance-back")) "wziąć"))
     (.click (.locator page "#lemma-glance-back"))
     (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
+    (is (false? (.evaluate page "document.querySelector('#lemma-glance-extended-senses sb-details').open")))
 
     (.press (.locator page "#lemma-glance-collapse") "Escape")
     (.waitForFunction page
@@ -317,6 +370,41 @@
                         page (.newPage browser)]
               (is (empty? (exercise-learner-journey page base-url))))))))))
 
+(defn- exercise-live-refresh-disclosure-state [page base-url ctx marker]
+  (let [errors (atom [])
+        original (lemmas/profile ctx "wziąć")]
+    (.onPageError page (reify Consumer (accept [_ msg] (swap! errors conj msg))))
+    (.setDefaultTimeout page 10000)
+    (.navigate page (str base-url "/lemmas/" (encode-segment "wziąć")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='wziąć']"))
+    (.waitForFunction page "() => !!customElements.get('sb-details') && !!document.querySelector('#lemma-extended-senses sb-details')")
+    (is (false? (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').open")))
+
+    (.click (.locator page "#lemma-extended-senses sb-details summary"))
+    (.waitForFunction page "() => document.querySelector('#lemma-extended-senses sb-details')?.open === true")
+
+    (lemmas/publish-profile!
+     ctx
+     (assoc (select-keys original [:slug :lemma :rank :senses :extended-senses :grammar :pitfall :surface-forms :connections])
+            :summary (str (:summary original) " [" marker "]")))
+
+    (.waitForFunction page
+                      (str "() => (document.querySelector('#lemma-glanceable-summary')?.textContent || '').includes('" marker "')"))
+    (is (true? (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').open")))
+    (is (= "true" (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').shadowRoot.querySelector('summary').getAttribute('aria-expanded')")))
+
+    (.click (.locator page "#lemma-extended-senses sb-details summary"))
+    (.waitForFunction page "() => document.querySelector('#lemma-extended-senses sb-details')?.open === false")
+
+    (lemmas/publish-profile!
+     ctx
+     (select-keys original [:slug :lemma :rank :summary :senses :extended-senses :grammar :pitfall :surface-forms :connections]))
+
+    (.waitForFunction page
+                      (str "() => !(document.querySelector('#lemma-glanceable-summary')?.textContent || '').includes('" marker "')"))
+    (is (false? (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').open")))
+    @errors))
+
 (deftest contextual-study-glance-journey
   (with-study-host-app
     (fn [{:keys [base-url]}]
@@ -326,3 +414,13 @@
             (with-open [browser (.launch engine)
                         page (.newPage browser)]
               (is (empty? (exercise-contextual-study-glance page base-url))))))))))
+
+(deftest extended-senses-disclosure-preserves-state-across-live-refreshes
+  (with-running-app
+    (fn [{:keys [ctx base-url]}]
+      (with-open [playwright (Playwright/create)]
+        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
+          (testing (.name engine)
+            (with-open [browser (.launch engine)
+                        page (.newPage browser)]
+              (is (empty? (exercise-live-refresh-disclosure-state page base-url ctx (str "live-" (.name engine))))))))))))

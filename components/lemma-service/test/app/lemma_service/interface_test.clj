@@ -109,9 +109,31 @@
                           connections))
                 entries))
     (is (not (str/includes? (str/lower-case (pr-str (get by-slug "jak"))) "yak")))
-    (testing "optional pitfall accepts nil and non-nil"
+    (testing "representative catalogue exercises both profiles with Extended Senses and profiles with none"
+      (let [with-ext (filter #(seq (:extended-senses %)) entries)
+            without-ext (filter #(empty? (:extended-senses %)) entries)]
+        (is (seq with-ext))
+        (is (seq without-ext))
+        (is (= 2 (count (:extended-senses (get by-slug "wziąć")))))
+        (is (empty? (:extended-senses (get by-slug "stół"))))
+        (is (empty? (:extended-senses (get by-slug "okno"))))))
+    (testing "optional pitfall and extended-senses validate cleanly"
       (is (m/validate s/profile-payload (sample-profile {:pitfall nil})))
-      (is (m/validate s/profile-payload (sample-profile {:pitfall "Remember locative 'w domu'."}))))
+      (is (m/validate s/profile-payload (sample-profile {:pitfall "Remember locative 'w domu'."})))
+      (is (m/validate s/profile-payload (sample-profile {:extended-senses []})))
+      (is (m/validate s/profile-payload
+                      (sample-profile
+                       {:extended-senses [{:pos :noun
+                                           :gloss "dynasty, house"
+                                           :when-to-use "Historical or literary term for a noble family."
+                                           :patterns [{:polish "dom królewski" :english "royal house"}]
+                                           :register "literary"}]})))
+      (is (not (m/validate s/profile-payload
+                           (sample-profile
+                            {:extended-senses [{:pos :noun
+                                                :gloss "bad sense without patterns"
+                                                :when-to-use "Missing patterns."
+                                                :patterns []}]})))))
     (testing "value types and enums preserve structural equality"
       (let [p1 {:polish "Weź parasol." :english "Take an umbrella."}
             p2 {:polish "Weź parasol." :english "Take an umbrella."}]
@@ -414,3 +436,125 @@
                        (lemmas/contextual-glance-dialog {:dialog-id "bad id; alert(1)"})))
           (is (thrown? clojure.lang.ExceptionInfo
                        (lemmas/contextual-glance-trigger {:slug "wziąć" :dialog-id "bad'id"}))))))))
+
+;; --- Optional Extended Senses ---
+
+(deftest extended-senses-replay-presentation-and-ranking
+  (with-context
+    (fn [ctx]
+      (lemmas/ensure-seed-catalogue! ctx)
+
+      (testing "compact browse and contextual glance summaries focus strictly on Core Senses"
+        (let [browse-entry (first (filter #(= "wziąć" (:slug %))
+                                          (:entries (:query/result (run-query ctx :lemma/browse {:page 1 :limit 50})))))
+              glance-entry (:query/result (run-query ctx :lemma/glance {:slug "wziąć"}))
+              full-profile (:query/result (run-query ctx :lemma/profile {:slug "wziąć"}))]
+          (is (not (contains? browse-entry :extended-senses)))
+          (is (= :verb (:primary-pos browse-entry)))
+          (is (not (contains? glance-entry :extended-senses)))
+          (is (= [:verb] (:pos-list glance-entry)))
+          (is (= 2 (count (:extended-senses full-profile))))))
+
+      (testing "profile-page and expanded glance-panel render sb-details only when Extended Senses exist"
+        (let [with-ext-page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "wziąć"}))
+              without-ext-page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "stół"}))
+              with-ext-modal (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded true}))
+              without-ext-modal (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "stół" :expanded true}))
+              compact-modal (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded false}))
+              find-sb-details (fn [hiccup]
+                                (->> (tree-seq coll? seq hiccup)
+                                     (filter #(and (vector? %)
+                                                   (keyword? (first %))
+                                                   (str/starts-with? (name (first %)) "sb-details")))))]
+          (let [details-nodes (find-sb-details with-ext-page)
+                attrs (second (first details-nodes))]
+            (is (= 1 (count details-nodes)))
+            (is (= "Extended senses (2 less common usages)" (:summary attrs)))
+            (is (nil? (:open attrs)))
+            (is (str/includes? (pr-str with-ext-page) "to marry, to take as a spouse"))
+            (is (str/includes? (pr-str with-ext-page) "Particle")))
+          (is (empty? (find-sb-details without-ext-page)))
+          (is (not (str/includes? (pr-str without-ext-page) "lemma-extended-senses")))
+          (is (= 1 (count (find-sb-details with-ext-modal))))
+          (is (empty? (find-sb-details without-ext-modal)))
+          (is (empty? (find-sb-details compact-modal)))))
+
+      (testing "English-gloss search finds Extended Senses with :extended-english-gloss reason"
+        (let [lord-res (:query/result (run-query ctx :lemma/search {:q "lord"}))
+              cop-res (:query/result (run-query ctx :lemma/search {:q "cop"}))
+              topical-res (:query/result (run-query ctx :lemma/search {:q "topical"}))]
+          (is (= "pan" (-> lord-res :entries first :lemma)))
+          (is (= :extended-english-gloss (-> lord-res :entries first :match-reason)))
+          (is (= "pies" (-> cop-res :entries first :lemma)))
+          (is (= :extended-english-gloss (-> cop-res :entries first :match-reason)))
+          (is (= "aktualny" (-> topical-res :entries first :lemma)))
+          (is (= :extended-english-gloss (-> topical-res :entries first :match-reason)))))
+
+      (testing "Core Sense English-gloss matches strictly outrank Extended Sense matches regardless of frequency rank"
+        (lemmas/publish-profile!
+         ctx
+         (sample-profile
+          {:slug "ext-high-rank"
+           :lemma "zamek"
+           :rank 1
+           :summary "castle, lock — everyday noun"
+           :senses [{:pos :noun
+                     :gloss "castle, lock"
+                     :when-to-use "Everyday meaning."
+                     :patterns [{:polish "stary zamek" :english "old castle"}]}]
+           :extended-senses [{:pos :noun
+                              :gloss "shelter, refuge"
+                              :when-to-use "Literary usage for a fortified refuge."
+                              :patterns [{:polish "szukać zamku" :english "to seek shelter"}]
+                              :register "literary"}]}))
+        (lemmas/publish-profile!
+         ctx
+         (sample-profile
+          {:slug "ext-mid-rank"
+           :lemma "kryjówka"
+           :rank 50
+           :summary "hiding place — everyday noun"
+           :senses [{:pos :noun
+                     :gloss "hiding place"
+                     :when-to-use "Everyday meaning."
+                     :patterns [{:polish "tajna kryjówka" :english "secret hiding place"}]}]
+           :extended-senses [{:pos :noun
+                              :gloss "shelter, safe haven"
+                              :when-to-use "Secondary usage for a protective place."
+                              :patterns [{:polish "znaleźć kryjówkę" :english "to find shelter"}]
+                              :register "formal"}]}))
+        (lemmas/publish-profile!
+         ctx
+         (sample-profile
+          {:slug "core-low-rank"
+           :lemma "schronienie"
+           :rank 800
+           :summary "shelter, refuge — everyday noun"
+           :senses [{:pos :noun
+                     :gloss "sheltering place"
+                     :when-to-use "Everyday word for shelter."
+                     :patterns [{:polish "ciepłe schronienie" :english "warm shelter"}]}]
+           :extended-senses []}))
+        (let [res (:query/result (run-query ctx :lemma/search {:q "shelter"}))]
+          (is (= ["schronienie" "zamek" "kryjówka"] (mapv :lemma (:entries res))))
+          (is (= [:english-gloss :extended-english-gloss :extended-english-gloss]
+                 (mapv :match-reason (:entries res))))))
+
+      (testing "legacy profile-published events without :extended-senses replay cleanly with empty extended senses"
+        (let [legacy-body (dissoc (sample-profile {:slug "legacy-okno" :lemma "legacy-okno" :rank 900})
+                                  :extended-senses)
+              find-sb-details (fn [hiccup]
+                                (->> (tree-seq coll? seq hiccup)
+                                     (filter #(and (vector? %)
+                                                   (keyword? (first %))
+                                                   (str/starts-with? (name (first %)) "sb-details")))))]
+          (es/append (:event-store ctx)
+                     {:tenant-id (:tenant-id ctx)
+                      :events [(es/->event {:type :lemma/profile-published
+                                            :tags #{}
+                                            :body legacy-body})]})
+          (let [replayed (lemmas/profile ctx "legacy-okno")
+                page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "legacy-okno"}))]
+            (is (= [] (:extended-senses replayed)))
+            (is (empty? (find-sb-details page)))
+            (is (not (str/includes? (pr-str page) "lemma-extended-senses")))))))))
