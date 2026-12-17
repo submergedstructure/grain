@@ -187,7 +187,17 @@
    ".lemma-link:hover { text-decoration: underline; }"
    ".lemma-pill-match { background: var(--accent-soft); color: var(--accent); }"
    ".lemma-empty { background: var(--surface); border: 1px dashed var(--border); border-radius: 0.65rem; padding: 1.5rem; text-align: center; }"
-   ".lemma-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem; gap: 0.75rem; }"
+   ".lemma-infinite-footer { margin-top: 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 0.65rem; min-height: 2.5rem; }"
+   ".lemma-infinite-sentinel { width: 100%; height: 1px; }"
+   ".lemma-infinite-status { display: inline-flex; align-items: center; justify-content: center; gap: 0.65rem; flex-wrap: wrap; "
+   "padding: 0.7rem 1.05rem; border-radius: 0.6rem; font-size: 0.9rem; }"
+   ".lemma-infinite-loading { color: var(--muted); background: var(--surface); border: 1px solid var(--border); }"
+   ".lemma-infinite-error { color: #8c1d18; background: #fef3f2; border: 1px solid #f0c9ca; }"
+   ".lemma-infinite-end { margin: 0; padding: 0.65rem 1rem; color: var(--muted); font-size: 0.88rem; text-align: center; }"
+   ".lemma-spinner { display: inline-block; width: 0.95rem; height: 0.95rem; border-radius: 999px; "
+   "border: 2px solid #d7d2c5; border-top-color: var(--accent); animation: lemma-spin 700ms linear infinite; }"
+   "@keyframes lemma-spin { to { transform: rotate(360deg); } }"
+   ".lemma-infinite-status[hidden] { display: none; }"
    ".lemma-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.84rem; }"
    ".app-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; "
    "padding-bottom: 0.9rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--border); }"
@@ -317,6 +327,11 @@
   [:span {:hidden true
           :aria-hidden "true"
           :data-init "window.__lemmaAudioControllerInitialized || import('/assets/lemma-audio.js')"}])
+
+(defn- reference-scroll-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaReferenceScrollInitialized || import('/assets/reference-scroll.js')"}])
 
 (defn- play-clip-button
   ([entry] (play-clip-button entry {}))
@@ -786,7 +801,8 @@
       [:span.lemma-pill.lemma-pill-match label])))
 
 (defn- lemma-card [{:keys [slug lemma rank summary primary-pos top-forms study-status known?] :as entry} return-to]
-  [:li.lemma-card {:data-lemma-slug slug}
+  [:li.lemma-card {:id (str "lemma-row-" (logic/slug-dom-id slug))
+                   :data-lemma-slug slug}
    [:div.lemma-card-head
     [:span.lemma-rank (str "#" rank)]
     [:a.lemma-link {:href (profile-href slug return-to)}
@@ -813,30 +829,61 @@
      [:p.lemma-forms-inline
       (str "Common forms: " (str/join ", " top-forms))])])
 
-(defn- pagination-bar [{:keys [query page total-pages]}]
-  (when (> total-pages 1)
-    (let [params-for (fn [target-page]
-                       (cond-> {:page target-page}
-                         (seq query) (assoc :q query)))]
-      [:nav.lemma-pagination {:aria-label "Catalogue pagination"}
-       (if (> page 1)
-         [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {:query-params (params-for (dec page))})}
-          "Previous"]
-         [:span])
-       [:span (str "Page " page " of " total-pages)]
-       (if (< page total-pages)
-         [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {:query-params (params-for (inc page))})}
-          "Next"]
-         [:span])])))
+(defn- infinite-scroll-footer [{:keys [entries total has-more query]}]
+  (when (seq entries)
+    [:div#lemma-infinite-footer.lemma-infinite-footer {:aria-busy "false"}
+     (if has-more
+       (list
+        [:div#lemma-infinite-sentinel.lemma-infinite-sentinel
+         {:aria-hidden "true"
+          :data-infinite-sentinel "true"}]
+        [:div#lemma-infinite-loading.lemma-infinite-status.lemma-infinite-loading
+         {:role "status"
+          :aria-live "polite"
+          :hidden true
+          :data-preserve-attr "hidden"}
+         [:span.lemma-spinner {:aria-hidden "true"}]
+         [:span "Loading more lemmas…"]]
+        [:div#lemma-infinite-error.lemma-infinite-status.lemma-infinite-error
+         {:role "alert"
+          :hidden true
+          :data-preserve-attr "hidden"}
+         [:span "Could not load more lemmas. Check your connection and try again."]
+         [:button#lemma-infinite-retry-btn.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :data-infinite-retry "true"}
+          "Retry"]])
+       [:p#lemma-infinite-end.lemma-infinite-end
+        {:role "status"
+         :data-infinite-end "true"}
+        (if (seq query)
+          (str "End of results — all " total (if (= 1 total) " matching lemma shown." " matching lemmas shown."))
+          (str "End of list — all " total (if (= 1 total) " ranked Polish lemma shown." " ranked Polish lemmas shown.")))])]))
 
 (defn catalogue-page
-  "Render the public Polish Lemma browse and multi-match lookup page."
-  [{:keys [entries total total-pages page query auth-claims] :as data}]
+  "Render the public continuous-scroll Polish Lemma browse and multi-match lookup page."
+  [{:keys [entries total loaded batch-size has-more next-loaded query auth-claims] :as data}]
   (let [search-text (or query "")
-        return-to "/reference"]
+        loaded-count (or loaded (count entries))
+        effective-batch (or batch-size logic/default-batch-size)
+        return-to (if (seq search-text)
+                    (str "/reference?q=" (logic/encode-query-value search-text))
+                    "/reference")
+        search-refresh-params (fn [q-val]
+                                (cond-> {:q q-val}
+                                  (not= effective-batch logic/default-batch-size)
+                                  (assoc :batch-size effective-batch)))]
     (ui/with-signals [q {:name "q" :init search-text :stable? true}]
       [:main#app.lemma-shell
+       (cond-> {:data-reference-scroll "true"
+                :data-reference-query search-text
+                :data-reference-total (str total)
+                :data-reference-loaded (str loaded-count)
+                :data-reference-batch-size (str effective-batch)
+                :data-reference-has-more (if has-more "true" "false")}
+         next-loaded (assoc :data-reference-next-loaded (str next-loaded)))
        [:style page-css]
+       (reference-scroll-loader)
        (top-nav-bar {:active :reference :auth-claims auth-claims})
        [:header.lemma-header
         [:h1 "Polish Lemma Reference"]
@@ -845,7 +892,7 @@
        [:form.lemma-search-bar
         {:method "get"
          :action "/reference"
-         :on/submit {:effect (ui/refresh :lemma/catalogue-page {:q q :page 1})
+         :on/submit {:effect (ui/refresh :lemma/catalogue-page (search-refresh-params q))
                      :modifiers {:prevent true}}}
         [:input#lemma-search.lemma-search-input
          {:type "search"
@@ -854,23 +901,24 @@
           :placeholder "Search Polish lemma (wziąć, zolty), surface form (weź, ma, ci), or English (supposed)..."
           :aria-label "Search Polish lemmas, surface forms, or English meanings"
           :bind/value q
-          :on/input {:effect (ui/refresh :lemma/catalogue-page {:q q :page 1})
+          :on/input {:effect (ui/refresh :lemma/catalogue-page (search-refresh-params q))
                      :modifiers {:debounce "200ms"}}}]
         [:button.lemma-btn.lemma-btn-primary {:type "submit"} "Search"]
         (when (seq search-text)
-          [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {})
-                         :on/click {:effect (ui/effects
-                                             (ui/set-signal q "")
-                                             (ui/refresh :lemma/catalogue-page {:q "" :page 1}))
-                                    :modifiers {:prevent true}}}
+          [:a#lemma-search-clear.lemma-btn
+           {:href (ui/href :lemma/catalogue-page {})
+            :on/click {:effect (ui/effects
+                                (ui/set-signal q "")
+                                (ui/refresh :lemma/catalogue-page (search-refresh-params "")))
+                       :modifiers {:prevent true}}}
            "Clear"])]
        [:div.lemma-meta-row
         [:span#lemma-result-summary
          (if (seq search-text)
-           (str total (if (= 1 total) " matching lemma for " " matching lemmas for ") "\"" search-text "\"")
-           (str "Showing " (count entries) " of " total " ranked Polish lemmas"))]
-        (when (> total-pages 1)
-          [:span (str "Page " page " of " total-pages)])]
+           (if has-more
+             (str "Showing " loaded-count " of " total " matching lemmas for \"" search-text "\"")
+             (str total (if (= 1 total) " matching lemma for " " matching lemmas for ") "\"" search-text "\""))
+           (str "Showing " loaded-count " of " total " ranked Polish lemmas"))]]
        (if (seq entries)
          [:ol#lemma-results.lemma-list
           (for [entry entries]
@@ -880,7 +928,7 @@
           [:p (if (seq search-text)
                 (str "No lemma, surface form, or English gloss in this catalogue matched \"" search-text "\". Try another spelling or browse the ranked list.")
                 "The Polish lemma catalogue is currently empty.")]])
-       (pagination-bar data)
+       (infinite-scroll-footer data)
        (contextual-glance-dialog {:include-styles? false})
        (page-footer)])))
 
@@ -893,12 +941,18 @@
                        [:main#app.lemma-shell
                         [:style page-css]
                         (audio-loader)
+                        (reference-scroll-loader)
                         (top-nav-bar {:active :reference :auth-claims auth-claims})
                         [:nav.lemma-nav-row {:aria-label "Lemma navigation"}
                          (when (seq return-to)
-                           [:a#lemma-return-link.lemma-btn.lemma-btn-primary {:href return-to}
+                           [:a#lemma-return-link.lemma-btn.lemma-btn-primary
+                            {:href return-to
+                             :data-lemma-return-link "true"}
                             "← Back"])
-                         [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {})} "← All Polish lemmas"]]
+                         [:a.lemma-btn
+                          {:href (ui/href :lemma/catalogue-page {})
+                           :data-reference-reset "true"}
+                          "← All Polish lemmas"]]
                         (if-not profile
                           [:section#lemma-not-found.lemma-empty
                            [:h1 "Lemma profile not found"]

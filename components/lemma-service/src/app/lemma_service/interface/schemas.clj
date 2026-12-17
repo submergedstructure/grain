@@ -128,10 +128,11 @@
   [:map [:slug :lemma/non-empty-string]])
 
 (def catalogue-page-query
-  "Inputs for the Datastar ranked browse and lookup page."
+  "Inputs for the Datastar continuous-scroll ranked browse and lookup page."
   [:map
    [:q {:optional true} :string]
-   [:page {:optional true} [:int {:min 1}]]])
+   [:loaded {:optional true} [:int {:min 1 :max 10000}]]
+   [:batch-size {:optional true} [:int {:min 1 :max 100}]]])
 
 (def profile-page-query
   "Inputs for the Datastar Lemma Profile page."

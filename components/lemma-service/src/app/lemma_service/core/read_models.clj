@@ -190,6 +190,30 @@
       (logic/browse-page-result
        (rmp/page ctx :lemma/profiles {:index :rank :page safe-page :limit safe-limit})))))
 
+(defn- search-candidates
+  "Collect candidate active Lemma Profiles for a folded lookup query within an active read session."
+  [session folded reflexive-stem]
+  (let [lookup-keys (fn [term]
+                      (rmp/search-keys session :lemma/profiles
+                                       {:index :search-text
+                                        :query term
+                                        :mode :contains}))]
+    (cond
+      (and reflexive-stem (< (count reflexive-stem) 3))
+      (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank}))
+
+      reflexive-stem
+      (let [matched-keys (into (set (lookup-keys folded))
+                               (lookup-keys reflexive-stem))]
+        (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+
+      (>= (count folded) 3)
+      (let [matched-keys (lookup-keys folded)]
+        (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+
+      :else
+      (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))))
+
 (defn search
   "Look up active Lemma Profiles matching a headword, Surface Form or English gloss."
   [ctx {:keys [q page limit]}]
@@ -206,31 +230,39 @@
          [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
          [:lemma/profiles])
        (fn [session]
-         (let [lookup-keys (fn [term]
-                             (rmp/search-keys session :lemma/profiles
-                                              {:index :search-text
-                                               :query term
-                                               :mode :contains}))
-               candidates
-               (cond
-                 (and reflexive-stem (< (count reflexive-stem) 3))
-                 (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank}))
-
-                 reflexive-stem
-                 (let [matched-keys (into (set (lookup-keys folded))
-                                          (lookup-keys reflexive-stem))]
-                   (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
-
-                 (>= (count folded) 3)
-                 (let [matched-keys (lookup-keys folded)]
-                   (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
-
-                 :else
-                 (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))
+         (let [candidates (search-candidates session folded reflexive-stem)
                base (logic/rank-search-matches q candidates safe-page safe-limit)]
            (if user-id
              (enrich-reference-page session user-id base)
              base)))))))
+
+(defn catalogue-window
+  "Return a cumulative continuous-scroll window of active Lemma Profiles for ranked browse or search."
+  [ctx {:keys [q loaded batch-size]}]
+  (let [folded (logic/fold-polish (or q ""))
+        reflexive-stem (logic/reflexive-query-stem folded)
+        safe-batch (max 1 (min 100 (or batch-size logic/default-batch-size)))
+        safe-loaded (max safe-batch (min logic/max-catalogue-window (or loaded safe-batch)))
+        user-id (get-in ctx [:auth-claims :user-id])
+        models (if user-id
+                 [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
+                 [:lemma/profiles])]
+    (rmp/read-session
+     ctx
+     models
+     (fn [session]
+       (let [base (if (empty? folded)
+                    (logic/browse-window-result
+                     (rmp/page session :lemma/profiles {:index :rank :page 1 :limit safe-loaded})
+                     safe-batch)
+                    (logic/rank-search-window
+                     q
+                     (search-candidates session folded reflexive-stem)
+                     safe-loaded
+                     safe-batch))]
+         (if user-id
+           (enrich-reference-page session user-id base)
+           base))))))
 
 ;; --- Spaced Repetition Study Reads ---
 

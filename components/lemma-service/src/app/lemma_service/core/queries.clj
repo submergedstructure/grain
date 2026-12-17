@@ -46,9 +46,11 @@
    :datastar/title "Polish Lemma Reference"
    :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/study-settings 1}
    :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
-  "Render the Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
+  "Render the continuous-scroll Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
   [{:keys [query query-registry auth-claims] :as ctx}]
-  (let [result (reads/search ctx {:q (:q query) :page (:page query)})
+  (let [result (reads/catalogue-window ctx {:q (:q query)
+                                            :loaded (:loaded query)
+                                            :batch-size (:batch-size query)})
         view-data (assoc result :auth-claims auth-claims)
         opts (cond-> {} query-registry (assoc :query-registry query-registry))]
     {:query/result result

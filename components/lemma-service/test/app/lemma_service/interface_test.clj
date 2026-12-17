@@ -1777,3 +1777,95 @@
               (is (= 3 (:preserved-lemmas summary)))
               (is (str/includes? (:summary summary) "Preserved existing account progress for 3 lemmas"))
               (is (true? (get-in res [:datastar/signals :migrationDone]))))))))))
+
+;; --- Infinite Scroll Catalogue Windowing & Legacy URL Handling ---
+
+(deftest infinite-scroll-catalogue-window-and-signed-in-enrichment
+  (with-context
+    (fn [ctx]
+      (let [subset (vec (take 130 (edn/read-string (slurp (io/resource "lemma-service/top_1000_catalogue.edn")))))
+            user-id (random-uuid)
+            signed-in-ctx (assoc ctx :auth-claims {:user-id user-id :email "scroll@example.org"})]
+        (is (= 130 (:published (lemmas/import-catalogue! ctx subset))))
+
+        (testing "initial browse window loads default batch of 50 with sentinel and without pagination controls"
+          (let [res (run-query ctx :lemma/catalogue-page {})
+                data (:query/result res)
+                html (pr-str (:datastar/hiccup res))]
+            (is (= 130 (:total data)))
+            (is (= 50 (:loaded data)))
+            (is (= 50 (:batch-size data)))
+            (is (true? (:has-more data)))
+            (is (= 100 (:next-loaded data)))
+            (is (= 50 (count (:entries data))))
+            (is (= 1 (-> data :entries first :rank)))
+            (is (= 50 (-> data :entries last :rank)))
+            (is (str/includes? html "reference-scroll.js"))
+            (is (str/includes? html ":div#lemma-infinite-sentinel"))
+            (is (str/includes? html ":div#lemma-infinite-loading"))
+            (is (str/includes? html ":button#lemma-infinite-retry-btn"))
+            (is (not (str/includes? html ":p#lemma-infinite-end")))
+            (is (not (str/includes? html "lemma-pagination")))
+            (is (not (str/includes? html "Page 1 of")))))
+
+        (testing "subsequent windows advance smoothly to the explicit end-of-list state"
+          (let [b2 (:query/result (run-query ctx :lemma/catalogue-page {:loaded 100}))
+                b3-res (run-query ctx :lemma/catalogue-page {:loaded 130})
+                b3 (:query/result b3-res)
+                b3-html (pr-str (:datastar/hiccup b3-res))
+                clamped (:query/result (run-query ctx :lemma/catalogue-page {:loaded 500}))]
+            (is (= 100 (:loaded b2)))
+            (is (true? (:has-more b2)))
+            (is (= 130 (:next-loaded b2)))
+            (is (= 130 (:loaded b3)))
+            (is (false? (:has-more b3)))
+            (is (nil? (:next-loaded b3)))
+            (is (str/includes? b3-html ":p#lemma-infinite-end"))
+            (is (str/includes? b3-html "all 130 ranked Polish lemmas shown."))
+            (is (not (str/includes? b3-html ":div#lemma-infinite-sentinel")))
+            (is (= 130 (:loaded clamped)))
+            (is (false? (:has-more clamped)))))
+
+        (testing "multi-match search streams across batches with query preserved in return-to links"
+          (let [s1-res (run-query ctx :lemma/catalogue-page {:q "to"})
+                s1 (:query/result s1-res)
+                s1-html (pr-str (:datastar/hiccup s1-res))
+                total-matches (:total s1)
+                s2-res (run-query ctx :lemma/catalogue-page {:q "to" :loaded total-matches})
+                s2 (:query/result s2-res)
+                s2-html (pr-str (:datastar/hiccup s2-res))]
+            (is (> total-matches 50))
+            (is (= 50 (:loaded s1)))
+            (is (true? (:has-more s1)))
+            (is (str/includes? s1-html "return-to=%2Freference%3Fq%3Dto"))
+            (is (not (str/includes? s1-html "page=")))
+            (is (= total-matches (:loaded s2)))
+            (is (false? (:has-more s2)))
+            (is (str/includes? s2-html "lemma-infinite-end"))
+            (is (str/includes? s2-html (str "all " total-matches " matching lemmas shown.")))))
+
+        (testing "legacy pagination :page query parameter is gracefully ignored without failing schema validation"
+          (let [legacy-browse (:query/result (run-query ctx :lemma/catalogue-page {:page 3}))
+                legacy-search (:query/result (run-query ctx :lemma/catalogue-page {:q "być" :page "invalid"}))]
+            (is (= 50 (:loaded legacy-browse)))
+            (is (= 1 (-> legacy-browse :entries first :rank)))
+            (is (= "być" (:query legacy-search)))
+            (is (= "być" (-> legacy-search :entries first :lemma)))))
+
+        (testing "unmatched search renders empty state without infinite scroll footer"
+          (let [empty-res (run-query ctx :lemma/catalogue-page {:q "xyzzypl"})
+                html (pr-str (:datastar/hiccup empty-res))]
+            (is (= 0 (get-in empty-res [:query/result :total])))
+            (is (str/includes? html ":section#lemma-empty"))
+            (is (not (str/includes? html ":div#lemma-infinite-footer")))))
+
+        (testing "signed-in study status enrichment covers rows across all loaded batches"
+          (let [batch2-slug (:slug (nth subset 51))]
+            (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! signed-in-ctx batch2-slug true))))
+            (let [res (run-query signed-in-ctx :lemma/catalogue-page {:loaded 100})
+                  entries (get-in res [:query/result :entries])
+                  by-slug (into {} (map (juxt :slug identity)) entries)]
+              (is (= 100 (count entries)))
+              (is (= :known (get-in by-slug [batch2-slug :study-status])))
+              (is (true? (get-in by-slug [batch2-slug :known?])))
+              (is (= :new (get-in by-slug [(:slug (first subset)) :study-status]))))))))))

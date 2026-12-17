@@ -30,9 +30,17 @@
 
 ;; --- Text Normalization & Slugs ---
 
+(def default-batch-size
+  "Default number of Lemma entries loaded per infinite-scroll batch."
+  50)
+
 (def default-page-size
   "Default number of Lemma entries per browse or search page."
-  50)
+  default-batch-size)
+
+(def max-catalogue-window
+  "Maximum number of Lemma entries rendered in a single continuous-scroll catalogue window."
+  10000)
 
 (defn fold-polish
   "Normalize Polish or English text for case- and diacritic-insensitive lookup."
@@ -89,6 +97,11 @@
   [segment]
   (-> (URLEncoder/encode (str segment) StandardCharsets/UTF_8)
       (str/replace "+" "%20")))
+
+(defn encode-query-value
+  "Percent-encode a UTF-8 URL query parameter value."
+  [value]
+  (encode-path-segment value))
 
 (defn decode-slug-param
   "Safely decode and NFC-normalize a URL slug path parameter, returning nil when invalid."
@@ -428,6 +441,17 @@
       match-reason (assoc :match-reason match-reason)
       (seq matched-forms) (assoc :matched-forms (vec (distinct matched-forms)))))))
 
+(defn- matched-search-entries
+  "Match and rank active Lemma Profiles for a learner lookup query."
+  [raw-query profiles]
+  (let [folded-q (fold-polish raw-query)]
+    (->> profiles
+         (keep #(match-profile folded-q %))
+         (sort-by (fn [{:keys [tier profile]}]
+                    [tier (:rank profile) (:slug profile)]))
+         (mapv (fn [{:keys [reason matched-forms profile]}]
+                 (glanceable-entry profile reason matched-forms))))))
+
 (defn paginate-entries
   "Slice an ordered sequence of entries into a bounded page result map."
   [entries page limit]
@@ -443,17 +467,35 @@
      :page safe-page
      :page-size safe-limit}))
 
+(defn window-entries
+  "Slice an ordered sequence of entries into a cumulative continuous-scroll window map."
+  [entries loaded batch-size]
+  (let [safe-batch (max 1 (min 100 (or batch-size default-batch-size)))
+        safe-loaded (max safe-batch (min max-catalogue-window (or loaded safe-batch)))
+        total (count entries)
+        window-items (vec (take safe-loaded entries))
+        loaded-count (count window-items)
+        has-more? (< loaded-count total)]
+    {:entries window-items
+     :total total
+     :loaded loaded-count
+     :batch-size safe-batch
+     :has-more has-more?
+     :next-loaded (when has-more?
+                    (min total (+ loaded-count safe-batch)))}))
+
 (defn rank-search-matches
   "Match, rank and paginate Lemma Profiles for a learner lookup query."
   [raw-query profiles page limit]
-  (let [folded-q (fold-polish raw-query)
-        matches (->> profiles
-                     (keep #(match-profile folded-q %))
-                     (sort-by (fn [{:keys [tier profile]}]
-                                [tier (:rank profile) (:slug profile)]))
-                     (mapv (fn [{:keys [reason matched-forms profile]}]
-                             (glanceable-entry profile reason matched-forms))))]
+  (let [matches (matched-search-entries raw-query profiles)]
     (assoc (paginate-entries matches page limit)
+           :query (str/trim (or raw-query "")))))
+
+(defn rank-search-window
+  "Match, rank and slice Lemma Profiles into a cumulative continuous-scroll window."
+  [raw-query profiles loaded batch-size]
+  (let [matches (matched-search-entries raw-query profiles)]
+    (assoc (window-entries matches loaded batch-size)
            :query (str/trim (or raw-query "")))))
 
 (defn browse-page-result
@@ -465,6 +507,23 @@
    :page (or page 1)
    :page-size (or page-size default-page-size)
    :query ""})
+
+(defn browse-window-result
+  "Convert a keyed read-model window page into a glanceable continuous-scroll browse result map."
+  [{:keys [entries total]} batch-size]
+  (let [safe-batch (max 1 (min 100 (or batch-size default-batch-size)))
+        items (mapv #(glanceable-entry (:value %)) entries)
+        loaded-count (count items)
+        safe-total (or total loaded-count)
+        has-more? (< loaded-count safe-total)]
+    {:entries items
+     :total safe-total
+     :loaded loaded-count
+     :batch-size safe-batch
+     :has-more has-more?
+     :next-loaded (when has-more?
+                    (min safe-total (+ loaded-count safe-batch)))
+     :query ""}))
 
 ;; --- Profile Grouping & Presentation Helpers ---
 

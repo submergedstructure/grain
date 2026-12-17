@@ -61,7 +61,13 @@ _Avoid_: Flashcard, word card, item
 **Study Queue**:
 The ordered sequence of due and newly introduced **Study Cards** awaiting review
 by a **Learner**.
-_Avoid_: Deck queue, review list, session feed
+_Avoid_: Deck queue, review list
+
+**Study Stream**:
+The chronological, scrollable sequence of **Study Cards** completed during a
+**Learner**'s current visit leading down to the active **Study Card** or
+caught-up summary.
+_Avoid_: Session feed, card log, review timeline
 
 **Known Lemma**:
 A **Lemma** explicitly marked by a **Learner** as already known so its

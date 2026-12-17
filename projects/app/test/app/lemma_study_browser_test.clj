@@ -1,5 +1,6 @@
 (ns app.lemma-study-browser-test
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [config.core :as config]
@@ -535,6 +536,87 @@
                         (is (= :pl-to-en (:recall-direction (lemmas/learner-study-settings returning-ctx returning-id))))
                         (is (= 0.85 (:request-retention (lemmas/learner-study-settings returning-ctx returning-id)))))
                       (is (empty? @errors))))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest signed-in-reference-infinite-scroll-preserves-rows-and-scroll-on-live-updates
+  (let [dir (.toFile (Files/createTempDirectory "lemma-signed-in-scroll-" (make-array FileAttribute 0)))
+        mail (LinkedBlockingQueue.)
+        settings (config/load-env
+                  {:env "dev"
+                   :nrepl-port nil
+                   :webserver/http-host "127.0.0.1"
+                   :webserver/http-port 0
+                   :event-store-conn/type :sqlite
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
+                   :email/sender (recording-sender mail)})]
+    (try
+      (let [system (app/start settings)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))
+            subset (vec (take 70 (edn/read-string (slurp (io/resource "lemma-service/top_1000_catalogue.edn")))))
+            target-entry (nth subset 59)
+            target-slug (:slug target-entry)]
+        (try
+          (is (= 70 (:published (lemmas/import-catalogue! ctx subset))))
+          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "scroll-learner@example.org"))))
+
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))
+                      context (.newContext browser)
+                      page (.newPage context)]
+            (let [errors (atom [])]
+              (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+              (.setDefaultTimeout page 15000)
+              (.addInitScript context stub-audio-js)
+
+              (http-post-form origin "/auth/magic-link" "email-address=scroll-learner%40example.org")
+              (let [message (.poll mail 30 TimeUnit/SECONDS)
+                    verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                (is (some? verify-path))
+                (.navigate page (str origin verify-path))
+                (.waitFor (.locator page "a[href='/reference']")))
+
+              (.navigate page (str origin "/reference"))
+              (.waitFor (.locator page "#lemma-results"))
+              (.waitForFunction page "() => !!window.__lemmaReferenceScrollInitialized && document.querySelectorAll('#lemma-results > li').length === 50")
+
+              (.evaluate page "() => window.scrollTo(0, document.documentElement.scrollHeight)")
+              (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 70")
+              (.waitFor (.locator page "#lemma-infinite-end"))
+
+              (.scrollIntoViewIfNeeded (.locator page (str "#lemma-results [data-lemma-slug='" target-slug "']")))
+              (let [scroll-before (.evaluate page "() => window.scrollY")]
+                (is (> scroll-before 500))
+                (is (= "New" (str/trim (.textContent (.locator page (str "#lemma-results [data-lemma-slug='" target-slug "'] [data-lemma-study-status]"))))))
+
+                (.click (.locator page (str "[data-toggle-known-lemma='" target-slug "']")))
+                (.waitForFunction page
+                                  (str "() => document.querySelector(\"#lemma-results [data-lemma-slug='" target-slug "'] [data-lemma-study-status='known']\") !== null"))
+                (is (= 70 (.count (.locator page "#lemma-results > li"))))
+                (is (< (Math/abs (- (double (.evaluate page "() => window.scrollY")) (double scroll-before))) 40.0))
+
+                (.click (.locator page (str "[data-toggle-known-lemma='" target-slug "']")))
+                (.waitForFunction page
+                                  (str "() => document.querySelector(\"#lemma-results [data-lemma-slug='" target-slug "'] [data-lemma-study-status='new']\") !== null"))
+                (is (= 70 (.count (.locator page "#lemma-results > li"))))
+                (is (< (Math/abs (- (double (.evaluate page "() => window.scrollY")) (double scroll-before))) 40.0))
+
+                (let [original (lemmas/profile ctx target-slug)
+                      marker "live-scroll-update"]
+                  (lemmas/publish-profile!
+                   ctx
+                   (assoc (select-keys original [:slug :lemma :rank :senses :extended-senses :grammar :pitfall :surface-forms :connections])
+                          :summary (str (:summary original) " [" marker "]")))
+                  (.waitForFunction page
+                                    (str "() => (document.querySelector(\"#lemma-results [data-lemma-slug='" target-slug "'] .lemma-summary\")?.textContent || '').includes('" marker "')"))
+                  (is (= 70 (.count (.locator page "#lemma-results > li"))))
+                  (is (< (Math/abs (- (double (.evaluate page "() => window.scrollY")) (double scroll-before))) 40.0))))
+
+              (is (empty? @errors))))
           (finally (app/stop system))))
       (finally
         (doseq [file (reverse (file-seq dir))]

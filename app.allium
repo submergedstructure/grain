@@ -126,7 +126,7 @@ rule DeactivateAccount {
 -- Polish lemma reference and lookup
 
 config {
-    lemma_catalogue_page_size: Integer = 50
+    lemma_catalogue_batch_size: Integer = 50
     personal_note_max_length: Integer = 1000
     default_daily_new_limit: Integer = 10
     extra_new_cards_batch_size: Integer = 5
@@ -249,7 +249,10 @@ contract LemmaLookupAndRanking {
 
     @invariant RankedBrowse
         -- Browsing lists active Lemma Profiles ordered by ascending everyday frequency
-        -- rank in pages of config.lemma_catalogue_page_size entries.
+        -- rank, loading an initial batch of up to config.lemma_catalogue_batch_size
+        -- entries and automatically loading subsequent batches of up to
+        -- config.lemma_catalogue_batch_size entries as the Learner scrolls near the
+        -- end of the loaded list.
 
     @invariant MultiMatchSearch
         -- Searching matches case-insensitively and Polish-diacritic-insensitively
@@ -260,8 +263,27 @@ contract LemmaLookupAndRanking {
         -- match, then exact reflexive-stem Lemma match, then exact Surface Form match,
         -- then Lemma or Surface Form prefix match, then Core Sense English gloss match,
         -- then Extended Sense English gloss match, then partial Polish substring match,
-        -- with everyday frequency rank breaking ties. Unmatched lookups return a clear
-        -- empty state.
+        -- with everyday frequency rank breaking ties, loaded continuously in batches of
+        -- up to config.lemma_catalogue_batch_size entries. Changing or clearing the
+        -- search query resets cleanly to the top of the new results, keeping the active
+        -- search query shareable in the URL without pagination parameters. Legacy
+        -- bookmarked pagination URLs gracefully start from the beginning of the
+        -- results while preserving any search query and dropping obsolete pagination
+        -- parameters. Unmatched lookups return a clear empty state.
+
+    @invariant ContinuousScrollFeedbackAndPreservation
+        -- While a subsequent browse or search batch is loading, the Learner sees a
+        -- clear loading indicator. If loading a batch fails, already loaded rows and
+        -- scroll position remain intact and the Learner sees an error state with an
+        -- explicit retry control to recover. Once all matching active Lemma Profiles
+        -- are displayed, the Learner sees an explicit end-of-results indicator. Direct
+        -- URL visits start at the top with the first batch, whereas returning from a
+        -- full Lemma Profile restores the previously loaded rows and vertical scroll
+        -- position for the same query. Every loaded row across all batches preserves
+        -- Pronunciation Clip playback, Lemma Glimpse, full Lemma Profile navigation,
+        -- and for signed-in Learners live study-status badges and inline Already know
+        -- or Restore toggles without losing loaded rows or jumping scroll position,
+        -- including across live catalogue or study updates.
 
     @invariant DirectStableProfileUrl
         -- Each active Lemma Profile has a direct stable URL derived from its slug

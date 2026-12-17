@@ -2,6 +2,7 @@
   (:require [ai.obney.grain.datastar.ui :as ui]
             [ai.obney.grain.query-processor.interface :as qp]
             [ai.obney.grain.schema-util.interface :refer [defschemas]]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
@@ -10,7 +11,7 @@
             [integrant.core :as ig]
             [app.lemma-service.interface :as lemmas]
             [app.web-api.core :as app])
-  (:import [com.microsoft.playwright Playwright]
+  (:import [com.microsoft.playwright Playwright Route Route$FulfillOptions]
            [java.io ByteArrayInputStream ByteArrayOutputStream]
            [java.net URI URLEncoder]
            [java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
@@ -138,6 +139,9 @@
               [asset-status asset-body] (http-get (str base-url "/assets/starbase-details-944a4431231b.js"))
               [toggle-status toggle-body] (http-get (str base-url "/assets/starbase-toggle-3ac44fbb4e28.js"))
               [audio-js-status audio-js-body] (http-get (str base-url "/assets/lemma-audio.js"))
+              [scroll-js-status scroll-js-body] (http-get (str base-url "/assets/reference-scroll.js"))
+              [legacy-page-status legacy-page-body] (http-get (str base-url "/reference?page=3"))
+              [legacy-search-status legacy-search-body] (http-get (str base-url "/reference?q=ma&page=2"))
               [no-ext-status _] (http-get (str base-url "/lemmas/" (encode-segment "stół")))
               wav-full (http-request-bytes :get (str base-url "/lemmas/" (encode-segment "wziąć") "/audio"))
               wav-head (http-request-bytes :head (str base-url "/lemmas/" (encode-segment "wziąć") "/audio"))
@@ -157,6 +161,13 @@
           (is (str/includes? toggle-body "sb-toggle"))
           (is (= 200 audio-js-status))
           (is (str/includes? audio-js-body "lemma.pronunciation.autoplay"))
+          (is (= 200 scroll-js-status))
+          (is (str/includes? scroll-js-body "lemma.reference.scrollRestore.v1"))
+          (is (= 200 legacy-page-status))
+          (is (str/includes? legacy-page-body "Polish Lemma Reference"))
+          (is (not (str/includes? legacy-page-body "lemma-pagination")))
+          (is (= 200 legacy-search-status))
+          (is (str/includes? legacy-search-body "/reference/__stream?q=ma"))
           (is (= 200 no-ext-status))
           (is (= 200 (:status wav-full)))
           (is (= "audio/wav" (get-in wav-full [:headers "content-type"])))
@@ -675,3 +686,175 @@
             (with-open [browser (.launch engine)
                         page (.newPage browser)]
               (is (empty? (exercise-pronunciation-playback-and-autoplay page base-url ctx))))))))))
+
+(defn- with-scroll-catalogue-app [f]
+  (let [dir (.toFile (Files/createTempDirectory "lemma-scroll-app-test-" (make-array FileAttribute 0)))
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})
+        system (app/start opts)]
+    (try
+      (let [ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            base-url (str "http://127.0.0.1:" port)
+            subset (vec (take 130 (edn/read-string (slurp (io/resource "lemma-service/top_1000_catalogue.edn")))))]
+        (is (= 130 (:published (lemmas/import-catalogue! ctx subset))))
+        (f {:ctx ctx :base-url base-url :entries subset}))
+      (finally
+        (app/stop system)
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(defn- exercise-infinite-scroll-journey [page base-url entries]
+  (let [errors (atom [])
+        batch2-entry (nth entries 51)
+        batch2-slug (:slug batch2-entry)
+        batch2-lemma (:lemma batch2-entry)
+        fail-next-post (atom true)
+        delay-next-post (atom false)]
+    (.onPageError page (reify Consumer (accept [_ msg] (swap! errors conj msg))))
+    (.setDefaultTimeout page 15000)
+    (.addInitScript page audio-probe-init-script)
+
+    (.route page "**/reference/__stream*"
+            (reify Consumer
+              (accept [_ route]
+                (let [req (.request ^Route route)]
+                  (cond
+                    (and (= "POST" (.method req))
+                         (compare-and-set! fail-next-post true false))
+                    (.fulfill ^Route route
+                              (-> (Route$FulfillOptions.)
+                                  (.setStatus 500)
+                                  (.setContentType "text/plain")
+                                  (.setBody "Simulated batch load failure")))
+
+                    (and (= "POST" (.method req))
+                         (compare-and-set! delay-next-post true false))
+                    (do
+                      (Thread/sleep 250)
+                      (.resume ^Route route))
+
+                    :else
+                    (.resume ^Route route))))))
+
+    (.navigate page (str base-url "/reference?page=3"))
+    (.waitFor (.locator page "#lemma-results"))
+    (.waitForFunction page "() => !!window.__lemmaReferenceScrollInitialized && !!window.__lemmaAudioControllerInitialized && !!customElements.get('sb-modal')")
+    (.waitForFunction page "() => !window.location.search.includes('page=')")
+    (is (str/ends-with? (.url page) "/reference"))
+    (is (= 0 (.count (.locator page ".lemma-pagination"))))
+    (is (= 50 (.count (.locator page "#lemma-results > li"))))
+    (is (= 1 (.count (.locator page "#lemma-infinite-sentinel"))))
+    (is (= 0 (.count (.locator page "#lemma-infinite-end"))))
+
+    (.evaluate page "() => window.scrollTo(0, document.documentElement.scrollHeight)")
+    (.waitForFunction page "() => { const el = document.querySelector('#lemma-infinite-error'); return el && !el.hidden; }")
+    (is (= 50 (.count (.locator page "#lemma-results > li"))))
+    (is (> (.evaluate page "() => window.scrollY") 500))
+
+    (reset! delay-next-post true)
+    (.click (.locator page "#lemma-infinite-retry-btn"))
+    (.waitForFunction page "() => { const el = document.querySelector('#lemma-infinite-loading'); return el && !el.hidden; }")
+    (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 100")
+    (.waitForFunction page "() => { const l = document.querySelector('#lemma-infinite-loading'); const e = document.querySelector('#lemma-infinite-error'); return l && l.hidden && e && e.hidden; }")
+    (is (= 1 (.count (.locator page (str "#lemma-results [data-lemma-slug='" batch2-slug "']")))))
+
+    (.scrollIntoViewIfNeeded (.locator page (str "#lemma-results [data-lemma-slug='" batch2-slug "']")))
+    (.click (.locator page (str "[data-lemma-audio-play='" batch2-slug "']")))
+    (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
+    (is (= 100 (.count (.locator page "#lemma-results > li"))))
+
+    (.click (.locator page (str "[data-lemma-glance-trigger='" batch2-slug "']")))
+    (.waitFor (.locator page (str "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='" batch2-slug "']")))
+    (.press (.locator page "#lemma-glance-expand") "Escape")
+    (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
+    (is (= 100 (.count (.locator page "#lemma-results > li"))))
+
+    (.evaluate page "() => window.scrollTo(0, document.documentElement.scrollHeight)")
+    (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 130")
+    (.waitFor (.locator page "#lemma-infinite-end"))
+    (is (str/includes? (.textContent (.locator page "#lemma-infinite-end")) "all 130 ranked Polish lemmas shown."))
+    (is (= 0 (.count (.locator page "#lemma-infinite-sentinel"))))
+
+    (.scrollIntoViewIfNeeded (.locator page (str "#lemma-results [data-lemma-slug='" batch2-slug "']")))
+    (let [scroll-before-profile (.evaluate page "() => window.scrollY")]
+      (is (> scroll-before-profile 500))
+      (.click (.locator page (str "#lemma-results [data-lemma-slug='" batch2-slug "'] a.lemma-link")))
+      (.waitFor (.locator page (str "#lemma-profile[data-lemma-slug='" batch2-slug "']")))
+      (is (= batch2-lemma (str/trim (.textContent (.locator page "#lemma-profile h1")))))
+
+      (.goBack page)
+      (.waitFor (.locator page "#lemma-results"))
+      (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 130")
+      (.waitForFunction page (str "() => Math.abs(window.scrollY - " scroll-before-profile ") < 250"))
+
+      (.scrollIntoViewIfNeeded (.locator page (str "#lemma-results [data-lemma-slug='" batch2-slug "']")))
+      (let [scroll-before-return (.evaluate page "() => window.scrollY")]
+        (.click (.locator page (str "#lemma-results [data-lemma-slug='" batch2-slug "'] a.lemma-link")))
+        (.waitFor (.locator page (str "#lemma-profile[data-lemma-slug='" batch2-slug "']")))
+        (.click (.locator page "#lemma-return-link"))
+        (.waitFor (.locator page "#lemma-results"))
+        (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 130")
+        (.waitForFunction page (str "() => Math.abs(window.scrollY - " scroll-before-return ") < 250"))))
+
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-results"))
+    (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 50 && window.scrollY === 0")
+
+    (.fill (.locator page "#lemma-search") "to")
+    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.referenceQuery === 'to'")
+    (.waitForFunction page "() => window.location.search === '?q=to'")
+    (let [search-total (Long/parseLong (.getAttribute (.locator page "main#app") "data-reference-total"))]
+      (is (> search-total 50))
+      (is (= 50 (.count (.locator page "#lemma-results > li"))))
+      (.evaluate page "() => window.scrollTo(0, document.documentElement.scrollHeight)")
+      (.waitForFunction page (str "() => document.querySelectorAll('#lemma-results > li').length === " search-total))
+      (.waitFor (.locator page "#lemma-infinite-end"))
+      (is (str/includes? (.textContent (.locator page "#lemma-infinite-end"))
+                         (str "all " search-total " matching lemmas shown.")))
+
+      (let [last-slug (.getAttribute (.locator page "#lemma-results > li:last-child") "data-lemma-slug")]
+        (.scrollIntoViewIfNeeded (.locator page (str "#lemma-results [data-lemma-slug='" last-slug "'] a.lemma-link")))
+        (let [search-scroll-y (.evaluate page "() => window.scrollY")]
+          (is (> search-scroll-y 500))
+          (.click (.locator page (str "#lemma-results [data-lemma-slug='" last-slug "'] a.lemma-link")))
+          (.waitFor (.locator page (str "#lemma-profile[data-lemma-slug='" last-slug "']")))
+          (is (= "/reference?q=to" (.getAttribute (.locator page "#lemma-return-link") "href")))
+          (.goBack page)
+          (.waitFor (.locator page "#lemma-results"))
+          (.waitForFunction page (str "() => document.querySelector('main#app')?.dataset.referenceQuery === 'to' && document.querySelectorAll('#lemma-results > li').length === " search-total))
+          (.waitForFunction page (str "() => Math.abs(window.scrollY - " search-scroll-y ") < 250")))))
+
+    (.navigate page (str base-url "/reference?q=ma&page=2"))
+    (.waitFor (.locator page "#lemma-results"))
+    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.referenceQuery === 'ma' && window.location.search === '?q=ma'")
+    (.waitFor (.locator page "#lemma-infinite-end"))
+
+    (.fill (.locator page "#lemma-search") "to")
+    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.referenceQuery === 'to'")
+    (.evaluate page "() => window.scrollTo(0, 1000)")
+    (.waitForFunction page "() => window.scrollY > 500")
+    (.fill (.locator page "#lemma-search") "ma")
+    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.referenceQuery === 'ma'")
+    (.waitForFunction page "() => window.location.search === '?q=ma' && window.scrollY === 0")
+    (.waitFor (.locator page "#lemma-infinite-end"))
+
+    (.click (.locator page "#lemma-search-clear"))
+    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.referenceQuery === ''")
+    (.waitForFunction page "() => window.location.search === '' && window.scrollY === 0 && document.querySelectorAll('#lemma-results > li').length === 50")
+    @errors))
+
+(deftest infinite-scroll-reference-and-search-journey
+  (with-scroll-catalogue-app
+    (fn [{:keys [base-url entries]}]
+      (with-open [playwright (Playwright/create)]
+        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
+          (testing (.name engine)
+            (with-open [browser (.launch engine)
+                        page (.newPage browser)]
+              (is (empty? (exercise-infinite-scroll-journey page base-url entries))))))))))

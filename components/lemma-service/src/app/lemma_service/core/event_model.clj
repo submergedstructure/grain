@@ -179,7 +179,7 @@
      :reads #{:lemma/profiles}}
 
     :lemma/catalogue-page
-    {:description "Render the Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
+    {:description "Render the continuous-scroll Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
      :schema s/catalogue-page-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
 
@@ -205,7 +205,7 @@
 
    :screens
    {:lemma/catalogue-screen
-    {:description "Ranked Polish Lemma browse and multi-match lookup screen with inline Pronunciation Clip playback and signed-in study status badges and Known Lemma toggles."
+    {:description "Continuous-scroll ranked Polish Lemma browse and multi-match lookup screen with inline Pronunciation Clip playback and signed-in study status badges and Known Lemma toggles."
      :queries #{:lemma/catalogue-page}
      :commands #{:lemma/set-known-lemma}
      :grain/allium [{:spec "app.allium"
