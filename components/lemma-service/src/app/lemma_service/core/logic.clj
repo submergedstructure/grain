@@ -20,8 +20,10 @@
            java.text.Normalizer$Form
            java.time.DateTimeException
            java.time.Instant
+           java.time.LocalDate
            java.time.ZoneId
            java.time.ZoneOffset
+           java.time.temporal.ChronoUnit
            java.util.Arrays
            java.util.Locale
            java.util.UUID))
@@ -702,6 +704,41 @@
   "Maximum character count for a plain-text per-Lemma Personal Note."
   1000)
 
+(def default-daily-new-limit
+  "Default per-account daily limit for newly introduced Study Cards."
+  10)
+
+(def extra-new-cards-batch-size
+  "Default batch size when a learner explicitly requests extra new Study Cards."
+  5)
+
+(def review-ahead-window-hours
+  "Default lookahead window in hours for optional review-ahead batches."
+  24)
+
+(def review-ahead-batch-size
+  "Default maximum number of Study Cards unlocked by one review-ahead batch."
+  10)
+
+(def forecast-rolling-window-days
+  "Rolling calendar-day window length used to compute actual daily new-card pace."
+  14)
+
+(def forecast-min-active-days
+  "Minimum distinct active days in the rolling window before switching from daily-limit cold-start estimate."
+  3)
+
+(def ms-per-hour
+  "Number of milliseconds in one hour."
+  (* 60 60 1000))
+
+(def forecast-rank-milestones
+  "Ordered vocabulary rank milestones shown in the completion forecast."
+  [{:id :top-100 :label "Top 100" :max-rank 100}
+   {:id :top-500 :label "Top 500" :max-rank 500}
+   {:id :top-1000 :label "Top 1,000" :max-rank 1000}
+   {:id :overall :label "All active lemmas" :max-rank nil}])
+
 (def ^:private direction-order
   {:pl-to-en 0
    :en-to-pl 1})
@@ -737,10 +774,15 @@
   [tz]
   (or (parse-zone-id tz) ZoneOffset/UTC))
 
+(defn local-date-for
+  "Return the java.time.LocalDate for epoch-ms in zone."
+  ^LocalDate [epoch-ms ^ZoneId zone]
+  (.toLocalDate (.atZone (Instant/ofEpochMilli (long epoch-ms)) zone)))
+
 (defn local-day-key
   "Return the ISO local calendar date string (YYYY-MM-DD) for epoch-ms in zone."
   [epoch-ms ^ZoneId zone]
-  (str (.toLocalDate (.atZone (Instant/ofEpochMilli (long epoch-ms)) zone))))
+  (str (local-date-for epoch-ms zone)))
 
 (defn same-local-day?
   "Return true when two epoch-millisecond timestamps fall on the same local calendar day in zone."
@@ -753,7 +795,7 @@
 (defn next-local-day-start-ms
   "Return the epoch-millisecond timestamp for 00:00 of the next local calendar day after epoch-ms in zone."
   [epoch-ms ^ZoneId zone]
-  (let [local-date (.toLocalDate (.atZone (Instant/ofEpochMilli (long epoch-ms)) zone))]
+  (let [local-date (local-date-for epoch-ms zone)]
     (.toEpochMilli (.toInstant (.atStartOfDay (.plusDays local-date 1) zone)))))
 
 (defn enabled-directions
@@ -787,6 +829,11 @@
   [user-id]
   [:study-settings user-id])
 
+(defn study-pacing-tag
+  "Event-store tag scoping CAS checks to one learner's same-day study pacing requests."
+  [user-id]
+  [:study-pacing user-id])
+
 (defn effective-study-params
   "Convert stored study settings into a cljc-fsrs parameter map with official FSRS-6 defaults."
   [stored-settings]
@@ -797,11 +844,14 @@
     default-study-settings))
 
 (defn effective-study-settings
-  "Return effective FSRS-6 parameters together with recall direction and local timezone defaults."
+  "Return effective FSRS-6 parameters together with recall direction, local timezone, and daily new-card limit defaults."
   [stored-settings]
   (assoc (effective-study-params stored-settings)
          :recall-direction (or (:recall-direction stored-settings) default-recall-direction)
-         :timezone (or (:timezone stored-settings) default-timezone)))
+         :timezone (or (:timezone stored-settings) default-timezone)
+         :daily-new-limit (if (some? (:daily-new-limit stored-settings))
+                            (long (:daily-new-limit stored-settings))
+                            default-daily-new-limit)))
 
 (defn resolve-settings-weights
   "Determine the candidate 21-weight vector for an FSRS-6 settings update."
@@ -819,6 +869,19 @@
   (or (:recall-direction command)
       (:recall-direction existing-settings)
       default-recall-direction))
+
+(defn resolve-settings-daily-new-limit
+  "Determine the effective daily new-card limit for a study settings update."
+  [command existing-settings]
+  (cond
+    (and (contains? command :daily-new-limit) (some? (:daily-new-limit command)))
+    (long (:daily-new-limit command))
+
+    (some? (:daily-new-limit existing-settings))
+    (long (:daily-new-limit existing-settings))
+
+    :else
+    default-daily-new-limit))
 
 (defn resolve-settings-timezone
   "Validate and resolve the IANA timezone identifier for a study settings update."
@@ -940,13 +1003,17 @@
           study-ratings)))
 
 (defn study-schedule-state
-  "Fold per-learner Study Card review events into the current FSRS-6 schedule state."
-  [_state event]
-  (assoc
-   (select-keys event [:user-id :slug :direction :fsrs-version :state :step
-                       :stability :difficulty :elapsed-days :scheduled-days
-                       :reps :lapses :due-ms :last-repeat-ms])
-   :revision (:event/id event)))
+  "Fold per-learner Study Card review events into the current FSRS-6 schedule state, preserving first review timestamp."
+  [state event]
+  (let [first-reviewed (or (:first-reviewed-ms state)
+                           (:reviewed-at-ms event)
+                           (:last-repeat-ms event))]
+    (assoc
+     (select-keys event [:user-id :slug :direction :fsrs-version :state :step
+                         :stability :difficulty :elapsed-days :scheduled-days
+                         :reps :lapses :due-ms :last-repeat-ms])
+     :first-reviewed-ms first-reviewed
+     :revision (:event/id event))))
 
 (defn known-lemma-state
   "Fold per-learner Known Lemma events into the current Known Lemma state."
@@ -968,7 +1035,69 @@
   (-> (select-keys event [:user-id :request-retention :maximum-interval :weights :updated-at-ms])
       (assoc :recall-direction (or (:recall-direction event) default-recall-direction)
              :timezone (or (:timezone event) default-timezone)
+             :daily-new-limit (if (some? (:daily-new-limit event))
+                                (long (:daily-new-limit event))
+                                default-daily-new-limit)
              :revision (:event/id event))))
+
+(defn study-pacing-state
+  "Fold same-day study-ahead pacing requests and review-ahead completions into per-account pacing state."
+  [state event]
+  (case (:event/type event)
+    :lemma/extra-new-cards-requested
+    (let [same-day? (and (:user-id state) (= (:local-day state) (:local-day event)))
+          prev-extra (if same-day? (long (or (:extra-new-allowance state) 0)) 0)]
+      {:user-id (:user-id event)
+       :local-day (:local-day event)
+       :extra-new-allowance (+ prev-extra (long (:batch-size event)))
+       :review-ahead-started-ms (when same-day? (:review-ahead-started-ms state))
+       :review-ahead-until-ms (when same-day? (:review-ahead-until-ms state))
+       :review-ahead-remaining (if same-day? (long (or (:review-ahead-remaining state) 0)) 0)
+       :review-ahead-completed (if same-day? (or (:review-ahead-completed state) #{}) #{})
+       :request-revision (:event/id event)
+       :revision (:event/id event)})
+
+    :lemma/review-ahead-requested
+    (let [same-day? (and (:user-id state) (= (:local-day state) (:local-day event)))
+          prev-extra (if same-day? (long (or (:extra-new-allowance state) 0)) 0)]
+      {:user-id (:user-id event)
+       :local-day (:local-day event)
+       :extra-new-allowance prev-extra
+       :review-ahead-started-ms (:started-at-ms event)
+       :review-ahead-until-ms (:until-ms event)
+       :review-ahead-remaining (long (:batch-size event))
+       :review-ahead-completed #{}
+       :request-revision (:event/id event)
+       :revision (:event/id event)})
+
+    :lemma/study-card-reviewed
+    (if (:user-id state)
+      (let [remaining (long (or (:review-ahead-remaining state) 0))
+            started-ms (:review-ahead-started-ms state)
+            until-ms (:review-ahead-until-ms state)
+            reviewed-at (:reviewed-at-ms event)
+            completed (or (:review-ahead-completed state) #{})
+            consume-ahead? (and (:review-ahead event)
+                                (pos? remaining)
+                                (some? started-ms)
+                                (some? until-ms)
+                                (>= reviewed-at started-ms)
+                                (<= reviewed-at until-ms))]
+        (assoc state
+               :review-ahead-remaining (if consume-ahead? (dec remaining) remaining)
+               :review-ahead-completed (if consume-ahead?
+                                         (conj completed [(:slug event) (:direction event)])
+                                         completed)
+               :revision (:event/id event)))
+      {:user-id (:user-id event)
+       :local-day nil
+       :extra-new-allowance 0
+       :review-ahead-started-ms nil
+       :review-ahead-until-ms nil
+       :review-ahead-remaining 0
+       :review-ahead-completed #{}
+       :request-revision nil
+       :revision (:event/id event)})))
 
 (defn study-schedule-transition
   "Build an event and CAS guard for recording one learner's review on one Study Card."
@@ -1039,6 +1168,23 @@
                           :limit 1
                           :predicate-fn (fn [history]
                                           (= (:revision existing-settings)
+                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+     :command/result body}))
+
+(defn study-pacing-transition
+  "Build an event and CAS guard for recording a learner's same-day extra-new or review-ahead request."
+  [existing-pacing event-type body]
+  (let [user-id (:user-id body)
+        tag (study-pacing-tag user-id)]
+    {:command-result/events [(es/->event {:type event-type
+                                          :tags #{[:user user-id] tag}
+                                          :body body})]
+     :command-result/cas {:types events/study-pacing-request-types
+                          :tags #{tag}
+                          :reverse? true
+                          :limit 1
+                          :predicate-fn (fn [history]
+                                          (= (:request-revision existing-pacing)
                                              (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
      :command/result body}))
 
@@ -1167,9 +1313,227 @@
             (not (same-local-day? (:last-repeat-ms schedule) at-ms zone))
             (< (:last-repeat-ms schedule) (:last-repeat-ms sibling-schedule))))))
 
+;; --- Study Status Rollup & Rolling Forecast ---
+
+(defn direction-study-status
+  "Map a single directional StudyCardSchedule (or nil) to :new, :learning, or :review."
+  [schedule]
+  (case (or (:state schedule) :new)
+    :review :review
+    (:learning :relearning) :learning
+    :new))
+
+(defn lemma-study-status
+  "Compute a learner's conservative per-Lemma study status (:known, :new, :learning, :review) across enabled directions."
+  [known? pl-sched en-sched recall-direction]
+  (if known?
+    :known
+    (let [dirs (enabled-directions recall-direction)
+          statuses (mapv (fn [dir]
+                           (direction-study-status (if (= :pl-to-en dir) pl-sched en-sched)))
+                         dirs)]
+      (cond
+        (every? #(= :new %) statuses) :new
+        (every? #(= :review %) statuses) :review
+        :else :learning))))
+
+(defn direction-study-detail
+  "Build per-direction study status metadata for a full Lemma Profile."
+  [direction schedule]
+  {:direction direction
+   :status (direction-study-status schedule)
+   :fsrs-state (or (:state schedule) :new)
+   :reps (long (or (:reps schedule) 0))
+   :lapses (long (or (:lapses schedule) 0))
+   :due-ms (:due-ms schedule)
+   :last-repeat-ms (:last-repeat-ms schedule)})
+
+(defn lemma-study-summary
+  "Build signed-in study status, per-direction detail, Known Lemma state, and Personal Note for a Lemma Profile."
+  [slug known? schedules-by-key recall-direction personal-note]
+  (let [pl-sched (get schedules-by-key [slug :pl-to-en])
+        en-sched (get schedules-by-key [slug :en-to-pl])
+        dirs (enabled-directions recall-direction)]
+    {:study-status (lemma-study-status known? pl-sched en-sched recall-direction)
+     :known? (boolean known?)
+     :recall-direction recall-direction
+     :personal-note personal-note
+     :directions (mapv (fn [dir]
+                         (direction-study-detail dir (if (= :pl-to-en dir) pl-sched en-sched)))
+                       dirs)}))
+
+(defn attach-reference-study-status
+  "Annotate Reference browse or search entries with signed-in per-Lemma study status and Known state."
+  [result known-slugs schedules-by-key recall-direction]
+  (let [known-set (set known-slugs)]
+    (update result :entries
+            (fn [entries]
+              (mapv (fn [{:keys [slug] :as entry}]
+                      (let [known? (contains? known-set slug)
+                            pl-sched (get schedules-by-key [slug :pl-to-en])
+                            en-sched (get schedules-by-key [slug :en-to-pl])]
+                        (assoc entry
+                               :study-status (lemma-study-status known? pl-sched en-sched recall-direction)
+                               :known? known?
+                               :recall-direction recall-direction)))
+                    entries)))))
+
+(defn compute-progress-breakdown
+  "Count active Lemmas in each conservative study status bucket (:new, :learning, :review, :known)."
+  [active-profiles schedules-by-key known-set recall-direction]
+  (let [counts (reduce (fn [acc {:keys [slug]}]
+                         (let [known? (contains? known-set slug)
+                               pl-sched (get schedules-by-key [slug :pl-to-en])
+                               en-sched (get schedules-by-key [slug :en-to-pl])
+                               st (lemma-study-status known? pl-sched en-sched recall-direction)]
+                           (update acc st inc)))
+                       {:new 0 :learning 0 :review 0 :known 0}
+                       active-profiles)]
+    (assoc counts :total (count active-profiles))))
+
+(defn compute-rolling-pace
+  "Compute rolling actual daily new-card pace over the recent window, with cold-start daily-limit fallback or paused state."
+  [schedules-by-key daily-new-limit at-ms ^ZoneId zone]
+  (let [today (local-date-for at-ms zone)
+        window-start (.minusDays today (dec forecast-rolling-window-days))
+        intro-dates (->> (vals schedules-by-key)
+                         (keep (fn [sched]
+                                 (let [intro-ms (or (:first-reviewed-ms sched) (:last-repeat-ms sched))]
+                                   (when (and intro-ms (<= intro-ms at-ms))
+                                     (local-date-for intro-ms zone)))))
+                         vec)
+        earliest-day (reduce (fn [acc ^LocalDate d]
+                               (if (or (nil? acc) (.isBefore d acc)) d acc))
+                             nil
+                             intro-dates)
+        in-window (filterv (fn [^LocalDate d]
+                             (and (not (.isBefore d window-start))
+                                  (not (.isAfter d today))))
+                           intro-dates)
+        new-in-window (count in-window)
+        active-days (count (distinct in-window))
+        span-days (if earliest-day
+                    (long (min forecast-rolling-window-days
+                               (max 1 (inc (.between ChronoUnit/DAYS earliest-day today)))))
+                    0)
+        use-rolling? (and (>= active-days forecast-min-active-days)
+                          (pos? span-days)
+                          (pos? new-in-window))
+        rolling-pace (when use-rolling?
+                       (/ (double new-in-window) (double span-days)))]
+    (cond
+      use-rolling?
+      {:pace-source :rolling
+       :effective-pace rolling-pace
+       :rolling-pace rolling-pace
+       :active-days-in-window active-days
+       :new-cards-in-window new-in-window
+       :window-span-days span-days
+       :cold-start? false
+       :paused? false
+       :pace-label (format "%.1f new cards/day (%d-day rolling pace)" rolling-pace span-days)}
+
+      (pos? (long daily-new-limit))
+      {:pace-source :daily-limit
+       :effective-pace (double daily-new-limit)
+       :rolling-pace nil
+       :active-days-in-window active-days
+       :new-cards-in-window new-in-window
+       :window-span-days span-days
+       :cold-start? true
+       :paused? false
+       :pace-label (str daily-new-limit " new cards/day (estimated from your daily limit)")}
+
+      :else
+      {:pace-source :paused
+       :effective-pace 0.0
+       :rolling-pace nil
+       :active-days-in-window active-days
+       :new-cards-in-window new-in-window
+       :window-span-days span-days
+       :cold-start? true
+       :paused? true
+       :pace-label "Paused — daily new limit is 0 with no recent pace"})))
+
+(defn compute-milestone-forecast
+  "Compute completion ETAs for upcoming rank milestones (Top 100, Top 500, Top 1,000, and overall active catalogue)."
+  [studyable-profiles schedules-by-key directions pace-info new-remaining-today at-ms ^ZoneId zone]
+  (let [today (local-date-for at-ms zone)
+        pace (double (:effective-pace pace-info))
+        paused? (:paused? pace-info)]
+    (mapv (fn [{:keys [id label max-rank]}]
+            (let [matching (if max-rank
+                             (filter #(<= (:rank %) max-rank) studyable-profiles)
+                             studyable-profiles)
+                  total-lemmas (count matching)
+                  total-cards (* total-lemmas (count directions))
+                  remaining-cards (reduce
+                                   (fn [acc {:keys [slug]}]
+                                     (+ acc
+                                        (count (filter (fn [dir]
+                                                         (let [s (get schedules-by-key [slug dir])]
+                                                           (or (nil? s) (= :new (:state s)))))
+                                                       directions))))
+                                   0
+                                   matching)
+                  remaining-lemmas (count
+                                    (filter (fn [{:keys [slug]}]
+                                              (some (fn [dir]
+                                                      (let [s (get schedules-by-key [slug dir])]
+                                                        (or (nil? s) (= :new (:state s)))))
+                                                    directions))
+                                            matching))
+                  started-cards (- total-cards remaining-cards)]
+              (cond
+                (zero? remaining-cards)
+                {:id id
+                 :label label
+                 :max-rank max-rank
+                 :status :complete
+                 :total-lemmas total-lemmas
+                 :remaining-lemmas 0
+                 :total-cards total-cards
+                 :started-cards started-cards
+                 :remaining-new-cards 0
+                 :eta-days 0
+                 :eta-date (str today)}
+
+                (or paused? (<= pace 0.0))
+                {:id id
+                 :label label
+                 :max-rank max-rank
+                 :status :paused
+                 :total-lemmas total-lemmas
+                 :remaining-lemmas remaining-lemmas
+                 :total-cards total-cards
+                 :started-cards started-cards
+                 :remaining-new-cards remaining-cards
+                 :eta-days nil
+                 :eta-date nil}
+
+                :else
+                (let [eta-days (long (Math/ceil (/ (double remaining-cards) pace)))
+                      extra-after-today (max 0 (- remaining-cards (long new-remaining-today)))
+                      days-ahead (if (zero? extra-after-today)
+                                   0
+                                   (long (Math/ceil (/ (double extra-after-today) pace))))
+                      eta-date (str (.plusDays today days-ahead))]
+                  {:id id
+                   :label label
+                   :max-rank max-rank
+                   :status :in-progress
+                   :total-lemmas total-lemmas
+                   :remaining-lemmas remaining-lemmas
+                   :total-cards total-cards
+                   :started-cards started-cards
+                   :remaining-new-cards remaining-cards
+                   :eta-days eta-days
+                   :eta-date eta-date}))))
+          forecast-rank-milestones)))
+
 (defn- enrich-study-card
   "Prepare the active Study Card with live-resolved connections, Pronunciation Clip metadata, Personal Note, and card key."
-  [{:keys [profile direction schedule state]} personal-note lookup-active-profile]
+  [{:keys [profile direction schedule state review-ahead?]} personal-note lookup-active-profile]
   (let [resolved-profile (attach-pronunciation-clip
                           (assoc profile :connections
                                  (resolve-connections (:connections profile)
@@ -1180,23 +1544,28 @@
              :profile resolved-profile
              :schedule schedule
              :state state
+             :review-ahead? (boolean review-ahead?)
              :personal-note personal-note
              :card-key (str (:slug profile) ":" (name direction) ":" (or (:last-repeat-ms schedule) "new"))}
       (= :en-to-pl direction)
       (assoc :production-prompt (production-prompt resolved-profile)))))
 
 (defn build-study-queue
-  "Assemble a signed-in learner's prioritized catalogue-backed FSRS-6 Study Queue across enabled recall directions."
+  "Assemble a signed-in learner's prioritized FSRS-6 Study Queue, daily pacing, progress breakdown, and rolling milestone forecast."
   ([active-profiles schedules-by-key known-slugs settings at-ms lookup-active-profile]
-   (build-study-queue active-profiles schedules-by-key known-slugs {} settings at-ms nil lookup-active-profile))
+   (build-study-queue active-profiles schedules-by-key known-slugs {} settings nil at-ms nil lookup-active-profile))
   ([active-profiles schedules-by-key known-slugs notes-by-slug settings at-ms query-timezone lookup-active-profile]
+   (build-study-queue active-profiles schedules-by-key known-slugs notes-by-slug settings nil at-ms query-timezone lookup-active-profile))
+  ([active-profiles schedules-by-key known-slugs notes-by-slug settings pacing at-ms query-timezone lookup-active-profile]
    (let [effective (effective-study-settings settings)
          params (select-keys effective [:weights :request-retention :maximum-interval])
          recall-direction (:recall-direction effective)
+         daily-new-limit (:daily-new-limit effective)
          timezone-str (or (when-let [z (parse-zone-id query-timezone)] (.getId z))
                           (:timezone effective)
                           default-timezone)
          zone (resolve-zone-id timezone-str)
+         today-key (local-day-key at-ms zone)
          directions (enabled-directions recall-direction)
          known-set (set known-slugs)
          known-profiles (filter #(contains? known-set (:slug %)) active-profiles)
@@ -1236,6 +1605,55 @@
                                   (or (nil? schedule) (= :new (:state schedule)))))
                         (sort-by (fn [{:keys [profile direction]}]
                                    [(:rank profile) (:slug profile) (get direction-order direction 0)])))
+         same-day-pacing? (and pacing (= (:local-day pacing) today-key))
+         extra-new-allowance (if same-day-pacing? (long (or (:extra-new-allowance pacing) 0)) 0)
+         effective-daily-new-limit (+ daily-new-limit extra-new-allowance)
+         new-introduced-today (count
+                               (filter (fn [sched]
+                                         (let [intro-ms (or (:first-reviewed-ms sched) (:last-repeat-ms sched))]
+                                           (and intro-ms
+                                                (<= intro-ms at-ms)
+                                                (same-local-day? intro-ms at-ms zone))))
+                                       (vals schedules-by-key)))
+         new-remaining-today (max 0 (- effective-daily-new-limit new-introduced-today))
+         new-eligible-today (if (pos? new-remaining-today)
+                              (take new-remaining-today unstarted)
+                              ())
+         review-ahead-window-end-ms (+ at-ms (* review-ahead-window-hours ms-per-hour))
+         review-ahead-candidates
+         (->> eligible-cards
+              (filter (fn [{:keys [schedule]}]
+                        (and schedule
+                             (not= :new (:state schedule))
+                             (> (:due-ms schedule) at-ms)
+                             (<= (:due-ms schedule) review-ahead-window-end-ms))))
+              (sort-by (fn [{:keys [schedule profile direction]}]
+                         [(:due-ms schedule) (:rank profile) (:slug profile)
+                          (get direction-order direction 0)])))
+         review-ahead-enabled? (boolean
+                                (and same-day-pacing?
+                                     (pos? (long (or (:review-ahead-remaining pacing) 0)))
+                                     (some? (:review-ahead-started-ms pacing))
+                                     (some? (:review-ahead-until-ms pacing))
+                                     (> (:review-ahead-until-ms pacing) at-ms)))
+         review-ahead-completed (if review-ahead-enabled?
+                                  (or (:review-ahead-completed pacing) #{})
+                                  #{})
+         review-ahead-queue
+         (if review-ahead-enabled?
+           (->> eligible-cards
+                (filter (fn [{:keys [profile direction schedule]}]
+                          (and schedule
+                               (not= :new (:state schedule))
+                               (> (:due-ms schedule) at-ms)
+                               (<= (:due-ms schedule) (:review-ahead-until-ms pacing))
+                               (not (contains? review-ahead-completed [(:slug profile) direction])))))
+                (sort-by (fn [{:keys [schedule profile direction]}]
+                           [(:due-ms schedule) (:rank profile) (:slug profile)
+                            (get direction-order direction 0)]))
+                (take (long (:review-ahead-remaining pacing)))
+                (map #(assoc % :review-ahead? true)))
+           ())
          unbury-at-ms (next-local-day-start-ms at-ms zone)
          future-eligible-ms (keep (fn [{:keys [schedule]}]
                                     (when (and schedule
@@ -1248,16 +1666,27 @@
                                    (max unbury-at-ms (:due-ms schedule))
                                    unbury-at-ms))
                                buried-cards)
+         future-new-reset-ms (when (and (seq unstarted)
+                                        (zero? new-remaining-today)
+                                        (pos? daily-new-limit))
+                               [unbury-at-ms])
          next-due-ms (reduce (fn [acc t] (if (or (nil? acc) (< t acc)) t acc))
                              nil
-                             (concat future-eligible-ms future-buried-ms))
-         current-raw (or (first due-learning) (first due-review) (first unstarted))
+                             (concat future-eligible-ms future-buried-ms future-new-reset-ms))
+         current-raw (or (first due-learning)
+                         (first due-review)
+                         (first new-eligible-today)
+                         (first review-ahead-queue))
          current-card (when current-raw
                         (enrich-study-card current-raw
                                            (get notes-by-slug (get-in current-raw [:profile :slug]))
                                            lookup-active-profile))
          previews (when current-card
                     (preview-ratings (:schedule current-card) at-ms params))
+         breakdown (compute-progress-breakdown active-profiles schedules-by-key known-set recall-direction)
+         pace-info (compute-rolling-pace schedules-by-key daily-new-limit at-ms zone)
+         milestones (compute-milestone-forecast
+                     studyable-profiles schedules-by-key directions pace-info new-remaining-today at-ms zone)
          known-lemmas (mapv (fn [profile]
                               (let [slug (:slug profile)
                                     pl-sched (get schedules-by-key [slug :pl-to-en])
@@ -1287,6 +1716,25 @@
                :buried (count buried-cards)
                :known (count known-profiles)
                :total-active-lemmas (count active-profiles)}
+      :pacing {:local-day today-key
+               :daily-new-limit daily-new-limit
+               :extra-new-allowance extra-new-allowance
+               :effective-daily-new-limit effective-daily-new-limit
+               :new-introduced-today new-introduced-today
+               :new-remaining-today new-remaining-today
+               :extra-new-batch-size extra-new-cards-batch-size
+               :can-study-extra-new? (boolean (seq unstarted))
+               :review-ahead-window-hours review-ahead-window-hours
+               :review-ahead-batch-size review-ahead-batch-size
+               :review-ahead-available (count review-ahead-candidates)
+               :review-ahead-active? (boolean (seq review-ahead-queue))
+               :review-ahead-remaining (count review-ahead-queue)
+               :daily-reset-at-ms unbury-at-ms}
+      :breakdown breakdown
+      :forecast (assoc pace-info
+                       :window-days forecast-rolling-window-days
+                       :min-active-days forecast-min-active-days
+                       :milestones milestones)
       :known-lemmas known-lemmas
       :next-due-ms next-due-ms
       :now-ms at-ms

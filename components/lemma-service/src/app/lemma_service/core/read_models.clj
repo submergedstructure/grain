@@ -55,12 +55,22 @@
    :version 1
    :key :user-id
    :state-schema s/study-settings-state}
-  "Per-account FSRS-6 scheduler parameters, recall direction, and timezone."
+  "Per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
   [state event]
   (logic/study-settings-state state event))
 
-(defn profile
-  "Look up an active Lemma Profile by slug with live-resolved cross-Lemma connections."
+(rmp/defreadmodel :lemma study-pacing
+  {:events events/study-pacing-types
+   :version 1
+   :key :user-id
+   :state-schema s/study-pacing-state
+   :include? (fn [state] (some? (:local-day state)))}
+  "Per-account same-day extra-new and review-ahead study pacing allowances."
+  [state event]
+  (logic/study-pacing-state state event))
+
+(defn public-profile
+  "Look up an active Lemma Profile by slug with live-resolved cross-Lemma connections without learner state."
   [ctx slug]
   (when (and (string? slug) (seq slug))
     (rmp/read-session ctx [:lemma/profiles]
@@ -72,6 +82,36 @@
                    (:connections p)
                    #(rmp/value session :lemma/profiles %)
                    (:slug p)))))))))
+
+(defn profile
+  "Look up an active Lemma Profile by slug, attaching signed-in study status and Personal Note when authenticated."
+  [ctx slug]
+  (when (and (string? slug) (seq slug))
+    (if-let [user-id (get-in ctx [:auth-claims :user-id])]
+      (rmp/read-session
+       ctx
+       [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings]
+       (fn [session]
+         (when-let [p (rmp/value session :lemma/profiles slug)]
+           (let [resolved (logic/attach-pronunciation-clip
+                           (assoc p :connections
+                                  (logic/resolve-connections
+                                   (:connections p)
+                                   #(rmp/value session :lemma/profiles %)
+                                   (:slug p))))
+                 known? (boolean (rmp/value session :lemma/known-lemmas [user-id slug]))
+                 note (:note (rmp/value session :lemma/personal-notes [user-id slug]))
+                 pl-sched (rmp/value session :lemma/study-schedules [user-id slug :pl-to-en])
+                 en-sched (rmp/value session :lemma/study-schedules [user-id slug :en-to-pl])
+                 schedules-by-key (cond-> {}
+                                    pl-sched (assoc [slug :pl-to-en] pl-sched)
+                                    en-sched (assoc [slug :en-to-pl] en-sched))
+                 settings (rmp/value session :lemma/study-settings user-id)
+                 recall-direction (:recall-direction (logic/effective-study-settings settings))]
+             (assoc resolved
+                    :learner-study
+                    (logic/lemma-study-summary slug known? schedules-by-key recall-direction note))))))
+      (public-profile ctx slug))))
 
 (defn profile-active?
   "Return true when an active Lemma Profile currently exists for slug."
@@ -99,7 +139,7 @@
 (defn glance
   "Look up a compact contextual glanceable summary for an active Lemma Profile by slug."
   [ctx slug]
-  (when-let [p (profile ctx slug)]
+  (when-let [p (public-profile ctx slug)]
     (logic/contextual-glance p)))
 
 (defn profile-record
@@ -113,13 +153,42 @@
   [ctx]
   (into [] (map :key) (rmp/values ctx :lemma/profiles {:index :rank})))
 
+(defn- enrich-reference-page
+  "Attach signed-in learner study status badges to a page of Reference entries within an active read session."
+  [session user-id page-result]
+  (let [entries (:entries page-result)
+        settings (rmp/value session :lemma/study-settings user-id)
+        recall-direction (:recall-direction (logic/effective-study-settings settings))
+        known-slugs (into #{}
+                          (keep (fn [{:keys [slug]}]
+                                  (when (rmp/value session :lemma/known-lemmas [user-id slug])
+                                    slug)))
+                          entries)
+        schedules-by-key (reduce (fn [acc {:keys [slug]}]
+                                   (let [pl (rmp/value session :lemma/study-schedules [user-id slug :pl-to-en])
+                                         en (rmp/value session :lemma/study-schedules [user-id slug :en-to-pl])]
+                                     (cond-> acc
+                                       pl (assoc [slug :pl-to-en] pl)
+                                       en (assoc [slug :en-to-pl] en))))
+                                 {}
+                                 entries)]
+    (logic/attach-reference-study-status page-result known-slugs schedules-by-key recall-direction)))
+
 (defn browse
   "Return one page of active Lemma Profiles ordered by ascending everyday frequency rank."
   [ctx {:keys [page limit]}]
   (let [safe-page (max 1 (or page 1))
         safe-limit (max 1 (min 100 (or limit logic/default-page-size)))]
-    (logic/browse-page-result
-     (rmp/page ctx :lemma/profiles {:index :rank :page safe-page :limit safe-limit}))))
+    (if-let [user-id (get-in ctx [:auth-claims :user-id])]
+      (rmp/read-session
+       ctx
+       [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
+       (fn [session]
+         (let [base (logic/browse-page-result
+                     (rmp/page session :lemma/profiles {:index :rank :page safe-page :limit safe-limit}))]
+           (enrich-reference-page session user-id base))))
+      (logic/browse-page-result
+       (rmp/page ctx :lemma/profiles {:index :rank :page safe-page :limit safe-limit})))))
 
 (defn search
   "Look up active Lemma Profiles matching a headword, Surface Form or English gloss."
@@ -127,33 +196,41 @@
   (let [folded (logic/fold-polish (or q ""))
         reflexive-stem (logic/reflexive-query-stem folded)
         safe-page (max 1 (or page 1))
-        safe-limit (max 1 (min 100 (or limit logic/default-page-size)))]
+        safe-limit (max 1 (min 100 (or limit logic/default-page-size)))
+        user-id (get-in ctx [:auth-claims :user-id])]
     (if (empty? folded)
       (browse ctx {:page safe-page :limit safe-limit})
-      (rmp/read-session ctx [:lemma/profiles]
-        (fn [session]
-          (let [lookup-keys (fn [term]
-                              (rmp/search-keys session :lemma/profiles
-                                               {:index :search-text
-                                                :query term
-                                                :mode :contains}))
-                candidates
-                (cond
-                  (and reflexive-stem (< (count reflexive-stem) 3))
-                  (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank}))
+      (rmp/read-session
+       ctx
+       (if user-id
+         [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
+         [:lemma/profiles])
+       (fn [session]
+         (let [lookup-keys (fn [term]
+                             (rmp/search-keys session :lemma/profiles
+                                              {:index :search-text
+                                               :query term
+                                               :mode :contains}))
+               candidates
+               (cond
+                 (and reflexive-stem (< (count reflexive-stem) 3))
+                 (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank}))
 
-                  reflexive-stem
-                  (let [matched-keys (into (set (lookup-keys folded))
-                                           (lookup-keys reflexive-stem))]
-                    (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+                 reflexive-stem
+                 (let [matched-keys (into (set (lookup-keys folded))
+                                          (lookup-keys reflexive-stem))]
+                   (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
 
-                  (>= (count folded) 3)
-                  (let [matched-keys (lookup-keys folded)]
-                    (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
+                 (>= (count folded) 3)
+                 (let [matched-keys (lookup-keys folded)]
+                   (into [] (keep #(rmp/value session :lemma/profiles %)) matched-keys))
 
-                  :else
-                  (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))]
-            (logic/rank-search-matches q candidates safe-page safe-limit)))))))
+                 :else
+                 (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))
+               base (logic/rank-search-matches q candidates safe-page safe-limit)]
+           (if user-id
+             (enrich-reference-page session user-id base)
+             base)))))))
 
 ;; --- Spaced Repetition Study Reads ---
 
@@ -189,6 +266,16 @@
   [ctx user-id]
   (rmp/value ctx :lemma/study-settings user-id))
 
+(defn study-pacing
+  "Look up a learner's current same-day extra-new and review-ahead pacing state."
+  [ctx user-id]
+  (rmp/value ctx :lemma/study-pacing user-id))
+
+(defn study-pacing-record
+  "Look up the raw reducer state for a learner's same-day study pacing including uninitialized entries."
+  [ctx user-id]
+  (rmp/state ctx :lemma/study-pacing user-id))
+
 (defn study-queue-snapshot
   "Build the signed-in learner's prioritized Study Queue in one consistent read session."
   ([ctx user-id at-ms]
@@ -196,7 +283,7 @@
   ([ctx user-id at-ms query-timezone]
    (rmp/read-session
     ctx
-    [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings]
+    [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing]
     (fn [session]
       (let [profiles (into [] (map :value)
                            (rmp/values session :lemma/profiles {:index :rank}))
@@ -214,13 +301,15 @@
                                        [(:slug value) (:note value)]))
                                 (rmp/values session :lemma/personal-notes
                                             {:index :by-user :equals user-id}))
-            settings (rmp/value session :lemma/study-settings user-id)]
+            settings (rmp/value session :lemma/study-settings user-id)
+            pacing (rmp/value session :lemma/study-pacing user-id)]
         (logic/build-study-queue
          profiles
          schedules-by-key
          known-slugs
          notes-by-slug
          settings
+         pacing
          at-ms
          query-timezone
          #(rmp/value session :lemma/profiles %)))))))

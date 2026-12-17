@@ -167,6 +167,12 @@
    [:re {:error/message "Timezone must be a non-empty IANA timezone identifier."}
     #"\A[A-Za-z0-9_./+-]{1,80}\z"]])
 
+(def local-day
+  "ISO-8601 local calendar date string (YYYY-MM-DD)."
+  [:and :string
+   [:re {:error/message "Local day must use YYYY-MM-DD format."}
+    #"\A\d{4}-\d{2}-\d{2}\z"]])
+
 (def personal-note-text
   "Non-blank plain-text private Personal Note attached to a Lemma (up to 1,000 characters)."
   [:and [:string {:min 1 :max 1000}]
@@ -205,13 +211,27 @@
    [:note [:maybe :string]]])
 
 (def update-study-settings-command
-  "Input schema for updating per-account FSRS-6 scheduler parameters, recall direction, and timezone."
+  "Input schema for updating per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
   [:map
    [:request-retention [:and [:or :double :int] [:> 0] [:< 1]]]
    [:maximum-interval [:and :int [:> 0]]]
    [:weights {:optional true} [:maybe :lemma/fsrs-weights]]
    [:reset-weights {:optional true} :boolean]
    [:recall-direction {:optional true} :lemma/recall-direction-mode]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]
+   [:daily-new-limit {:optional true} [:int {:min 0}]]])
+
+(def request-extra-new-cards-command
+  "Input schema for granting an explicit same-day batch of extra new Study Cards."
+  [:map
+   [:batch-size {:optional true} [:int {:min 1 :max 100}]]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
+
+(def request-review-ahead-command
+  "Input schema for unlocking an optional same-day review-ahead batch of Study Cards due soon."
+  [:map
+   [:window-hours {:optional true} [:int {:min 1 :max 168}]]
+   [:batch-size {:optional true} [:int {:min 1 :max 100}]]
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
 (def study-queue-query
@@ -244,7 +264,8 @@
    [:lapses :int]
    [:due-ms :int]
    [:last-repeat-ms :int]
-   [:reviewed-at-ms :int]])
+   [:reviewed-at-ms :int]
+   [:review-ahead {:optional true} :boolean]])
 
 (def known-lemma-updated-event
   "Stored event payload when a learner marks or restores a Known Lemma."
@@ -263,7 +284,7 @@
    [:updated-at-ms :int]])
 
 (def study-settings-updated-event
-  "Stored event payload when a learner updates FSRS-6 scheduler parameters, recall direction, or timezone."
+  "Stored event payload when a learner updates FSRS-6 scheduler parameters, recall direction, timezone, or daily new-card limit."
   [:map
    [:user-id :uuid]
    [:request-retention [:or :double :int]]
@@ -271,7 +292,25 @@
    [:weights :lemma/fsrs-weights]
    [:recall-direction {:optional true} :lemma/recall-direction-mode]
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]
+   [:daily-new-limit {:optional true} [:int {:min 0}]]
    [:updated-at-ms :int]])
+
+(def extra-new-cards-requested-event
+  "Stored event payload when a learner requests an explicit same-day batch of extra new Study Cards."
+  [:map
+   [:user-id :uuid]
+   [:local-day :lemma/local-day]
+   [:batch-size [:int {:min 1 :max 100}]]
+   [:requested-at-ms :int]])
+
+(def review-ahead-requested-event
+  "Stored event payload when a learner unlocks an optional same-day review-ahead batch."
+  [:map
+   [:user-id :uuid]
+   [:local-day :lemma/local-day]
+   [:started-at-ms :int]
+   [:until-ms :int]
+   [:batch-size [:int {:min 1 :max 100}]]])
 
 (def study-schedule-state
   "Projected per-account FSRS-6 scheduling state for one directional Study Card."
@@ -290,6 +329,7 @@
    [:lapses :int]
    [:due-ms :int]
    [:last-repeat-ms :int]
+   [:first-reviewed-ms :int]
    [:revision :uuid]])
 
 (def known-lemma-state
@@ -311,7 +351,7 @@
    [:revision :uuid]])
 
 (def study-settings-state
-  "Projected per-account FSRS-6 scheduler parameters, recall direction, and timezone."
+  "Projected per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
   [:map
    [:user-id :uuid]
    [:request-retention [:or :double :int]]
@@ -319,7 +359,21 @@
    [:weights :lemma/fsrs-weights]
    [:recall-direction :lemma/recall-direction-mode]
    [:timezone :lemma/timezone-id]
+   [:daily-new-limit [:int {:min 0}]]
    [:updated-at-ms :int]
+   [:revision :uuid]])
+
+(def study-pacing-state
+  "Projected per-account same-day extra-new and review-ahead pacing allowances."
+  [:map
+   [:user-id :uuid]
+   [:local-day [:maybe :lemma/local-day]]
+   [:extra-new-allowance [:int {:min 0}]]
+   [:review-ahead-started-ms [:maybe :int]]
+   [:review-ahead-until-ms [:maybe :int]]
+   [:review-ahead-remaining [:int {:min 0}]]
+   [:review-ahead-completed [:set [:tuple :lemma/slug :lemma/study-direction]]]
+   [:request-revision [:maybe :uuid]]
    [:revision :uuid]])
 
 (defschemas schemas
@@ -347,6 +401,7 @@
    :lemma/study-direction study-direction
    :lemma/recall-direction-mode recall-direction-mode
    :lemma/timezone-id timezone-id
+   :lemma/local-day local-day
    :lemma/personal-note-text personal-note-text
    :lemma/study-rating study-rating
    :lemma/fsrs-state fsrs-state
@@ -355,5 +410,7 @@
    :lemma/set-known-lemma set-known-lemma-command
    :lemma/set-personal-note set-personal-note-command
    :lemma/update-study-settings update-study-settings-command
+   :lemma/request-extra-new-cards request-extra-new-cards-command
+   :lemma/request-review-ahead request-review-ahead-command
    :lemma/study-queue study-queue-query
    :lemma/study-page study-page-query})

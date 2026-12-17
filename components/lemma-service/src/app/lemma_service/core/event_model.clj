@@ -52,13 +52,31 @@
                      :name "SetPersonalNote"}]}
 
     :lemma/update-study-settings
-    {:description "Update per-account FSRS-6 scheduler parameters, recall direction, and timezone."
+    {:description "Update per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
      :schema s/update-study-settings-command
      :reads #{:lemma/study-settings}
      :produces #{:lemma/study-settings-updated}
      :grain/allium [{:spec "app.allium"
                      :kind :rule
-                     :name "UpdateStudySettings"}]}}
+                     :name "UpdateStudySettings"}]}
+
+    :lemma/request-extra-new-cards
+    {:description "Grant an explicit same-day batch of extra new Study Cards beyond the daily new-card limit."
+     :schema s/request-extra-new-cards-command
+     :reads #{:lemma/study-settings :lemma/study-pacing}
+     :produces #{:lemma/extra-new-cards-requested}
+     :grain/allium [{:spec "app.allium"
+                     :kind :rule
+                     :name "RequestExtraNewCards"}]}
+
+    :lemma/request-review-ahead
+    {:description "Unlock an optional same-day review-ahead batch of Study Cards due within the lookahead window."
+     :schema s/request-review-ahead-command
+     :reads #{:lemma/study-settings :lemma/study-pacing}
+     :produces #{:lemma/review-ahead-requested}
+     :grain/allium [{:spec "app.allium"
+                     :kind :rule
+                     :name "RequestReviewAhead"}]}}
 
    :events
    {:lemma/profile-published
@@ -82,8 +100,16 @@
      :schema s/personal-note-updated-event}
 
     :lemma/study-settings-updated
-    {:description "A signed-in learner updated their personal FSRS-6 scheduler parameters, recall direction, or timezone."
-     :schema s/study-settings-updated-event}}
+    {:description "A signed-in learner updated their personal FSRS-6 scheduler parameters, recall direction, timezone, or daily new-card limit."
+     :schema s/study-settings-updated-event}
+
+    :lemma/extra-new-cards-requested
+    {:description "A signed-in learner requested an explicit same-day batch of extra new Study Cards."
+     :schema s/extra-new-cards-requested-event}
+
+    :lemma/review-ahead-requested
+    {:description "A signed-in learner unlocked an optional same-day review-ahead batch of Study Cards due soon."
+     :schema s/review-ahead-requested-event}}
 
    :read-models
    {:lemma/profiles
@@ -111,26 +137,32 @@
      :schema s/personal-note-state}
 
     :lemma/study-settings
-    {:description "Per-account FSRS-6 scheduler parameters, recall direction, and timezone."
+    {:description "Per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
      :consumes events/study-settings-types
      :version 1
-     :schema s/study-settings-state}}
+     :schema s/study-settings-state}
+
+    :lemma/study-pacing
+    {:description "Per-account same-day extra-new and review-ahead study pacing allowances."
+     :consumes events/study-pacing-types
+     :version 1
+     :schema s/study-pacing-state}}
 
    :queries
    {:lemma/browse
-    {:description "Browse active Lemma Profiles ordered by everyday frequency rank."
+    {:description "Browse active Lemma Profiles ordered by everyday frequency rank, with live study status for signed-in learners."
      :schema s/browse-query
-     :reads #{:lemma/profiles}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
 
     :lemma/search
-    {:description "Search active Lemma Profiles by headword, Surface Form or Core/Extended English gloss."
+    {:description "Search active Lemma Profiles by headword, Surface Form or Core/Extended English gloss, with live study status for signed-in learners."
      :schema s/search-query
-     :reads #{:lemma/profiles}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
 
     :lemma/profile
-    {:description "Fetch a full active Lemma Profile by stable slug."
+    {:description "Fetch a full active Lemma Profile by stable slug, with live study status and private Personal Note for signed-in learners."
      :schema s/profile-query
-     :reads #{:lemma/profiles}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
 
     :lemma/glance
     {:description "Fetch a compact contextual glanceable summary for an active Lemma Profile by slug."
@@ -138,14 +170,14 @@
      :reads #{:lemma/profiles}}
 
     :lemma/catalogue-page
-    {:description "Render the public Datastar Polish Lemma browse and lookup page."
+    {:description "Render the Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
      :schema s/catalogue-page-query
-     :reads #{:lemma/profiles}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
 
     :lemma/profile-page
-    {:description "Render the public Datastar full Lemma Profile page."
+    {:description "Render the full Lemma Profile page with signed-in study status detail, Known Lemma toggle, and private Personal Note editor."
      :schema s/profile-page-query
-     :reads #{:lemma/profiles}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
 
     :lemma/glance-panel
     {:description "Render the Datastar contextual glanceable summary overlay fragment with optional full expansion."
@@ -153,28 +185,29 @@
      :reads #{:lemma/profiles}}
 
     :lemma/study-queue
-    {:description "Prioritized FSRS-6 Study Queue, interval previews, counts, Known Lemmas, Personal Notes, and settings for the signed-in account."
+    {:description "Prioritized FSRS-6 Study Queue, daily pacing, study-ahead status, progress breakdown, rolling milestone forecast, Known Lemmas, Personal Notes, and settings for the signed-in account."
      :schema s/study-queue-query
-     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
 
     :lemma/study-page
-    {:description "Live Datastar Polish Lemma FSRS-6 Study page with recognition and production cards, Personal Notes, contextual Lemma Glimpse, and signed-out prompt."
+    {:description "Live Datastar Polish Lemma FSRS-6 Study page with daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, contextual Lemma Glimpse, and signed-out prompt."
      :schema s/study-page-query
-     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}}
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}}
 
    :screens
    {:lemma/catalogue-screen
-    {:description "Public ranked Polish Lemma browse and multi-match lookup screen with inline Pronunciation Clip playback."
+    {:description "Ranked Polish Lemma browse and multi-match lookup screen with inline Pronunciation Clip playback and signed-in study status badges and Known Lemma toggles."
      :queries #{:lemma/catalogue-page}
-     :commands #{}
+     :commands #{:lemma/set-known-lemma}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerLemmaReference"}]}
 
     :lemma/profile-screen
-    {:description "Public full Polish Lemma Profile reference screen with Pronunciation Clip playback and autoplay control."
+    {:description "Full Polish Lemma Profile reference screen with Pronunciation Clip playback, autoplay control, and signed-in per-direction study status, Known Lemma toggle, and private Personal Note editor."
      :queries #{:lemma/profile-page}
-     :commands #{}
+     :commands #{:lemma/set-known-lemma
+                 :lemma/set-personal-note}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerLemmaReference"}]}
@@ -188,19 +221,21 @@
                      :name "ContextualLemmaLookup"}]}
 
     :lemma/study-screen
-    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
+    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with daily pacing, explicit study-ahead batches, rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
      :queries #{:lemma/study-page}
      :commands #{:lemma/review-study-card
                  :lemma/set-known-lemma
                  :lemma/set-personal-note
-                 :lemma/update-study-settings}
+                 :lemma/update-study-settings
+                 :lemma/request-extra-new-cards
+                 :lemma/request-review-ahead}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerLemmaStudy"}]}}
 
    :flows
    {:lemma/catalogue-lifecycle
-    {:description "Operator publishes or retires Lemma Profiles, projecting into public Learner lookup, profile and contextual glance screens."
+    {:description "Operator publishes or retires Lemma Profiles, projecting into Learner lookup, profile and contextual glance screens."
      :steps [{:from nil :to [:command :lemma/publish-profile]}
              {:from [:command :lemma/publish-profile] :to [:event :lemma/profile-published]}
              {:from [:event :lemma/profile-published] :to [:read-model :lemma/profiles]}
@@ -208,17 +243,25 @@
              {:from [:command :lemma/retire-profile] :to [:event :lemma/profile-retired]}
              {:from [:event :lemma/profile-retired] :to [:read-model :lemma/profiles]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/catalogue-page]}
+             {:from [:read-model :lemma/study-schedules] :to [:query :lemma/catalogue-page]}
+             {:from [:read-model :lemma/known-lemmas] :to [:query :lemma/catalogue-page]}
+             {:from [:read-model :lemma/study-settings] :to [:query :lemma/catalogue-page]}
              {:from [:query :lemma/catalogue-page] :to [:screen :lemma/catalogue-screen]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/profile-page]}
+             {:from [:read-model :lemma/study-schedules] :to [:query :lemma/profile-page]}
+             {:from [:read-model :lemma/known-lemmas] :to [:query :lemma/profile-page]}
+             {:from [:read-model :lemma/personal-notes] :to [:query :lemma/profile-page]}
+             {:from [:read-model :lemma/study-settings] :to [:query :lemma/profile-page]}
              {:from [:query :lemma/profile-page] :to [:screen :lemma/profile-screen]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/glance-panel]}
              {:from [:query :lemma/glance-panel] :to [:screen :lemma/contextual-glance-screen]}]}
 
     :lemma/study-lifecycle
-    {:description "Signed-in learners review directional Study Cards, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study screen."
+    {:description "Signed-in learners review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."
      :steps [{:from nil :to [:command :lemma/review-study-card]}
              {:from [:command :lemma/review-study-card] :to [:event :lemma/study-card-reviewed]}
              {:from [:event :lemma/study-card-reviewed] :to [:read-model :lemma/study-schedules]}
+             {:from [:event :lemma/study-card-reviewed] :to [:read-model :lemma/study-pacing]}
              {:from nil :to [:command :lemma/set-known-lemma]}
              {:from [:command :lemma/set-known-lemma] :to [:event :lemma/known-lemma-updated]}
              {:from [:event :lemma/known-lemma-updated] :to [:read-model :lemma/known-lemmas]}
@@ -228,9 +271,16 @@
              {:from nil :to [:command :lemma/update-study-settings]}
              {:from [:command :lemma/update-study-settings] :to [:event :lemma/study-settings-updated]}
              {:from [:event :lemma/study-settings-updated] :to [:read-model :lemma/study-settings]}
+             {:from nil :to [:command :lemma/request-extra-new-cards]}
+             {:from [:command :lemma/request-extra-new-cards] :to [:event :lemma/extra-new-cards-requested]}
+             {:from [:event :lemma/extra-new-cards-requested] :to [:read-model :lemma/study-pacing]}
+             {:from nil :to [:command :lemma/request-review-ahead]}
+             {:from [:command :lemma/request-review-ahead] :to [:event :lemma/review-ahead-requested]}
+             {:from [:event :lemma/review-ahead-requested] :to [:read-model :lemma/study-pacing]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-schedules] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/known-lemmas] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/personal-notes] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-settings] :to [:query :lemma/study-page]}
+             {:from [:read-model :lemma/study-pacing] :to [:query :lemma/study-page]}
              {:from [:query :lemma/study-page] :to [:screen :lemma/study-screen]}]}}})

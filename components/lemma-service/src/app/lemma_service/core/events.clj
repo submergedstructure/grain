@@ -23,8 +23,16 @@
   {:schema s/personal-note-updated-event})
 
 (defevent :lemma/study-settings-updated
-  "A signed-in learner updated their personal FSRS-6 scheduler parameters, recall direction, or timezone."
+  "A signed-in learner updated their personal FSRS-6 scheduler parameters, recall direction, timezone, or daily new-card limit."
   {:schema s/study-settings-updated-event})
+
+(defevent :lemma/extra-new-cards-requested
+  "A signed-in learner requested an explicit same-day batch of extra new Study Cards."
+  {:schema s/extra-new-cards-requested-event})
+
+(defevent :lemma/review-ahead-requested
+  "A signed-in learner unlocked an optional same-day review-ahead batch of Study Cards due soon."
+  {:schema s/review-ahead-requested-event})
 
 (def types
   "Event types consumed by the active Lemma Profiles read model."
@@ -45,3 +53,11 @@
 (def study-settings-types
   "Event types consumed by the per-account FSRS-6 study settings read model."
   #{:lemma/study-settings-updated})
+
+(def study-pacing-request-types
+  "Event types emitted by study-ahead pacing commands for CAS checks."
+  #{:lemma/extra-new-cards-requested :lemma/review-ahead-requested})
+
+(def study-pacing-types
+  "Event types consumed by the per-account same-day study pacing read model."
+  #{:lemma/extra-new-cards-requested :lemma/review-ahead-requested :lemma/study-card-reviewed})

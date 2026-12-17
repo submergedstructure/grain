@@ -1329,3 +1329,291 @@
           (is (nil? (lemmas/personal-note ctx user-a "dom")))
           (let [q-after (:query/result (lemmas/study-queue ctx-a {:now-ms t0}))]
             (is (nil? (get-in q-after [:current-card :personal-note])))))))))
+
+;; --- Daily Pacing & Reference Integration ---
+
+(deftest daily-new-card-limit-local-day-reset-and-uncapped-due-reviews
+  (with-context
+    (fn [ctx]
+      (let [t-day1-utc-2230 1765924200000
+            t-day1-plus-15m (+ t-day1-utc-2230 (* 15 60 1000))
+            t-day1-utc-2330 (+ t-day1-utc-2230 (* 60 60 1000))
+            t-day2-utc-0010 (+ t-day1-utc-2230 (* 100 60 1000))
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "pacer@example.org" t-day1-utc-2230)]
+        (doseq [n (range 1 6)]
+          (lemmas/publish-profile! ctx (sample-profile {:slug (str "word-" n)
+                                                        :lemma (str "word-" n)
+                                                        :rank n})))
+
+        (testing "default daily new-card limit is 10 and negative values are rejected"
+          (let [q0 (:query/result (lemmas/study-queue learner {:now-ms t-day1-utc-2230}))]
+            (is (= 10 (get-in q0 [:settings :daily-new-limit])))
+            (is (= 10 (get-in q0 [:pacing :daily-new-limit])))
+            (is (= 0 (get-in q0 [:pacing :new-introduced-today])))
+            (is (= 10 (get-in q0 [:pacing :new-remaining-today]))))
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                          :maximum-interval 365
+                                                          :daily-new-limit -1})))))
+
+        (testing "reaching daily new-card limit enters caught-up state while due learning/reviews remain uncapped"
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                             :maximum-interval 365
+                                                             :timezone "UTC"
+                                                             :daily-new-limit 2}))))
+          (lemmas/review-study-card! learner "word-1" :good :pl-to-en)
+          (lemmas/review-study-card! learner "word-2" :easy :pl-to-en)
+          (let [q-capped (:query/result (lemmas/study-queue learner {:now-ms t-day1-utc-2230}))]
+            (is (nil? (:current-card q-capped)))
+            (is (= 3 (get-in q-capped [:counts :new])))
+            (is (= 2 (get-in q-capped [:pacing :new-introduced-today])))
+            (is (= 0 (get-in q-capped [:pacing :new-remaining-today])))
+            (is (true? (get-in q-capped [:pacing :can-study-extra-new?]))))
+
+          (let [q-due-learning (:query/result (lemmas/study-queue learner {:now-ms t-day1-plus-15m}))]
+            (is (= "word-1" (get-in q-due-learning [:current-card :slug])))
+            (is (= 1 (get-in q-due-learning [:counts :due-learning])))
+            (is (= 0 (get-in q-due-learning [:pacing :new-remaining-today]))))
+
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day1-plus-15m) "word-1" :good :pl-to-en)
+          (let [q-after-relearning (:query/result (lemmas/study-queue learner {:now-ms t-day1-plus-15m}))]
+            (is (= 2 (get-in q-after-relearning [:pacing :new-introduced-today])))
+            (is (nil? (:current-card q-after-relearning)))))
+
+        (testing "daily new-card limit of 0 allows review-only days without blocking due reviews"
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                             :maximum-interval 365
+                                                             :daily-new-limit 0}))))
+          (let [sched-2 (lemmas/study-schedule ctx user-id "word-2" :pl-to-en)
+                q-review-only (:query/result (lemmas/study-queue learner {:now-ms (:due-ms sched-2)}))]
+            (is (= 0 (get-in q-review-only [:pacing :daily-new-limit])))
+            (is (= "word-1" (get-in q-review-only [:current-card :slug])))
+            (is (= 2 (get-in q-review-only [:counts :due-review])))))
+
+        (testing "local calendar day rollover resets today's new-card count according to timezone"
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                             :maximum-interval 365
+                                                             :timezone "UTC"
+                                                             :daily-new-limit 2}))))
+          (let [q-still-utc (:query/result (lemmas/study-queue learner {:now-ms t-day1-utc-2330}))
+                q-warsaw (:query/result (lemmas/study-queue learner {:now-ms t-day1-utc-2330 :timezone "Europe/Warsaw"}))
+                q-next-utc (:query/result (lemmas/study-queue learner {:now-ms t-day2-utc-0010}))]
+            (is (= 2 (get-in q-still-utc [:pacing :new-introduced-today])))
+            (is (nil? (:current-card q-still-utc)))
+            (is (= 0 (get-in q-warsaw [:pacing :new-introduced-today])))
+            (is (= "word-3" (get-in q-warsaw [:current-card :slug])))
+            (is (= 0 (get-in q-next-utc [:pacing :new-introduced-today])))
+            (is (= "word-3" (get-in q-next-utc [:current-card :slug])))))))))
+
+(deftest explicit-study-extra-new-cards-and-review-ahead-batches
+  (with-context
+    (fn [ctx]
+      (let [t0 1765972800000
+            hour-ms (* 60 60 1000)
+            day-ms (* 24 hour-ms)
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "ahead@example.org" t0)]
+        (doseq [n (range 1 12)]
+          (lemmas/publish-profile! ctx (sample-profile {:slug (str "item-" n)
+                                                        :lemma (str "item-" n)
+                                                        :rank n})))
+
+        (testing "unauthenticated callers cannot request extra new cards or review ahead"
+          (is (= :cognitect.anomalies/forbidden
+                 (:cognitect.anomalies/category (lemmas/request-extra-new-cards! ctx {}))))
+          (is (= :cognitect.anomalies/forbidden
+                 (:cognitect.anomalies/category (lemmas/request-review-ahead! ctx {})))))
+
+        (testing "request-extra-new-cards unlocks a same-day batch that stacks and resets next local day"
+          (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                  :maximum-interval 365
+                                                  :timezone "UTC"
+                                                  :daily-new-limit 1})
+          (lemmas/review-study-card! learner "item-1" :easy :pl-to-en)
+          (let [q-caught-up (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (nil? (:current-card q-caught-up)))
+            (is (= 0 (get-in q-caught-up [:pacing :extra-new-allowance]))))
+
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/request-extra-new-cards! learner {:batch-size 2}))))
+          (let [q-extra (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (= "item-2" (get-in q-extra [:current-card :slug])))
+            (is (= 2 (get-in q-extra [:pacing :extra-new-allowance])))
+            (is (= 3 (get-in q-extra [:pacing :effective-daily-new-limit])))
+            (is (= 2 (get-in q-extra [:pacing :new-remaining-today]))))
+
+          (lemmas/review-study-card! learner "item-2" :good :pl-to-en)
+          (lemmas/review-study-card! learner "item-3" :good :pl-to-en)
+          (let [q-after-extra (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (nil? (:current-card q-after-extra)))
+            (is (= 0 (get-in q-after-extra [:pacing :new-remaining-today]))))
+
+          (let [q-tomorrow (:query/result (lemmas/study-queue learner {:now-ms (+ t0 day-ms)}))]
+            (is (= 0 (get-in q-tomorrow [:pacing :extra-new-allowance])))
+            (is (= 1 (get-in q-tomorrow [:pacing :effective-daily-new-limit])))))
+
+        (testing "request-review-ahead unlocks cards due within 24h without looping rated cards"
+          (let [q-before (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (= 2 (get-in q-before [:pacing :review-ahead-available])))
+            (is (false? (get-in q-before [:pacing :review-ahead-active?]))))
+
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/request-review-ahead! learner {:window-hours 24 :batch-size 10}))))
+          (let [q-ahead-1 (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (= "item-2" (get-in q-ahead-1 [:current-card :slug])))
+            (is (true? (get-in q-ahead-1 [:current-card :review-ahead?])))
+            (is (true? (get-in q-ahead-1 [:pacing :review-ahead-active?]))))
+
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms (+ t0 1000)) "item-2" :again :pl-to-en)
+          (let [q-ahead-2 (:query/result (lemmas/study-queue learner {:now-ms (+ t0 1000)}))]
+            (is (= "item-3" (get-in q-ahead-2 [:current-card :slug])))
+            (is (true? (get-in q-ahead-2 [:current-card :review-ahead?])))
+            (is (= 9 (:review-ahead-remaining (lemmas/study-pacing ctx user-id)))))
+
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms (+ t0 2000)) "item-3" :easy :pl-to-en)
+          (let [q-ahead-done (:query/result (lemmas/study-queue learner {:now-ms (+ t0 2000)}))]
+            (is (nil? (:current-card q-ahead-done)))
+            (is (= 8 (:review-ahead-remaining (lemmas/study-pacing ctx user-id))))))))))
+
+(deftest rolling-pace-forecast-cold-start-paused-and-exclusions
+  (with-context
+    (fn [ctx]
+      (let [day-ms (* 24 60 60 1000)
+            t-day1 1764590400000
+            t-day2 (+ t-day1 day-ms)
+            t-day3 (+ t-day1 (* 2 day-ms))
+            t-day4 (+ t-day1 (* 3 day-ms))
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "forecast@example.org" t-day1)]
+        (doseq [r [1 2 3 4 5 6 7 8 9 10 150 600]]
+          (lemmas/publish-profile! ctx (sample-profile {:slug (str "r-" r)
+                                                        :lemma (str "r-" r)
+                                                        :rank r})))
+
+        (testing "cold start falls back to configured daily new-card limit clearly labeled"
+          (let [q (:query/result (lemmas/study-queue learner {:now-ms t-day1}))
+                forecast (:forecast q)
+                by-id (into {} (map (juxt :id identity)) (:milestones forecast))]
+            (is (= :daily-limit (:pace-source forecast)))
+            (is (true? (:cold-start? forecast)))
+            (is (str/includes? (:pace-label forecast) "estimated from your daily limit"))
+            (is (= 10 (:remaining-new-cards (:top-100 by-id))))
+            (is (= 1 (:eta-days (:top-100 by-id))))
+            (is (= 11 (:remaining-new-cards (:top-500 by-id))))
+            (is (= 2 (:eta-days (:top-500 by-id))))
+            (is (= 12 (:remaining-new-cards (:overall by-id))))
+            (is (= {:new 12 :learning 0 :review 0 :known 0 :total 12} (:breakdown q)))))
+
+        (testing "daily limit 0 during cold start displays clear paused state"
+          (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                  :maximum-interval 365
+                                                  :daily-new-limit 0})
+          (let [q-paused (:query/result (lemmas/study-queue learner {:now-ms t-day1}))
+                forecast (:forecast q-paused)
+                top-100 (first (:milestones forecast))]
+            (is (= :paused (:pace-source forecast)))
+            (is (true? (:paused? forecast)))
+            (is (= :paused (:status top-100)))
+            (is (nil? (:eta-days top-100)))
+            (is (nil? (:eta-date top-100)))))
+
+        (testing "marking Known Lemmas and retiring profiles excludes them from forecast counts"
+          (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                  :maximum-interval 365
+                                                  :daily-new-limit 10})
+          (lemmas/set-known-lemma! learner "r-10" true)
+          (lemmas/retire-profile! ctx "r-600")
+          (let [q (:query/result (lemmas/study-queue learner {:now-ms t-day1}))
+                by-id (into {} (map (juxt :id identity)) (get-in q [:forecast :milestones]))]
+            (is (= {:new 10 :learning 0 :review 0 :known 1 :total 11} (:breakdown q)))
+            (is (= 9 (:remaining-new-cards (:top-100 by-id))))
+            (is (= 10 (:remaining-new-cards (:overall by-id))))))
+
+        (testing "after 3 distinct active days in the rolling window, forecast switches to rolling actual pace"
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day1) "r-1" :easy :pl-to-en)
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day1) "r-2" :easy :pl-to-en)
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day2) "r-3" :easy :pl-to-en)
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day2) "r-4" :easy :pl-to-en)
+          (let [q-day2 (:query/result (lemmas/study-queue learner {:now-ms t-day2}))]
+            (is (= :daily-limit (get-in q-day2 [:forecast :pace-source]))))
+
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day3) "r-5" :easy :pl-to-en)
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day3) "r-6" :easy :pl-to-en)
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day4) "r-7" :good :pl-to-en)
+          (lemmas/review-study-card! (assoc learner :lemma/now-ms t-day4) "r-8" :good :pl-to-en)
+          (let [q-day4 (:query/result (lemmas/study-queue learner {:now-ms t-day4}))
+                forecast (:forecast q-day4)
+                by-id (into {} (map (juxt :id identity)) (:milestones forecast))]
+            (is (= :rolling (:pace-source forecast)))
+            (is (false? (:cold-start? forecast)))
+            (is (= 4 (:active-days-in-window forecast)))
+            (is (= 8 (:new-cards-in-window forecast)))
+            (is (= 2.0 (:effective-pace forecast)))
+            (is (= 1 (:remaining-new-cards (:top-100 by-id))))
+            (is (= 1 (:eta-days (:top-100 by-id))))
+            (is (= 2 (:remaining-new-cards (:overall by-id))))
+            (is (= 1 (:eta-days (:overall by-id))))
+            (is (= {:new 2 :learning 2 :review 6 :known 1 :total 11} (:breakdown q-day4)))))))))
+
+(deftest bidirectional-reference-status-rollup-known-toggle-and-profile-notes
+  (with-context
+    (fn [ctx]
+      (let [t0 1765972800000
+            user-id (random-uuid)
+            other-id (random-uuid)
+            learner (learner-ctx ctx user-id "ref@example.org" t0)
+            other (learner-ctx ctx other-id "other@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "byc" :lemma "być" :rank 1}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "miec" :lemma "mieć" :rank 2}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 3}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "kot" :lemma "kot" :rank 4}))
+
+        (testing "signed-out Reference queries and views contain zero signed-in status or study clutter"
+          (let [b-out (lemmas/browse ctx {})
+                p-out (lemmas/profile ctx "byc")
+                cat-html (pr-str (:datastar/hiccup (run-query ctx :lemma/catalogue-page {})))
+                prof-html (pr-str (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "byc"})))]
+            (is (every? #(nil? (:study-status %)) (:entries b-out)))
+            (is (nil? (:learner-study p-out)))
+            (is (not (str/includes? cat-html "data-lemma-study-status")))
+            (is (not (str/includes? cat-html "data-toggle-known-lemma")))
+            (is (not (str/includes? prof-html "div#profile-study-bar")))
+            (is (not (str/includes? prof-html "section#profile-personal-note-section")))))
+
+        (testing "signed-in Reference uses conservative Both-mode rollup and exposes per-direction detail on Lemma Profile"
+          (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                  :maximum-interval 365
+                                                  :recall-direction :both})
+          (lemmas/review-study-card! learner "byc" :easy :pl-to-en)
+          (lemmas/review-study-card! learner "byc" :easy :en-to-pl)
+          (lemmas/review-study-card! learner "miec" :easy :pl-to-en)
+          (lemmas/set-known-lemma! learner "dom" true)
+          (lemmas/set-personal-note! learner "miec" "Note from study/profile")
+
+          (let [by-slug (into {} (map (juxt :slug identity)) (:entries (lemmas/browse learner {})))
+                search-by-slug (into {} (map (juxt :slug identity)) (:entries (lemmas/search learner {:q "miec"})))
+                other-by-slug (into {} (map (juxt :slug identity)) (:entries (lemmas/browse other {})))]
+            (is (= :review (get-in by-slug ["byc" :study-status])))
+            (is (= :learning (get-in by-slug ["miec" :study-status])))
+            (is (= :known (get-in by-slug ["dom" :study-status])))
+            (is (true? (get-in by-slug ["dom" :known?])))
+            (is (= :new (get-in by-slug ["kot" :study-status])))
+            (is (= :learning (get-in search-by-slug ["miec" :study-status])))
+            (is (= :new (get-in other-by-slug ["byc" :study-status]))))
+
+          (let [p-miec (lemmas/profile learner "miec")
+                study-info (:learner-study p-miec)
+                dir-map (into {} (map (juxt :direction :status)) (:directions study-info))
+                prof-html (pr-str (:datastar/hiccup (run-query learner :lemma/profile-page {:slug "miec"})))]
+            (is (= :learning (:study-status study-info)))
+            (is (= {:pl-to-en :review :en-to-pl :new} dir-map))
+            (is (= "Note from study/profile" (:personal-note study-info)))
+            (is (str/includes? prof-html "profile-direction-details"))
+            (is (str/includes? prof-html "profile-known-toggle-btn"))
+            (is (str/includes? prof-html "Note from study/profile"))
+            (is (str/includes? prof-html "profile-personal-note-visibility-notice"))))))))

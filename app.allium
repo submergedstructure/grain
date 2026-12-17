@@ -128,6 +128,12 @@ rule DeactivateAccount {
 config {
     lemma_catalogue_page_size: Integer = 50
     personal_note_max_length: Integer = 1000
+    default_daily_new_limit: Integer = 10
+    extra_new_cards_batch_size: Integer = 5
+    review_ahead_window_hours: Integer = 24
+    review_ahead_batch_size: Integer = 10
+    forecast_rolling_window_days: Integer = 14
+    forecast_min_active_days: Integer = 3
 }
 
 enum LearnerPos {
@@ -387,11 +393,18 @@ surface LearnerLemmaReference {
             profile.pitfall
             profile.surface_forms
             profile.connections
+    provides:
+        LearnerSetsKnownLemma(learner, account, profile, known)
+        LearnerSetsPersonalNote(learner, account, profile, note)
     @guarantee PublicUnauthenticatedLookup
         -- Every Learner can browse ranked lemmas, search by Lemma, Surface Form or
         -- English gloss, play available Pronunciation Clips, follow interactive
         -- in-catalogue cross-Lemma references and inspect any active Lemma Profile
-        -- without signing in.
+        -- without signing in, with no signed-in study status clutter. Signed-in
+        -- Learners additionally see live study-status badges (with per-direction
+        -- detail on Lemma Profiles in both mode), toggle Known Lemmas inline on
+        -- browse/search rows and Lemma Profiles, and view or edit private Personal
+        -- Notes on Lemma Profiles.
 }
 
 surface ContextualLemmaLookup {
@@ -444,6 +457,7 @@ entity StudyCardSchedule {
     lapses: Integer
     due_at: Timestamp
     last_repeat_at: Timestamp
+    first_reviewed_at: Timestamp
 }
 
 entity KnownLemma {
@@ -464,6 +478,16 @@ entity StudySettings {
     maximum_interval: Integer
     recall_direction: RecallDirectionMode
     timezone: String
+    daily_new_limit: Integer
+}
+
+entity DailyStudyPacing {
+    account: Account
+    local_day: String
+    extra_new_allowance: Integer
+    review_ahead_started_at: Timestamp?
+    review_ahead_until: Timestamp?
+    review_ahead_remaining: Integer
 }
 
 contract LemmaSpacedRepetition {
@@ -503,10 +527,58 @@ contract LemmaSpacedRepetition {
         -- A signed-in Account's Study Queue excludes retired Lemma Profiles, the
         -- Account's Known Lemmas (across all enabled directions), and same-day
         -- buried sibling cards in both mode, prioritizing: due learning or
-        -- relearning Study Cards by earliest due time, then due review Study Cards
-        -- by earliest due time, then unstarted enabled directional Study Cards
-        -- ordered by ascending everyday frequency rank (breaking ties by slug,
-        -- then pl_to_en before en_to_pl).
+        -- relearning Study Cards by earliest due time (uncapped), then due review
+        -- Study Cards by earliest due time (uncapped), then unstarted enabled
+        -- directional Study Cards ordered by ascending everyday frequency rank
+        -- (breaking ties by slug, then pl_to_en before en_to_pl) while today's
+        -- daily new-card allowance remains, and finally any active same-day
+        -- review-ahead batch cards ordered by earliest due time.
+
+    @invariant DailyPacingAndStudyAhead
+        -- Each Account configures a daily new-card limit (defaulting to
+        -- config.default_daily_new_limit, with 0 allowed for review-only days)
+        -- resetting at the start of the Account's local calendar day in their
+        -- configured timezone, while due learning and due review Study Cards
+        -- remain uncapped. Each Study Card counts against today's new-card quota
+        -- only on its first review (first_reviewed_at), so repeated same-day
+        -- learning steps do not consume additional new-card quota. Once due cards
+        -- and today's new-card quota are finished, the Study view presents a clear
+        -- "All caught up for today" state with an explicit "Study extra new cards"
+        -- batch action (defaulting to config.extra_new_cards_batch_size) whenever
+        -- unstarted Study Cards remain, and an optional "Review ahead" batch
+        -- action (up to config.review_ahead_batch_size cards due within the next
+        -- config.review_ahead_window_hours hours) whenever eligible cards are due
+        -- soon.
+
+    @invariant RollingPaceForecastAndBreakdown
+        -- The Study view displays a compact per-Lemma progress breakdown (New,
+        -- Learning, Review, Already known) using the conservative Both-mode
+        -- status rollup across enabled directions, together with completion ETAs
+        -- for upcoming rank milestones (Top 100, Top 500, Top 1,000, and overall
+        -- active catalogue). Completion ETAs use the Account's rolling actual
+        -- daily new-card pace over the last config.forecast_rolling_window_days
+        -- local calendar days once at least config.forecast_min_active_days
+        -- distinct active days have accumulated in that window. During cold start
+        -- (fewer than config.forecast_min_active_days active days in the rolling
+        -- window), ETAs fall back to the Account's configured daily_new_limit
+        -- clearly labeled "estimated from your daily limit", or show a clear
+        -- paused state when daily_new_limit is 0 with no established rolling pace.
+        -- Retired Lemma Profiles and Known Lemmas are excluded from forecast
+        -- milestone counts.
+
+    @invariant BidirectionalReferenceIntegration
+        -- Signed-in Learners viewing Lemma Reference browse and search rows see a
+        -- compact study-status badge (Already known, New, Learning, Review) using
+        -- a conservative rollup in both mode (New only if neither enabled
+        -- direction has started, Review only if both enabled directions are in
+        -- review, Learning for any mixed or in-progress state) and can toggle
+        -- "Already know" or "Restore" directly on each row. Signed-in Learners
+        -- viewing a full Lemma Profile see the study-status badge, per-direction
+        -- study detail when both mode is enabled, an inline "Already know" or
+        -- "Restore" toggle, and their private Personal Note viewer and editor
+        -- displaying the same visibility notice as Study Card backs. Signed-out
+        -- Learners continue viewing the public Lemma Reference and Lemma Profiles
+        -- cleanly without signed-in status badges or personal study controls.
 
     @invariant RecognitionCardAndContextualLookup
         -- Recognition (PL -> EN) Study Cards show the Polish Lemma headword
@@ -533,7 +605,8 @@ contract LemmaSpacedRepetition {
 
     @invariant ReversibleKnownLemmaControl
         -- A signed-in Learner can mark any active Lemma as a Known Lemma
-        -- ("Already know") to exclude all recall directions of its Study Cards
+        -- ("Already know") from the Study view, Reference browse/search rows, or
+        -- a Lemma Profile to exclude all recall directions of its Study Cards
         -- from the Study Queue, inspect their Known Lemmas on the Study view, and
         -- restore any Known Lemma back into the Study Queue with prior FSRS-6
         -- schedule history intact for all enabled directions.
@@ -542,9 +615,10 @@ contract LemmaSpacedRepetition {
         -- A signed-in Learner can view, create, edit or clear one private
         -- plain-text PersonalNote per Lemma (at most config.personal_note_max_length
         -- characters, shared across recall directions) from the revealed Study
-        -- Card back. While authoring or editing a PersonalNote, the Learner sees
-        -- an explicit notice that PersonalNotes are displayed only on the back of
-        -- Study Cards (never on the front) and on the Lemma Profile.
+        -- Card back and from the Lemma Profile. While authoring or editing a
+        -- PersonalNote, the Learner sees an explicit notice that PersonalNotes
+        -- are displayed only on the back of Study Cards (never on the front) and
+        -- on the Lemma Profile.
 
     @invariant TopLevelNavigationAndInterimSignedOutStudy
         -- Top-level navigation links between Study and the Polish Lemma Reference
@@ -589,13 +663,17 @@ rule ReviewStudyCard {
                 reps: next_reps,
                 lapses: next_lapses,
                 due_at: due_at,
-                last_repeat_at: now
+                last_repeat_at: now,
+                first_reviewed_at: now
             )
     @guidance
         -- If the Account has no prior schedule for this Lemma and direction,
         -- initialize a new FSRS-6 card (version 6, state new, step 0) at the
         -- review timestamp, advance it using the Account's FSRS-6 settings (or
         -- official FSRS-6 defaults) via cljc-fsrs, and persist the resulting state.
+        -- Reviewing a card before its due_at during an active review-ahead batch
+        -- decrements the remaining review-ahead batch allowance for the current
+        -- local day.
 }
 
 rule SetKnownLemma {
@@ -640,11 +718,12 @@ rule SetPersonalNote {
 }
 
 rule UpdateStudySettings {
-    when: LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone)
+    when: LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone, daily_new_limit)
     requires: account.active
     requires: request_retention > 0
     requires: request_retention < 1
     requires: maximum_interval >= 1
+    requires: daily_new_limit >= 0
     let existing = StudySettings{account: account}
     ensures:
         if exists existing:
@@ -652,21 +731,88 @@ rule UpdateStudySettings {
             existing.maximum_interval = maximum_interval
             existing.recall_direction = recall_direction
             existing.timezone = timezone
+            existing.daily_new_limit = daily_new_limit
         else:
             StudySettings.created(
                 account: account,
                 request_retention: request_retention,
                 maximum_interval: maximum_interval,
                 recall_direction: recall_direction,
-                timezone: timezone
+                timezone: timezone,
+                daily_new_limit: daily_new_limit
             )
     @guidance
         -- Optional custom weights must contain exactly 21 numbers within the
         -- official FSRS-6 bounds; otherwise keep the Account's current weights or
         -- reset to the official FSRS-6 defaults when requested. Recall direction
-        -- defaults to pl_to_en and timezone defaults to UTC (must be a valid IANA
-        -- timezone identifier when provided); omitted values preserve the
-        -- Account's current setting.
+        -- defaults to pl_to_en, timezone defaults to UTC (must be a valid IANA
+        -- timezone identifier when provided), and daily_new_limit defaults to
+        -- config.default_daily_new_limit (0 allowed for review-only days);
+        -- omitted values preserve the Account's current setting.
+}
+
+rule RequestExtraNewCards {
+    when: LearnerRequestsExtraNewCards(learner, account, local_day, batch_size)
+    requires: account.active
+    requires: batch_size >= 1
+    let existing = DailyStudyPacing{account: account}
+    ensures:
+        if exists existing:
+            if existing.local_day = local_day:
+                existing.extra_new_allowance = existing.extra_new_allowance + batch_size
+            else:
+                existing.local_day = local_day
+                existing.extra_new_allowance = batch_size
+                existing.review_ahead_started_at = null
+                existing.review_ahead_until = null
+                existing.review_ahead_remaining = 0
+        else:
+            DailyStudyPacing.created(
+                account: account,
+                local_day: local_day,
+                extra_new_allowance: batch_size,
+                review_ahead_started_at: null,
+                review_ahead_until: null,
+                review_ahead_remaining: 0
+            )
+    @guidance
+        -- Adds an explicit same-day batch of extra new Study Cards (defaulting
+        -- to config.extra_new_cards_batch_size) beyond the Account's configured
+        -- daily_new_limit for the Account's current local calendar day.
+}
+
+rule RequestReviewAhead {
+    when: LearnerRequestsReviewAhead(learner, account, local_day, review_ahead_until, batch_size)
+    requires: account.active
+    requires: review_ahead_until > now
+    requires: batch_size >= 1
+    let existing = DailyStudyPacing{account: account}
+    ensures:
+        if exists existing:
+            if existing.local_day = local_day:
+                existing.review_ahead_started_at = now
+                existing.review_ahead_until = review_ahead_until
+                existing.review_ahead_remaining = batch_size
+            else:
+                existing.local_day = local_day
+                existing.extra_new_allowance = 0
+                existing.review_ahead_started_at = now
+                existing.review_ahead_until = review_ahead_until
+                existing.review_ahead_remaining = batch_size
+        else:
+            DailyStudyPacing.created(
+                account: account,
+                local_day: local_day,
+                extra_new_allowance: 0,
+                review_ahead_started_at: now,
+                review_ahead_until: review_ahead_until,
+                review_ahead_remaining: batch_size
+            )
+    @guidance
+        -- Unlocks an optional same-day batch of up to batch_size (defaulting to
+        -- config.review_ahead_batch_size) non-buried Study Cards due before
+        -- review_ahead_until (defaulting to now + config.review_ahead_window_hours
+        -- hours) without re-showing cards already reviewed in the same batch.
 }
 
 surface LearnerLemmaStudy {
@@ -675,15 +821,18 @@ surface LearnerLemmaStudy {
         LearnerReviewsStudyCard(learner, account, profile, direction, rating, next_state, next_step, next_stability, next_difficulty, elapsed_days, scheduled_days, next_reps, next_lapses, due_at)
         LearnerSetsKnownLemma(learner, account, profile, known)
         LearnerSetsPersonalNote(learner, account, profile, note)
-        LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone)
+        LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone, daily_new_limit)
+        LearnerRequestsExtraNewCards(learner, account, local_day, batch_size)
+        LearnerRequestsReviewAhead(learner, account, local_day, review_ahead_until, batch_size)
     @guarantee SignedInStudyAndReferenceFlow
         -- Signed-in Learners study recognition (PL -> EN), production (EN -> PL),
         -- or both directions of active Lemma Profiles in FSRS-6 priority order
-        -- with same-day sibling burying in both mode, inspect and restore Known
-        -- Lemmas, attach private per-Lemma PersonalNotes on revealed card backs,
-        -- configure FSRS-6 parameters and recall direction, play Pronunciation
-        -- Clips (front on PL -> EN, reveal on EN -> PL), and open full Lemma
-        -- Profiles or cross-Lemma Lemma Glimpses without leaving Study.
+        -- with same-day sibling burying in both mode, configurable daily new-card
+        -- limits resetting on their local calendar day, an "All caught up for
+        -- today" completion state with explicit extra-new and review-ahead
+        -- batches, a compact progress breakdown and rolling-pace milestone
+        -- forecast, Known Lemma controls, private PersonalNotes on revealed card
+        -- backs, Pronunciation Clips, and contextual Lemma Profiles or Glimpses.
         -- Signed-out visitors see a clear Study explanation and sign-in prompt.
 }
 

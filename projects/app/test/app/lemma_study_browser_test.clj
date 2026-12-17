@@ -92,7 +92,9 @@
                 (.click (.locator page "a[data-nav-link='reference']"))
                 (.waitFor (.locator page "#lemma-results"))
                 (is (str/includes? (.url page) "/reference"))
-                (is (pos? (.count (.locator page "a[data-nav-link='study']")))))
+                (is (pos? (.count (.locator page "a[data-nav-link='study']"))))
+                (is (= 0 (.count (.locator page "[data-lemma-study-status]"))))
+                (is (= 0 (.count (.locator page "[data-toggle-known-lemma]")))))
 
               (testing "signed-in learner enters Study and sees rank #1 Polish Lemma with Pronunciation Clip autoplay"
                 (http-post-form origin "/auth/magic-link" "email-address=learner%40example.org")
@@ -278,6 +280,72 @@
                 (is (= "Shared across directions" (.textContent (.locator page "#study-personal-note-text"))))
                 (.click (.locator page "#clear-personal-note-btn"))
                 (.waitFor (.locator page "#add-personal-note-btn")))
+
+              (testing "daily new-card limit, All caught up for today, Review ahead, Study extra new cards, and forecast UI"
+                (.click (.locator page "#open-settings-btn"))
+                (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                (.selectOption (.locator page "#settings-recall-direction") "pl-to-en")
+                (.fill (.locator page "#settings-daily-new-limit") "5")
+                (.click (.locator page "#save-settings-btn"))
+                (.waitForFunction page "() => document.querySelector('#study-empty')?.dataset.caughtUp === 'true'")
+                (is (str/includes? (.textContent (.locator page "#study-empty")) "All caught up for today"))
+                (is (.isVisible (.locator page "#study-extra-new-btn")))
+                (is (.isVisible (.locator page "#review-ahead-btn")))
+                (is (= "daily-limit" (.getAttribute (.locator page "#study-forecast-pace") "data-pace-source")))
+                (is (str/includes? (.textContent (.locator page "#study-forecast-pace")) "estimated from your daily limit"))
+                (is (= 4 (.count (.locator page "#study-forecast-milestones tbody tr"))))
+
+                (.click (.locator page "#review-ahead-btn"))
+                (.waitFor (.locator page "#study-card"))
+                (is (= "true" (.getAttribute (.locator page "#study-card") "data-review-ahead")))
+                (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                (.click (.locator page "#reveal-answer-btn"))
+                (.waitFor (.locator page "#study-card-back"))
+                (.click (.locator page "#rate-easy"))
+                (.waitFor (.locator page "#study-empty"))
+
+                (.click (.locator page "#study-extra-new-btn"))
+                (.waitFor (.locator page "#study-card"))
+                (is (str/includes? (.textContent (.locator page "#count-new-today")) "+5 extra"))
+                (is (= "na" (.textContent (.locator page "#study-card-headword")))))
+
+              (testing "Bidirectional Reference shows conservative status badges, inline Known toggles, per-direction detail, and Personal Note editing"
+                (.click (.locator page "#open-settings-btn"))
+                (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                (.selectOption (.locator page "#settings-recall-direction") "both")
+                (.click (.locator page "#save-settings-btn"))
+                (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: Both (PL ↔ EN)'")
+
+                (.click (.locator page "a[data-nav-link='reference']"))
+                (.waitFor (.locator page "#lemma-results"))
+                (is (= "Review" (.textContent (.locator page "li[data-lemma-slug='być'] [data-lemma-study-status]"))))
+                (is (= "Learning" (.textContent (.locator page "li[data-lemma-slug='mieć'] [data-lemma-study-status]"))))
+                (is (= "New" (.textContent (.locator page "li[data-lemma-slug='na'] [data-lemma-study-status]"))))
+
+                (.click (.locator page "button[data-toggle-known-lemma='na']"))
+                (.waitForFunction page "() => document.querySelector(\"li[data-lemma-slug='na'] [data-lemma-study-status]\")?.textContent === 'Already known'")
+                (is (= "Restore" (.textContent (.locator page "button[data-toggle-known-lemma='na']"))))
+
+                (.click (.locator page "li[data-lemma-slug='mieć'] a.lemma-link"))
+                (.waitFor (.locator page "#profile-study-bar"))
+                (is (= "Learning" (.textContent (.locator page "#profile-study-status"))))
+                (is (str/includes? (.textContent (.locator page "#profile-direction-details")) "PL → EN: Review"))
+                (is (str/includes? (.textContent (.locator page "#profile-direction-details")) "EN → PL: New"))
+
+                (.click (.locator page "#profile-add-personal-note-btn"))
+                (.waitFor (.locator page "#profile-personal-note-form"))
+                (is (str/includes? (.textContent (.locator page "#profile-personal-note-visibility-notice"))
+                                   "only on the back of Study Cards"))
+                (.fill (.locator page "#profile-personal-note-input") "Edited directly on Lemma Profile")
+                (.click (.locator page "#profile-save-personal-note-btn"))
+                (.waitFor (.locator page "#profile-personal-note-text"))
+                (is (= "Edited directly on Lemma Profile"
+                       (.textContent (.locator page "#profile-personal-note-text"))))
+
+                (.click (.locator page "#profile-known-toggle-btn"))
+                (.waitForFunction page "() => document.querySelector('#profile-study-status')?.textContent === 'Already known'")
+                (.click (.locator page "#profile-known-toggle-btn"))
+                (.waitForFunction page "() => document.querySelector('#profile-study-status')?.textContent === 'Learning'"))
 
               (is (empty? @errors))))
           (finally (app/stop system))))

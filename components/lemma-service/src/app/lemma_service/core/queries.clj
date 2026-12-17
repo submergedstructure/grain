@@ -8,21 +8,21 @@
 
 (defquery :lemma browse
   {:authorized? (constantly true)
-   :grain.event-model/reads #{:lemma/profiles}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
   "Browse active Polish Lemma Profiles ordered by everyday frequency rank."
   [{:keys [query] :as ctx}]
   {:query/result (reads/browse ctx query)})
 
 (defquery :lemma search
   {:authorized? (constantly true)
-   :grain.event-model/reads #{:lemma/profiles}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
   "Look up active Polish Lemma Profiles by headword, Surface Form or English gloss."
   [{:keys [query] :as ctx}]
   {:query/result (reads/search ctx query)})
 
 (defquery :lemma profile
   {:authorized? (constantly true)
-   :grain.event-model/reads #{:lemma/profiles}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
   "Fetch a full active Polish Lemma Profile by stable slug."
   [{:keys [query] :as ctx}]
   (if-let [profile (reads/profile ctx (:slug query))]
@@ -44,9 +44,9 @@
   {:authorized? (constantly true)
    :datastar/path "/reference"
    :datastar/title "Polish Lemma Reference"
-   :grain/read-models {:lemma/profiles 1}
-   :grain.event-model/reads #{:lemma/profiles}}
-  "Render the public Polish Lemma browse and lookup page."
+   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/study-settings 1}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
+  "Render the Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
   [{:keys [query query-registry auth-claims] :as ctx}]
   (let [result (reads/search ctx {:q (:q query) :page (:page query)})
         view-data (assoc result :auth-claims auth-claims)
@@ -58,9 +58,9 @@
   {:authorized? (constantly true)
    :datastar/path "/lemmas/:slug"
    :datastar/title "Polish Lemma Profile"
-   :grain/read-models {:lemma/profiles 1}
-   :grain.event-model/reads #{:lemma/profiles}}
-  "Render the public full Lemma Profile page for a direct stable URL."
+   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
+  "Render the full Lemma Profile page for a direct stable URL with signed-in study status and Personal Note controls."
   [{:keys [query query-registry auth-claims] :as ctx}]
   (let [slug (:slug query)
         return-to (logic/safe-return-path (:return-to query))
@@ -83,7 +83,7 @@
         return-to (logic/safe-return-path (:return-to query))
         back-slug (when (and (string? (:back-slug query)) (seq (:back-slug query)))
                     (:back-slug query))
-        profile (reads/profile ctx slug)
+        profile (reads/public-profile ctx slug)
         glance (when profile (logic/contextual-glance profile))
         data {:slug slug
               :expanded? expanded?
@@ -108,8 +108,8 @@
 
 (defquery :lemma study-queue
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
-  "Return the signed-in account's prioritized FSRS-6 Study Queue, previews, counts, Known Lemmas, Personal Notes, and settings."
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
+  "Return the signed-in account's prioritized FSRS-6 Study Queue, daily pacing, progress breakdown, rolling forecast, Known Lemmas, Personal Notes, and settings."
   [ctx]
   (if-not (logic/authenticated? ctx)
     {:cognitect.anomalies/category :cognitect.anomalies/forbidden
@@ -120,8 +120,8 @@
   {:authorized? (constantly true)
    :datastar/path "/study"
    :datastar/title "Polish Lemma Study"
-   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1}
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
+   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1 :lemma/study-pacing 1}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
   "Render the live Datastar Polish Lemma FSRS-6 Study page or interim signed-out prompt."
   [{:keys [query-registry] :as ctx}]
   (let [opts (cond-> {} query-registry (assoc :query-registry query-registry))]

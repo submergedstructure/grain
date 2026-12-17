@@ -61,6 +61,9 @@
       :else
       (let [existing (reads/study-schedule ctx user-id slug direction)
             now (logic/now-ms ctx)
+            review-ahead? (boolean (and existing
+                                        (not= :new (:state existing))
+                                        (> (:due-ms existing) now)))
             params (logic/effective-study-params (reads/learner-study-settings ctx user-id))]
         (try
           (let [scheduled (logic/schedule-review existing rating now params)]
@@ -71,7 +74,8 @@
                     :slug slug
                     :direction direction
                     :rating rating
-                    :reviewed-at-ms now)))
+                    :reviewed-at-ms now
+                    :review-ahead review-ahead?)))
           (catch clojure.lang.ExceptionInfo ex
             {:cognitect.anomalies/category :cognitect.anomalies/incorrect
              :cognitect.anomalies/message (ex-message ex)}))))))
@@ -138,7 +142,7 @@
   {:authorized? logic/authenticated?
    :grain.event-model/reads #{:lemma/study-settings}
    :grain.event-model/produces #{:lemma/study-settings-updated}}
-  "Update per-account FSRS-6 scheduler parameters, recall direction, and timezone."
+  "Update per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])]
     (if-not user-id
@@ -147,6 +151,7 @@
       (let [existing (reads/learner-study-settings ctx user-id)
             weights (logic/resolve-settings-weights command existing)
             recall-direction (logic/resolve-settings-recall-direction command existing)
+            daily-new-limit (logic/resolve-settings-daily-new-limit command existing)
             tz-result (logic/resolve-settings-timezone command existing)
             validated (logic/validate-study-params
                        {:weights weights
@@ -168,7 +173,67 @@
                   :user-id user-id
                   :recall-direction recall-direction
                   :timezone (:timezone tz-result)
+                  :daily-new-limit daily-new-limit
                   :updated-at-ms (logic/now-ms ctx))))))))
+
+(defcommand :lemma request-extra-new-cards
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/study-settings :lemma/study-pacing}
+   :grain.event-model/produces #{:lemma/extra-new-cards-requested}}
+  "Grant an explicit same-day batch of extra new Study Cards for the signed-in account."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])]
+    (if-not user-id
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to study extra new cards."}
+      (let [settings (reads/learner-study-settings ctx user-id)
+            tz-result (logic/resolve-settings-timezone command settings)]
+        (if (:error tz-result)
+          {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+           :cognitect.anomalies/message (:error tz-result)}
+          (let [now (logic/now-ms ctx)
+                zone (logic/resolve-zone-id (:timezone tz-result))
+                local-day (logic/local-day-key now zone)
+                batch-size (long (or (:batch-size command) logic/extra-new-cards-batch-size))
+                existing (reads/study-pacing-record ctx user-id)]
+            (logic/study-pacing-transition
+             existing
+             :lemma/extra-new-cards-requested
+             {:user-id user-id
+              :local-day local-day
+              :batch-size batch-size
+              :requested-at-ms now})))))))
+
+(defcommand :lemma request-review-ahead
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/study-settings :lemma/study-pacing}
+   :grain.event-model/produces #{:lemma/review-ahead-requested}}
+  "Unlock an optional same-day review-ahead batch of Study Cards due soon for the signed-in account."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])]
+    (if-not user-id
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to review ahead."}
+      (let [settings (reads/learner-study-settings ctx user-id)
+            tz-result (logic/resolve-settings-timezone command settings)]
+        (if (:error tz-result)
+          {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+           :cognitect.anomalies/message (:error tz-result)}
+          (let [now (logic/now-ms ctx)
+                zone (logic/resolve-zone-id (:timezone tz-result))
+                local-day (logic/local-day-key now zone)
+                window-hours (long (or (:window-hours command) logic/review-ahead-window-hours))
+                batch-size (long (or (:batch-size command) logic/review-ahead-batch-size))
+                until-ms (+ now (* window-hours logic/ms-per-hour))
+                existing (reads/study-pacing-record ctx user-id)]
+            (logic/study-pacing-transition
+             existing
+             :lemma/review-ahead-requested
+             {:user-id user-id
+              :local-day local-day
+              :started-at-ms now
+              :until-ms until-ms
+              :batch-size batch-size})))))))
 
 (defn invoke
   "Dispatch a lemma command directly through Grain's command processor."
@@ -207,9 +272,21 @@
   (invoke ctx :lemma/set-personal-note {:slug slug :note note}))
 
 (defn update-study-settings!
-  "Update per-account FSRS-6 scheduler parameters, recall direction, and timezone for the signed-in account."
+  "Update per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit for the signed-in account."
   [ctx payload]
   (invoke ctx :lemma/update-study-settings payload))
+
+(defn request-extra-new-cards!
+  "Grant an explicit same-day batch of extra new Study Cards for the signed-in account."
+  ([ctx] (request-extra-new-cards! ctx {}))
+  ([ctx payload]
+   (invoke ctx :lemma/request-extra-new-cards payload)))
+
+(defn request-review-ahead!
+  "Unlock an optional same-day review-ahead batch of Study Cards due soon for the signed-in account."
+  ([ctx] (request-review-ahead! ctx {}))
+  ([ctx payload]
+   (invoke ctx :lemma/request-review-ahead payload)))
 
 (defn import-catalogue!
   "Operator API: validate and load a complete batch of Lemma Profiles, retiring removed slugs."
