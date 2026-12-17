@@ -122,14 +122,15 @@
    :datastar/title "Polish Lemma Study"
    :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1 :lemma/study-pacing 1}
    :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
-  "Render the live Datastar Polish Lemma FSRS-6 Study page or interim signed-out prompt."
-  [{:keys [query-registry] :as ctx}]
+  "Render the live Datastar Polish Lemma FSRS-6 Study page for signed-in learners or interactive local preview when signed out."
+  [{:keys [query query-registry] :as ctx}]
   (let [opts (cond-> {} query-registry (assoc :query-registry query-registry))]
     (if (logic/authenticated? ctx)
       (let [data (load-study-data ctx)]
         {:query/result data
          :datastar/hiccup (ui/hiccup (views/study-page data) opts)})
-      (let [data {:authenticated? false}]
+      (let [at-ms (or (:now-ms query) (logic/now-ms ctx))
+            data (reads/study-preview-snapshot ctx query at-ms)]
         {:query/result data
          :datastar/hiccup (ui/hiccup (views/study-page data) opts)}))))
 

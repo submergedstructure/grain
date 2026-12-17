@@ -235,6 +235,29 @@
               :until-ms until-ms
               :batch-size batch-size})))))))
 
+(defcommand :lemma migrate-study-preview
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}
+   :grain.event-model/produces #{:lemma/study-card-reviewed :lemma/known-lemma-updated :lemma/study-settings-updated}}
+  "Conservatively migrate signed-out Study preview activity into the signed-in account without overwriting existing progress."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])]
+    (if-not user-id
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to migrate Study preview progress."}
+      (let [{:keys [active-profiles-by-slug schedules-by-key known-slugs settings]}
+            (reads/study-migration-snapshot ctx user-id)
+            now (logic/now-ms ctx)
+            plan (logic/plan-study-preview-migration
+                  user-id
+                  active-profiles-by-slug
+                  schedules-by-key
+                  known-slugs
+                  settings
+                  command
+                  now)]
+        (logic/study-preview-migration-transition user-id plan)))))
+
 (defn invoke
   "Dispatch a lemma command directly through Grain's command processor."
   [ctx op payload]
@@ -287,6 +310,11 @@
   ([ctx] (request-review-ahead! ctx {}))
   ([ctx payload]
    (invoke ctx :lemma/request-review-ahead payload)))
+
+(defn migrate-study-preview!
+  "Conservatively migrate signed-out Study preview activity into the signed-in account."
+  [ctx payload]
+  (invoke ctx :lemma/migrate-study-preview payload))
 
 (defn import-catalogue!
   "Operator API: validate and load a complete batch of Lemma Profiles, retiring removed slugs."

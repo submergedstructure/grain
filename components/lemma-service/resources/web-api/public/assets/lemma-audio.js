@@ -1,5 +1,6 @@
 const AUTOPLAY_STORAGE_KEY = "lemma.pronunciation.autoplay";
 const EXPANDED_FROM_GLIMPSE_KEY = "lemma.pronunciation.expandedFromGlimpse";
+const PREVIEW_STORAGE_KEY = "lemma.study.preview.v1";
 const EXPANDED_TTL_MS = 15000;
 
 if (!window.__lemmaAudioControllerInitialized) {
@@ -176,6 +177,26 @@ if (!window.__lemmaAudioControllerInitialized) {
     return style.display !== "none" && style.visibility !== "hidden";
   };
 
+  const hasPendingMigration = () => {
+    const app = document.querySelector("main#app[data-study-mode='authenticated']");
+    if (!app) return false;
+    const doneEl = document.getElementById("study-migration-done-flag");
+    if (doneEl && doneEl.textContent.trim() === "true") return false;
+    try {
+      const raw = window.localStorage.getItem(PREVIEW_STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return Boolean(
+        parsed &&
+          ((Array.isArray(parsed.reviews) && parsed.reviews.length > 0) ||
+            (Array.isArray(parsed.knownSlugs) && parsed.knownSlugs.length > 0) ||
+            parsed.recallDirectionChosen === true),
+      );
+    } catch {
+      return false;
+    }
+  };
+
   const checkStudyCardAutoplay = () => {
     const card = document.querySelector("main#app #study-card[data-study-card-key]");
     if (!card) {
@@ -184,6 +205,7 @@ if (!window.__lemmaAudioControllerInitialized) {
       lastAutoplayedStudyCardKey = null;
       return;
     }
+    if (card.dataset.previewPending === "true" || hasPendingMigration()) return;
     const key = card.dataset.studyCardKey;
     if (!key) return;
 
@@ -326,6 +348,7 @@ if (!window.__lemmaAudioControllerInitialized) {
     observer.observe(document.body, {
       childList: true,
       subtree: true,
+      characterData: true,
       attributes: true,
       attributeFilter: [
         "data-lemma-slug",
@@ -333,6 +356,7 @@ if (!window.__lemmaAudioControllerInitialized) {
         "data-lemma-autoplay-src",
         "data-study-card-key",
         "data-study-autoplay-on",
+        "data-preview-pending",
         "style",
         "hidden",
       ],

@@ -313,3 +313,39 @@
          at-ms
          query-timezone
          #(rmp/value session :lemma/profiles %)))))))
+
+(defn study-preview-snapshot
+  "Build a signed-out visitor's interactive Study Preview queue in one consistent read session."
+  [ctx preview-params at-ms]
+  (rmp/read-session
+   ctx
+   [:lemma/profiles]
+   (fn [session]
+     (let [profiles (into [] (map :value)
+                          (rmp/values session :lemma/profiles {:index :rank}))]
+       (logic/build-study-preview-queue
+        profiles
+        preview-params
+        at-ms
+        #(rmp/value session :lemma/profiles %))))))
+
+(defn study-migration-snapshot
+  "Read the signed-in account's active profiles, schedules, Known Lemmas, and settings for conservative preview migration."
+  [ctx user-id]
+  (rmp/read-session
+   ctx
+   [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
+   (fn [session]
+     {:active-profiles-by-slug (into {}
+                                     (map (fn [{:keys [key value]}] [key value]))
+                                     (rmp/values session :lemma/profiles {:index :rank}))
+      :schedules-by-key (into {}
+                              (map (fn [{:keys [value]}]
+                                     [[(:slug value) (:direction value)] value]))
+                              (rmp/values session :lemma/study-schedules
+                                          {:index :by-user :equals user-id}))
+      :known-slugs (into #{}
+                         (map (comp :slug :value))
+                         (rmp/values session :lemma/known-lemmas
+                                     {:index :by-user :equals user-id}))
+      :settings (rmp/value session :lemma/study-settings user-id)})))

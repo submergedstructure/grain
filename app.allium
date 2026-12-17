@@ -134,6 +134,8 @@ config {
     review_ahead_batch_size: Integer = 10
     forecast_rolling_window_days: Integer = 14
     forecast_min_active_days: Integer = 3
+    preview_storage_ttl_days: Integer = 7
+    preview_max_reviews: Integer = 200
 }
 
 enum LearnerPos {
@@ -620,11 +622,32 @@ contract LemmaSpacedRepetition {
         -- are displayed only on the back of Study Cards (never on the front) and
         -- on the Lemma Profile.
 
-    @invariant TopLevelNavigationAndInterimSignedOutStudy
+    @invariant SignedOutStudyPreviewAndMigration
         -- Top-level navigation links between Study and the Polish Lemma Reference
-        -- appear across Study and Reference views. Signed-out visitors to Study
-        -- see a clear explanation and direct sign-in prompt while continuing to
-        -- browse and search the public Polish Lemma Reference freely.
+        -- appear across Study and Reference views. Signed-out Learners opening
+        -- Study see a clear, persistently viewable notice explaining that they are
+        -- not signed in and should sign in to save progress or resume where they
+        -- left off, and can interactively preview top-ranked Study Cards locally:
+        -- flipping and rating cards with FSRS-6, marking and restoring Known
+        -- Lemmas, playing Pronunciation Clips, opening Lemma Glimpses and full
+        -- Lemma Profiles, and switching recall direction (pl_to_en default,
+        -- en_to_pl, or both). Attempting to author Personal Notes or customize
+        -- advanced FSRS-6 scheduler settings while signed out displays clear
+        -- sign-in prompts; Personal Notes are never authored or migrated while
+        -- signed out. Local preview state persists per browser for up to
+        -- config.preview_storage_ttl_days days (bounded to
+        -- config.preview_max_reviews reviews); signing in on a different browser
+        -- or device leaves preview state local to the original browser until
+        -- signed in there. Signing in via magic link and opening Study in the
+        -- browser with local preview activity automatically runs a conservative
+        -- non-destructive migration, displaying a concise confirmation summary
+        -- and clearing migrated local preview state: brand-new Accounts import
+        -- preview reviews, Known Lemma marks and chosen recall direction, while
+        -- returning Accounts import preview activity only for active Lemmas that
+        -- are still New on the Account (no existing StudyCardSchedule in any
+        -- direction and not currently marked as a KnownLemma), leaving any Lemma
+        -- with existing Account schedules or Known Lemma state untouched and
+        -- preserving any previously saved Account StudySettings.
 }
 
 rule ReviewStudyCard {
@@ -815,6 +838,25 @@ rule RequestReviewAhead {
         -- hours) without re-showing cards already reviewed in the same batch.
 }
 
+rule MigrateStudyPreview {
+    when: LearnerMigratesStudyPreview(learner, account, reviews, known_slugs, recall_direction, recall_direction_chosen, timezone)
+    requires: account.active
+    ensures: StudyPreviewMigrated(account: account)
+    @guidance
+        -- Conservatively merges local signed-out preview activity into the
+        -- signed-in Account without overwriting existing saved progress.
+        -- Active Lemmas that are still New on the Account (no existing
+        -- StudyCardSchedule in any direction and not currently marked as a
+        -- KnownLemma) import their chronological preview FSRS-6 reviews and
+        -- KnownLemma marks; Lemmas with existing Account schedules or Known
+        -- Lemma state are left untouched. If the Account has no saved
+        -- StudySettings and the preview explicitly chose a recall direction,
+        -- persist that recall direction with official FSRS-6 defaults;
+        -- otherwise preserve the Account's existing StudySettings. Returns
+        -- a concise summary of imported versus preserved items so the browser
+        -- clears migrated local preview state.
+}
+
 surface LearnerLemmaStudy {
     facing learner: Learner
     provides:
@@ -824,6 +866,7 @@ surface LearnerLemmaStudy {
         LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone, daily_new_limit)
         LearnerRequestsExtraNewCards(learner, account, local_day, batch_size)
         LearnerRequestsReviewAhead(learner, account, local_day, review_ahead_until, batch_size)
+        LearnerMigratesStudyPreview(learner, account, reviews, known_slugs, recall_direction, recall_direction_chosen, timezone)
     @guarantee SignedInStudyAndReferenceFlow
         -- Signed-in Learners study recognition (PL -> EN), production (EN -> PL),
         -- or both directions of active Lemma Profiles in FSRS-6 priority order
@@ -833,7 +876,10 @@ surface LearnerLemmaStudy {
         -- batches, a compact progress breakdown and rolling-pace milestone
         -- forecast, Known Lemma controls, private PersonalNotes on revealed card
         -- backs, Pronunciation Clips, and contextual Lemma Profiles or Glimpses.
-        -- Signed-out visitors see a clear Study explanation and sign-in prompt.
+        -- Signed-out Learners get an interactive local Study preview with a
+        -- persistent sign-in notice, sign-in prompts for Personal Notes and
+        -- advanced FSRS-6 settings, and conservative non-destructive migration
+        -- into their Account upon magic-link sign-in.
 }
 
 -- Repository conventions

@@ -228,9 +228,15 @@
    ".study-rating-key { font-size: 0.72rem; color: var(--muted); font-weight: 500; }"
    ".study-back-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }"
    ".study-shortcut-hint { font-size: 0.8rem; color: var(--muted); }"
-   ".study-signed-out-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; padding: 1.75rem 1.5rem; }"
-   ".study-signed-out-card h1 { margin: 0 0 0.5rem; font-size: 1.9rem; }"
-   ".study-signed-out-card ul { margin: 0.85rem 0 1.25rem; padding-left: 1.25rem; display: grid; gap: 0.4rem; }"
+   ".study-preview-notice { background: #fff8eb; border: 1px solid #e6b85c; border-radius: 0.7rem; padding: 0.85rem 1.05rem; "
+   "margin-bottom: 1.15rem; display: flex; justify-content: space-between; align-items: center; gap: 0.85rem; flex-wrap: wrap; }"
+   ".study-preview-notice-copy { margin: 0; font-size: 0.92rem; color: var(--ink); flex: 1 1 20rem; }"
+   ".study-migration-banner { background: #e7f5ec; border: 1px solid #9bd1b0; border-radius: 0.7rem; padding: 0.85rem 1.05rem; "
+   "margin-bottom: 1.15rem; display: flex; justify-content: space-between; align-items: center; gap: 0.85rem; flex-wrap: wrap; }"
+   ".study-migration-banner p { margin: 0; font-size: 0.92rem; color: #164b2c; font-weight: 500; flex: 1 1 20rem; }"
+   ".study-preview-dir-picker { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }"
+   ".study-preview-dir-picker select { padding: 0.28rem 0.55rem; border: 1px solid var(--border); border-radius: 0.45rem; "
+   "background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; }"
    ".study-modal-form { display: flex; flex-direction: column; gap: 0.85rem; }"
    ".study-modal-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; font-weight: 600; color: var(--ink); }"
    ".study-modal-form input, .study-modal-form textarea, .study-modal-form select { padding: 0.55rem 0.65rem; border: 1px solid var(--border); "
@@ -945,6 +951,30 @@
           :aria-hidden "true"
           :data-init "window.__lemmaStudyShortcutsInitialized || import('/assets/study-shortcuts.js')"}])
 
+(defn- study-preview-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaStudyPreviewInitialized || import('/assets/study-preview.js')"}])
+
+(defn- js-string-literal [s]
+  (str "'"
+       (str/escape (str s)
+                   {\\ "\\\\"
+                    \' "\\'"
+                    \" "\\\""
+                    \newline "\\n"
+                    \return "\\r"})
+       "'"))
+
+(defn- preview-refresh-effect []
+  (ui/refresh :lemma/study-page
+              {:preview-reviews (ui/js "window.__lemmaStudyPreview?.getReviews() || []")
+               :preview-known-slugs (ui/js "window.__lemmaStudyPreview?.getKnownSlugs() || []")
+               :preview-recall-direction (ui/js "window.__lemmaStudyPreview?.getRecallDirection() || 'pl-to-en'")
+               :preview-extra-new (ui/js "window.__lemmaStudyPreview?.getExtraNew() || 0")
+               :preview-synced true
+               :timezone (ui/js "window.__lemmaStudyPreview?.getTimezone() || 'UTC'")}))
+
 (defn- format-instant [ms]
   (when ms
     (str (Instant/ofEpochMilli (long ms)))))
@@ -1098,18 +1128,41 @@
          :on/click {:effect (ui/set-signal editing-note false)}}
         "Cancel"]]]]))
 
-(defn- study-card-panel [{:keys [current-card preview-intervals counts pacing next-due-ms]}
+(defn- preview-personal-note-section []
+  [:section#study-personal-note-section.study-personal-note-box
+   {:aria-label "Private personal note"}
+   [:h3.study-back-heading "Personal note"]
+   [:p#preview-personal-note-prompt.lemma-cue
+    "Personal notes are private to your account and aren't authored or saved in preview. Sign in to attach private mnemonics to Study Cards and Lemma Profiles."]
+   [:div.study-note-actions
+    [:a#preview-personal-note-sign-in-link.lemma-btn.lemma-btn-sm
+     {:href "/auth/sign-in"}
+     "Sign in to add personal notes"]]])
+
+(defn- study-card-panel [{:keys [current-card preview-intervals counts pacing next-due-ms preview? preview-synced?]}
                          {:keys [revealed editing-note note-draft]}]
-  (let [reset-card-signals (ui/effects
-                            (ui/set-signal revealed false)
-                            (ui/set-signal editing-note false)
-                            (ui/set-signal note-draft ""))]
+  (let [reset-card-signals (if preview?
+                             (ui/set-signal revealed false)
+                             (ui/effects
+                              (ui/set-signal revealed false)
+                              (ui/set-signal editing-note false)
+                              (ui/set-signal note-draft "")))]
     (if current-card
       (let [{:keys [slug direction profile state card-key personal-note production-prompt review-ahead?]} current-card
             production? (= :en-to-pl direction)
             sense-groups (logic/group-senses-by-pos (:senses profile))
             g-rows (study-grammar-rows (:grammar profile) (:connections profile) slug)
-            connections (:connections profile)]
+            connections (:connections profile)
+            mark-known-effect (if preview?
+                                (ui/effects
+                                 (ui/action (str "window.__lemmaStudyPreview?.setKnown("
+                                                 (js-string-literal slug) ", true)"))
+                                 reset-card-signals
+                                 (preview-refresh-effect))
+                                (ui/effects
+                                 reset-card-signals
+                                 (ui/dispatch :lemma/set-known-lemma
+                                              {:slug slug :known true})))]
         [:section#study-card.study-card
          (cond-> {:data-lemma-slug slug
                   :data-study-card-key card-key
@@ -1117,6 +1170,9 @@
                   :data-study-autoplay-on (if production? "reveal" "front")
                   :data-study-state (name state)
                   :data-review-ahead (str (boolean review-ahead?))}
+           (and preview? (not preview-synced?))
+           (assoc :data-preview-pending "true")
+
            (and (:has-pronunciation-clip profile) (seq (:pronunciation-clip-url profile)))
            (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
          [:div.study-card-header-row
@@ -1150,10 +1206,7 @@
            "Reveal answer"]
           [:button#mark-known-btn.lemma-btn
            {:type "button"
-            :on/click {:effect (ui/effects
-                                reset-card-signals
-                                (ui/dispatch :lemma/set-known-lemma
-                                             {:slug slug :known true}))}}
+            :on/click {:effect mark-known-effect}}
            "Already know"]]
          [:div#study-card-back.study-card-back {:bind/show revealed}
           (when production?
@@ -1174,7 +1227,9 @@
             [:aside#study-card-pitfall.lemma-pitfall
              [:h2 "Watch out (English-speaker note)"]
              [:p (:pitfall profile)]])
-          (personal-note-section slug personal-note editing-note note-draft)
+          (if preview?
+            (preview-personal-note-section)
+            (personal-note-section slug personal-note editing-note note-draft))
           [:div.study-lookup-strip
            [:div.study-lookup-row
             (open-modal-profile-button slug "Full Lemma Profile")
@@ -1191,17 +1246,26 @@
            [:div.study-rating-grid
             (for [[rating label key-hint btn-class] study-rating-specs
                   :let [preview (get preview-intervals rating)
-                        interval-label (:label preview)]]
+                        interval-label (:label preview)
+                        rate-effect (if preview?
+                                      (ui/effects
+                                       (ui/action (str "window.__lemmaStudyPreview?.recordReview("
+                                                       (js-string-literal slug) ", "
+                                                       (js-string-literal (name direction)) ", "
+                                                       (js-string-literal (name rating)) ")"))
+                                       reset-card-signals
+                                       (preview-refresh-effect))
+                                      (ui/effects
+                                       reset-card-signals
+                                       (ui/dispatch :lemma/review-study-card
+                                                    {:slug slug
+                                                     :rating rating
+                                                     :direction direction})))]]
               [:button
                {:id (str "rate-" (name rating))
                 :class btn-class
                 :type "button"
-                :on/click {:effect (ui/effects
-                                    reset-card-signals
-                                    (ui/dispatch :lemma/review-study-card
-                                                 {:slug slug
-                                                  :rating rating
-                                                  :direction direction}))}}
+                :on/click {:effect rate-effect}}
                [:span label]
                (when interval-label
                  [:span.study-rating-interval interval-label])
@@ -1209,10 +1273,7 @@
            [:div.study-back-footer
             [:button#mark-known-back-btn.lemma-btn.lemma-btn-sm
              {:type "button"
-              :on/click {:effect (ui/effects
-                                  reset-card-signals
-                                  (ui/dispatch :lemma/set-known-lemma
-                                               {:slug slug :known true}))}}
+              :on/click {:effect mark-known-effect}}
              "Already know (exclude from queue)"]
             [:span.study-shortcut-hint "Shortcuts: Space reveal · 1–4 rate · R replay audio"]]]]])
       (let [active-lemmas (or (:total-active-lemmas counts) 0)
@@ -1251,15 +1312,25 @@
            [:p#next-due-info (str "Next scheduled review or daily reset at " (format-instant next-due-ms))])
          (when (pos? active-lemmas)
            [:div#study-ahead-actions.study-ahead-actions
+            (when preview?
+              [:a#study-caught-up-sign-in-link.lemma-btn.lemma-btn-primary
+               {:href "/auth/sign-in"}
+               "Sign in to save progress"])
             (when can-extra-new?
-              [:button#study-extra-new-btn.lemma-btn.lemma-btn-primary
-               {:type "button"
-                :on/click {:effect (ui/effects
-                                    reset-card-signals
-                                    (ui/dispatch :lemma/request-extra-new-cards
-                                                 {:batch-size extra-batch}))}}
+              [:button#study-extra-new-btn
+               {:class (if preview? "lemma-btn" "lemma-btn lemma-btn-primary")
+                :type "button"
+                :on/click {:effect (if preview?
+                                     (ui/effects
+                                      (ui/action (str "window.__lemmaStudyPreview?.addExtraNew(" extra-batch ")"))
+                                      reset-card-signals
+                                      (preview-refresh-effect))
+                                     (ui/effects
+                                      reset-card-signals
+                                      (ui/dispatch :lemma/request-extra-new-cards
+                                                   {:batch-size extra-batch})))}}
                (str "Study extra new cards (+" extra-batch ")")])
-            (when (pos? ahead-available)
+            (when (and (not preview?) (pos? ahead-available))
               [:button#review-ahead-btn.lemma-btn
                {:type "button"
                 :on/click {:effect (ui/effects
@@ -1330,7 +1401,7 @@
                       (str remaining-new-cards " / " total-cards))]
                [:td (format-milestone-eta m)]])]]])])))
 
-(defn- known-lemmas-dialog [known-lemmas]
+(defn- known-lemmas-dialog [known-lemmas preview?]
   [:sb-modal#known-lemmas-modal.study-modal
    {:heading "Known lemmas"
     :close-label "Close known lemmas"}
@@ -1358,9 +1429,29 @@
             [:button.lemma-btn.lemma-btn-sm
              {:type "button"
               :data-restore-known-lemma slug
-              :on/click {:effect (ui/dispatch :lemma/set-known-lemma
-                                              {:slug slug :known false})}}
+              :on/click {:effect (if preview?
+                                   (ui/effects
+                                    (ui/action (str "window.__lemmaStudyPreview?.setKnown("
+                                                    (js-string-literal slug) ", false)"))
+                                    (preview-refresh-effect))
+                                   (ui/dispatch :lemma/set-known-lemma
+                                                {:slug slug :known false}))}}
              "Restore"]]])]])]
+   [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
+
+(defn- preview-settings-dialog []
+  [:sb-modal#preview-settings-modal.study-modal
+   {:heading "FSRS-6 Study Settings"
+    :close-label "Close FSRS-6 settings"}
+   [:div#preview-settings-prompt
+    [:p.lemma-summary
+     "Advanced FSRS-6 scheduler settings are saved per account and require signing in."]
+    [:p.lemma-cue
+     "Sign in to customize desired retention, maximum review interval, custom 21-weight FSRS-6 parameters, daily new-card limits, and local day timezone. You can switch recall direction right here in preview using the direction selector in the Study toolbar."]
+    [:div.study-card-front-actions
+     [:a#preview-settings-sign-in-link.lemma-btn.lemma-btn-primary
+      {:href "/auth/sign-in"}
+      "Sign in to customize FSRS-6 settings"]]]
    [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
 
 (defn- study-settings-dialog [{:keys [settings custom-weights?]} {:keys [revealed editing-note note-draft]}]
@@ -1481,44 +1572,129 @@
           "Reset to official defaults"]
          [:button.lemma-btn {:type "button" :data-sb-close "cancel"} "Cancel"]]]])))
 
-(defn- study-signed-out-page []
-  [:main#app.lemma-shell
-   [:style page-css]
-   (top-nav-bar {:active :study :auth-claims nil})
-   [:section#study-signed-out.study-signed-out-card
-    [:h1 "Study Polish Lemmas with FSRS-6"]
-    [:p.lemma-summary
-     "Sign in to study the curated Polish Lemma catalogue in frequency-rank order with spaced repetition, spoken Pronunciation Clips, private Personal Notes, and instant Lemma Profile lookup."]
-    [:ul
-     [:li "Recognition (PL → EN), production (EN → PL), or Both Study Cards derived directly from active Lemma Profiles"]
-     [:li "Per-account FSRS-6 scheduling with independent directional schedules and same-day sibling burying"]
-     [:li "Private per-Lemma Personal Notes on revealed card backs and reversible Known Lemma marking"]
-     [:li "In-session Lemma Glimpses and full Lemma Profiles without losing your place"]]
-    [:div.study-card-front-actions
-     [:a#study-sign-in-link.lemma-btn.lemma-btn-primary {:href "/auth/sign-in"} "Sign in to start studying"]
-     [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {})} "Browse Polish Lemma Reference"]]]
-   (page-footer)])
+(defn- study-preview-page
+  [{:keys [counts pacing settings known-lemmas recall-direction preview-synced?] :as data}]
+  (let [active-mode (or recall-direction (:recall-direction settings) logic/default-recall-direction)
+        intro-today (long (or (:new-introduced-today pacing) 0))
+        eff-limit (long (or (:effective-daily-new-limit pacing) (:daily-new-limit settings) logic/default-daily-new-limit))
+        extra-allowance (long (or (:extra-new-allowance pacing) 0))]
+    (ui/with-signals [revealed {:init false}]
+      [:main#app.lemma-shell
+       {:data-study-mode "preview"
+        :data-preview-synced (str (boolean preview-synced?))}
+       [:style page-css]
+       (audio-loader)
+       (study-shortcuts-loader)
+       (study-preview-loader)
+       (top-nav-bar {:active :study :auth-claims nil})
+       [:aside#study-preview-notice.study-preview-notice
+        {:role "status" :aria-label "Signed-out preview notice"}
+        [:p.study-preview-notice-copy
+         [:strong "You're not signed in — preview mode is stored only in this browser. "]
+         "Sign in to save your progress or pick up where you left off. Any preview progress merges safely without overwriting existing saved progress."]
+        [:a#study-sign-in-link.lemma-btn.lemma-btn-primary.lemma-btn-sm
+         {:href "/auth/sign-in"}
+         "Sign in"]]
+       [:button#preview-sync-btn
+        {:type "button"
+         :hidden true
+         :aria-hidden "true"
+         :on/click {:effect (preview-refresh-effect)}}
+        "Sync preview"]
+       [:header.study-header
+        [:div
+         [:h1 "Polish Lemma Study"]
+         [:p#study-mode-subtitle.lemma-subtitle
+          (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]
+        [:div.study-toolbar
+         [:span#study-direction-badge.lemma-pill
+          (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
+         [:label.study-preview-dir-picker
+          "Direction"
+          [:select#preview-recall-direction
+           {:aria-label "Preview recall direction"
+            :data-active-direction (name active-mode)
+            :on/change {:effect (ui/effects
+                                 (ui/action "window.__lemmaStudyPreview?.setRecallDirection(el.value)")
+                                 (ui/set-signal revealed false)
+                                 (preview-refresh-effect))}}
+           [:option {:value "pl-to-en" :selected (= :pl-to-en active-mode)} "PL → EN"]
+           [:option {:value "en-to-pl" :selected (= :en-to-pl active-mode)} "EN → PL"]
+           [:option {:value "both" :selected (= :both active-mode)} "Both (PL ↔ EN)"]]]
+         [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
+          (str "Known lemmas (" (:known counts) ")")]
+         [:button#open-settings-btn.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :on/click {:effect (ui/action "document.getElementById('preview-settings-modal').show()")}}
+          "FSRS-6 settings"]]]
+       [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
+        [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
+        [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
+        [:div#count-new-today.study-stat
+         (str "Today's new: " intro-today " / " eff-limit
+              (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
+        [:div#count-new.study-stat (str "New: " (:new counts))]
+        (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
+          [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
+        [:div#count-known.study-stat (str "Known: " (:known counts))]
+        [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
+       (study-card-panel (assoc data :preview? true) {:revealed revealed})
+       (study-progress-and-forecast-panel data)
+       (known-lemmas-dialog known-lemmas true)
+       (preview-settings-dialog)
+       (contextual-glance-dialog {:include-styles? false})
+       (page-footer)])))
 
 (defn study-page
-  "Render the live Datastar Polish Lemma Study page for signed-in learners or a sign-in prompt when signed out."
+  "Render the live Datastar Polish Lemma Study page for signed-in learners or interactive local preview when signed out."
   [{:keys [authenticated? email counts pacing settings known-lemmas recall-direction] :as data}]
   (if-not authenticated?
-    (study-signed-out-page)
+    (study-preview-page data)
     (let [active-mode (or recall-direction (:recall-direction settings) logic/default-recall-direction)
           intro-today (long (or (:new-introduced-today pacing) 0))
           eff-limit (long (or (:effective-daily-new-limit pacing) (:daily-new-limit settings) logic/default-daily-new-limit))
           extra-allowance (long (or (:extra-new-allowance pacing) 0))]
       (ui/with-signals [revealed {:init false}
                         editing-note {:init false}
-                        note-draft {:init ""}]
+                        note-draft {:init ""}
+                        migration-summary {:name "migrationSummary" :init "" :stable? true}
+                        migration-done {:name "migrationDone" :init false :stable? true}
+                        migration-dismissed {:name "migrationDismissed" :init false :stable? true}]
         (let [card-signals {:revealed revealed
                             :editing-note editing-note
                             :note-draft note-draft}]
-          [:main#app.lemma-shell
+          [:main#app.lemma-shell {:data-study-mode "authenticated"}
            [:style page-css]
            (audio-loader)
            (study-shortcuts-loader)
+           (study-preview-loader)
            (top-nav-bar {:active :study :auth-claims {:email email}})
+           [:aside#study-migration-summary.study-migration-banner
+            {:role "status"
+             :aria-label "Preview migration summary"
+             :bind/show (ui/js migration-summary " && !" migration-dismissed)}
+            [:p#study-migration-summary-text {:bind/text migration-summary}]
+            [:button#dismiss-migration-summary-btn.lemma-btn.lemma-btn-sm
+             {:type "button"
+              :on/click {:effect (ui/set-signal migration-dismissed true)}}
+             "Dismiss"]]
+           [:span#study-migration-done-flag
+            {:hidden true
+             :aria-hidden "true"
+             :bind/text migration-done}]
+           [:button#preview-migrate-btn
+            {:type "button"
+             :hidden true
+             :aria-hidden "true"
+             :on/click {:effect (ui/dispatch :lemma/migrate-study-preview
+                                             {:reviews (ui/js "window.__lemmaStudyPreview?.getReviews() || []")
+                                              :known-slugs (ui/js "window.__lemmaStudyPreview?.getKnownSlugs() || []")
+                                              :recall-direction (ui/js "window.__lemmaStudyPreview?.getRecallDirection() || 'pl-to-en'")
+                                              :recall-direction-chosen (ui/js "Boolean(window.__lemmaStudyPreview?.isRecallDirectionChosen?.())")
+                                              :timezone (ui/js "window.__lemmaStudyPreview?.getTimezone() || 'UTC'")})}}
+            "Migrate preview"]
            [:header.study-header
             [:div
              [:h1 "Polish Lemma Study"]
@@ -1548,7 +1724,7 @@
             [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
            (study-card-panel data card-signals)
            (study-progress-and-forecast-panel data)
-           (known-lemmas-dialog known-lemmas)
+           (known-lemmas-dialog known-lemmas false)
            (study-settings-dialog data card-signals)
            (contextual-glance-dialog {:include-styles? false})
            (page-footer)])))))

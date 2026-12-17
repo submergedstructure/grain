@@ -849,13 +849,21 @@
                (:cognitect.anomalies/category
                 (lemmas/update-study-settings! ctx {:request-retention 0.85 :maximum-interval 365}))))
         (is (= :cognitect.anomalies/forbidden
+               (:cognitect.anomalies/category
+                (lemmas/migrate-study-preview! ctx {:reviews [] :known-slugs []}))))
+        (is (= :cognitect.anomalies/forbidden
                (:cognitect.anomalies/category (lemmas/study-queue ctx)))))
 
-      (testing "signed-out visitors to /study see an interim explanation and sign-in prompt"
+      (testing "signed-out visitors to /study get an interactive Study preview with persistent sign-in notice and prompts"
         (let [resp (run-query ctx :lemma/study-page {})
               rendered (pr-str (:datastar/hiccup resp))]
           (is (false? (:authenticated? (:query/result resp))))
-          (is (str/includes? rendered "study-signed-out"))
+          (is (true? (:preview? (:query/result resp))))
+          (is (= "być" (get-in resp [:query/result :current-card :slug])))
+          (is (str/includes? rendered "study-preview-notice"))
+          (is (str/includes? rendered "preview-recall-direction"))
+          (is (str/includes? rendered "preview-personal-note-sign-in-link"))
+          (is (str/includes? rendered "preview-settings-sign-in-link"))
           (is (str/includes? rendered "/auth/sign-in"))
           (is (str/includes? rendered "/reference")))))))
 
@@ -1617,3 +1625,155 @@
             (is (str/includes? prof-html "profile-known-toggle-btn"))
             (is (str/includes? prof-html "Note from study/profile"))
             (is (str/includes? prof-html "profile-personal-note-visibility-notice"))))))))
+
+(deftest signed-out-study-preview-and-conservative-migration
+  (with-context
+    (fn [ctx]
+      (let [t0 1765972800000
+            t1 (+ t0 15000)
+            t2 (+ t0 30000)
+            brand-new-id (random-uuid)
+            returning-id (random-uuid)
+            brand-new (learner-ctx ctx brand-new-id "newlearner@example.org" t2)
+            returning (learner-ctx ctx returning-id "returning@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "byc" :lemma "być" :rank 1}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "w" :lemma "w" :rank 2}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "nie" :lemma "nie" :rank 3}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "miec" :lemma "mieć" :rank 4}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 5}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "kot" :lemma "kot" :rank 6}))
+
+        (testing "signed-out /study query replays preview reviews, Known Lemmas, and recall directions via FSRS-6"
+          (let [initial (:query/result (run-query ctx :lemma/study-page {:now-ms t0}))]
+            (is (true? (:preview? initial)))
+            (is (= "byc" (get-in initial [:current-card :slug])))
+            (is (= :pl-to-en (:recall-direction initial)))
+            (is (= "1m" (get-in initial [:preview-intervals :again :label])))
+            (is (= "8d" (get-in initial [:preview-intervals :easy :label]))))
+
+          (let [after-review (:query/result
+                              (run-query ctx :lemma/study-page
+                                         {:now-ms t2
+                                          :preview-reviews [{:slug "byc" :direction :pl-to-en :rating :easy :reviewed-at-ms t0}
+                                                            {:slug "ghost" :direction :pl-to-en :rating :good :reviewed-at-ms t1}]
+                                          :preview-known-slugs ["w" "ghost"]
+                                          :preview-recall-direction :pl-to-en
+                                          :preview-synced true}))]
+            (is (= "nie" (get-in after-review [:current-card :slug])))
+            (is (= 1 (get-in after-review [:counts :known])))
+            (is (= ["w"] (mapv :slug (:known-lemmas after-review))))
+            (is (= 1 (:preview-review-count after-review))))
+
+          (let [en-mode (:query/result
+                         (run-query ctx :lemma/study-page
+                                    {:now-ms t2
+                                     :preview-recall-direction :en-to-pl
+                                     :preview-synced true}))]
+            (is (= :en-to-pl (:recall-direction en-mode)))
+            (is (= :en-to-pl (get-in en-mode [:current-card :direction])))
+            (is (some? (get-in en-mode [:current-card :production-prompt]))))
+
+          (let [both-mode (:query/result
+                           (run-query ctx :lemma/study-page
+                                      {:now-ms t2
+                                       :preview-reviews [{:slug "byc" :direction :pl-to-en :rating :easy :reviewed-at-ms t0}]
+                                       :preview-recall-direction :both
+                                       :preview-synced true}))]
+            (is (= :both (:recall-direction both-mode)))
+            (is (= 1 (get-in both-mode [:counts :buried])))
+            (is (= "w" (get-in both-mode [:current-card :slug])))))
+
+        (testing "brand-new Account imports preview reviews, Known Lemmas, and chosen recall direction automatically"
+          (let [res (lemmas/migrate-study-preview!
+                     brand-new
+                     {:reviews [{:slug "byc" :direction :pl-to-en :rating :good :reviewed-at-ms t0}
+                                {:slug "w" :direction :pl-to-en :rating :easy :reviewed-at-ms t1}
+                                {:slug "missing-slug" :direction :pl-to-en :rating :easy :reviewed-at-ms t1}]
+                      :known-slugs ["nie" "missing-slug"]
+                      :recall-direction :en-to-pl
+                      :recall-direction-chosen true
+                      :timezone "Europe/Warsaw"})
+                summary (:command/result res)]
+            (is (nil? (:cognitect.anomalies/category res)))
+            (is (= 2 (:imported-reviews summary)))
+            (is (= 1 (:imported-known-lemmas summary)))
+            (is (= 0 (:preserved-lemmas summary)))
+            (is (= :imported (:recall-direction-status summary)))
+            (is (= :en-to-pl (:recall-direction summary)))
+            (is (str/includes? (:summary summary) "2 preview reviews"))
+            (is (str/includes? (:summary summary) "1 known lemma"))
+            (is (str/includes? (:summary summary) "EN → PL"))
+            (is (true? (get-in res [:datastar/signals :migrationDone])))
+            (is (= (:summary summary) (get-in res [:datastar/signals :migrationSummary])))
+
+            (let [byc-sched (lemmas/study-schedule brand-new brand-new-id "byc" :pl-to-en)
+                  w-sched (lemmas/study-schedule brand-new brand-new-id "w" :pl-to-en)
+                  settings (lemmas/learner-study-settings brand-new brand-new-id)]
+              (is (= :learning (:state byc-sched)))
+              (is (= 1 (:reps byc-sched)))
+              (is (= :review (:state w-sched)))
+              (is (= 1 (:reps w-sched)))
+              (is (true? (lemmas/known-lemma? brand-new brand-new-id "nie")))
+              (is (= :en-to-pl (:recall-direction settings)))
+              (is (= "Europe/Warsaw" (:timezone settings))))))
+
+        (testing "returning Account conservatively merges only New Lemmas and never overwrites existing schedules, Known Lemmas, or saved StudySettings"
+          (lemmas/update-study-settings! returning {:request-retention 0.85
+                                                    :maximum-interval 180
+                                                    :recall-direction :both
+                                                    :daily-new-limit 12})
+          (lemmas/review-study-card! returning "byc" :easy :pl-to-en)
+          (lemmas/review-study-card! returning "w" :good :en-to-pl)
+          (lemmas/set-known-lemma! returning "miec" true)
+
+          (let [byc-before (lemmas/study-schedule returning returning-id "byc" :pl-to-en)
+                w-en-before (lemmas/study-schedule returning returning-id "w" :en-to-pl)
+                settings-before (lemmas/learner-study-settings returning returning-id)
+                res (lemmas/migrate-study-preview!
+                     (assoc returning :lemma/now-ms t2)
+                     {:reviews [{:slug "byc" :direction :pl-to-en :rating :again :reviewed-at-ms t1}
+                                {:slug "w" :direction :pl-to-en :rating :easy :reviewed-at-ms t1}
+                                {:slug "miec" :direction :pl-to-en :rating :good :reviewed-at-ms t1}
+                                {:slug "dom" :direction :pl-to-en :rating :easy :reviewed-at-ms t1}]
+                      :known-slugs ["byc" "kot"]
+                      :recall-direction :en-to-pl
+                      :recall-direction-chosen true
+                      :timezone "America/New_York"})
+                summary (:command/result res)]
+            (is (nil? (:cognitect.anomalies/category res)))
+            (is (= 1 (:imported-reviews summary)))
+            (is (= 1 (:imported-known-lemmas summary)))
+            (is (= 3 (:preserved-lemmas summary)))
+            (is (= #{"byc" "w" "miec"} (set (:preserved-slugs summary))))
+            (is (= :preserved (:recall-direction-status summary)))
+            (is (= :both (:recall-direction summary)))
+            (is (str/includes? (:summary summary) "1 preview review"))
+            (is (str/includes? (:summary summary) "1 known lemma"))
+            (is (str/includes? (:summary summary) "preserved existing account progress for 3 lemmas"))
+            (is (str/includes? (:summary summary) "kept your saved recall direction"))
+
+            (is (= byc-before (lemmas/study-schedule returning returning-id "byc" :pl-to-en)))
+            (is (false? (lemmas/known-lemma? returning returning-id "byc")))
+            (is (= w-en-before (lemmas/study-schedule returning returning-id "w" :en-to-pl)))
+            (is (nil? (lemmas/study-schedule returning returning-id "w" :pl-to-en)))
+            (is (true? (lemmas/known-lemma? returning returning-id "miec")))
+            (is (nil? (lemmas/study-schedule returning returning-id "miec" :pl-to-en)))
+            (is (= :review (:state (lemmas/study-schedule returning returning-id "dom" :pl-to-en))))
+            (is (true? (lemmas/known-lemma? returning returning-id "kot")))
+            (is (= settings-before (lemmas/learner-study-settings returning returning-id))))
+
+          (testing "migrating when every previewed Lemma already has Account progress emits zero events and reports preservation"
+            (let [res (lemmas/migrate-study-preview!
+                       (assoc returning :lemma/now-ms (+ t2 5000))
+                       {:reviews [{:slug "byc" :direction :pl-to-en :rating :again :reviewed-at-ms t2}
+                                  {:slug "dom" :direction :pl-to-en :rating :again :reviewed-at-ms t2}]
+                        :known-slugs ["miec"]
+                        :recall-direction :both
+                        :recall-direction-chosen true})
+                  summary (:command/result res)]
+              (is (nil? (:cognitect.anomalies/category res)))
+              (is (= 0 (:imported-reviews summary)))
+              (is (= 0 (:imported-known-lemmas summary)))
+              (is (= 3 (:preserved-lemmas summary)))
+              (is (str/includes? (:summary summary) "Preserved existing account progress for 3 lemmas"))
+              (is (true? (get-in res [:datastar/signals :migrationDone]))))))))))

@@ -234,6 +234,23 @@
    [:batch-size {:optional true} [:int {:min 1 :max 100}]]
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
+(def preview-review
+  "One locally recorded Study Card review from a signed-out Study preview."
+  [:map
+   [:slug :lemma/slug]
+   [:direction :lemma/study-direction]
+   [:rating :lemma/study-rating]
+   [:reviewed-at-ms :int]])
+
+(def migrate-study-preview-command
+  "Input schema for conservatively migrating signed-out Study preview activity into the signed-in account."
+  [:map
+   [:reviews {:optional true} [:vector {:max 200} :lemma/preview-review]]
+   [:known-slugs {:optional true} [:vector {:max 200} :lemma/slug]]
+   [:recall-direction {:optional true} :lemma/recall-direction-mode]
+   [:recall-direction-chosen {:optional true} :boolean]
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
+
 (def study-queue-query
   "Input schema for the signed-in account's prioritized FSRS-6 Study Queue data query."
   [:map
@@ -241,10 +258,15 @@
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
 (def study-page-query
-  "Input schema for the Datastar Polish Lemma Study page."
+  "Input schema for the Datastar Polish Lemma Study page, including optional local preview state when signed out."
   [:map
    [:now-ms {:optional true} :int]
-   [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
+   [:timezone {:optional true} [:maybe :lemma/timezone-id]]
+   [:preview-reviews {:optional true} [:vector {:max 200} :lemma/preview-review]]
+   [:preview-known-slugs {:optional true} [:vector {:max 200} :lemma/slug]]
+   [:preview-recall-direction {:optional true} :lemma/recall-direction-mode]
+   [:preview-extra-new {:optional true} [:int {:min 0 :max 200}]]
+   [:preview-synced {:optional true} :boolean]])
 
 (def study-card-reviewed-event
   "Stored event payload after advancing a learner's FSRS-6 schedule for a Study Card."
@@ -412,5 +434,7 @@
    :lemma/update-study-settings update-study-settings-command
    :lemma/request-extra-new-cards request-extra-new-cards-command
    :lemma/request-review-ahead request-review-ahead-command
+   :lemma/preview-review preview-review
+   :lemma/migrate-study-preview migrate-study-preview-command
    :lemma/study-queue study-queue-query
    :lemma/study-page study-page-query})

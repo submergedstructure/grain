@@ -17,6 +17,7 @@
 (def update-study-settings! commands/update-study-settings!)
 (def request-extra-new-cards! commands/request-extra-new-cards!)
 (def request-review-ahead! commands/request-review-ahead!)
+(def migrate-study-preview! commands/migrate-study-preview!)
 (def live-catalogue-resource commands/live-catalogue-resource)
 (def representative-catalogue-resource commands/representative-catalogue-resource)
 (def import-catalogue! commands/import-catalogue!)

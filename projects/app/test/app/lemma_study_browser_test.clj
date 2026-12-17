@@ -85,10 +85,12 @@
               (.setDefaultTimeout page 10000)
               (.addInitScript context stub-audio-js)
 
-              (testing "signed-out visitor sees interim Study prompt and navigates freely to Lemma Reference"
+              (testing "signed-out visitor sees interactive Study preview with persistent notice and navigates freely to Lemma Reference"
                 (.navigate page (str origin "/study"))
-                (.waitFor (.locator page "#study-signed-out"))
-                (is (str/includes? (.textContent (.locator page "#study-signed-out")) "Sign in to start studying"))
+                (.waitFor (.locator page "#study-preview-notice"))
+                (.waitFor (.locator page "#study-card"))
+                (is (str/includes? (.textContent (.locator page "#study-preview-notice")) "not signed in"))
+                (is (.isVisible (.locator page "#study-sign-in-link")))
                 (.click (.locator page "a[data-nav-link='reference']"))
                 (.waitFor (.locator page "#lemma-results"))
                 (is (str/includes? (.url page) "/reference"))
@@ -348,6 +350,191 @@
                 (.waitForFunction page "() => document.querySelector('#profile-study-status')?.textContent === 'Learning'"))
 
               (is (empty? @errors))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest signed-out-study-preview-and-conservative-migration-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "lemma-preview-migration-" (make-array FileAttribute 0)))
+        mail (LinkedBlockingQueue.)
+        settings (config/load-env
+                  {:env "dev"
+                   :nrepl-port nil
+                   :webserver/http-host "127.0.0.1"
+                   :webserver/http-port 0
+                   :event-store-conn/type :sqlite
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
+                   :email/sender (recording-sender mail)})]
+    (try
+      (let [system (app/start settings)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "brandnew@example.org"))))
+          (let [returning-res (users/provision! ctx "returning@example.org")
+                returning-id (-> returning-res :command-result/events first :user-id)
+                returning-ctx (assoc ctx
+                                     :auth-claims {:user-id returning-id :email "returning@example.org"}
+                                     :lemma/now-ms (- (System/currentTimeMillis) 60000))]
+            (is (nil? (:cognitect.anomalies/category returning-res)))
+            (is (some? returning-id))
+            (lemmas/update-study-settings! returning-ctx {:request-retention 0.85
+                                                        :maximum-interval 180
+                                                        :recall-direction :pl-to-en
+                                                        :daily-new-limit 10})
+            (lemmas/review-study-card! returning-ctx "być" :easy :pl-to-en)
+            (lemmas/set-known-lemma! returning-ctx "mieć" true)
+
+            (let [byc-schedule-before (lemmas/study-schedule returning-ctx returning-id "być" :pl-to-en)]
+              (with-open [playwright (Playwright/create)
+                          browser (.launch (.chromium playwright))]
+
+                (testing "signed-out learner interactively previews Study and migrates cleanly into a brand-new Account"
+                  (with-open [context (.newContext browser)
+                              page (.newPage context)]
+                    (let [errors (atom [])]
+                      (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                      (.setDefaultTimeout page 10000)
+                      (.addInitScript context stub-audio-js)
+
+                      (.navigate page (str origin "/study"))
+                      (.waitFor (.locator page "#study-preview-notice"))
+                      (.waitFor (.locator page "#study-card"))
+                      (.waitForFunction page "() => !!window.__lemmaStudyPreview && !!window.__lemmaAudioControllerInitialized && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+                      (is (str/includes? (.textContent (.locator page "#study-preview-notice")) "not signed in"))
+                      (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                      (.waitForFunction page "() => window.__playedClips.length === 1")
+
+                      (.click (.locator page "#reveal-answer-btn"))
+                      (.waitFor (.locator page "#study-card-back"))
+                      (is (.isVisible (.locator page "#preview-personal-note-sign-in-link")))
+                      (is (= 0 (.count (.locator page "#personal-note-input"))))
+
+                      (.click (.locator page "#study-card-connections button[data-lemma-glance-trigger='mieć']"))
+                      (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
+                      (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'mieć'")
+                      (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+                      (is (.isVisible (.locator page "#study-card-back")))
+
+                      (.click (.locator page "#open-settings-btn"))
+                      (.waitFor (.locator page "#preview-settings-modal dialog:modal"))
+                      (is (.isVisible (.locator page "#preview-settings-sign-in-link")))
+                      (.click (.locator page "#preview-settings-modal button[data-sb-close='close']"))
+                      (.waitForFunction page "() => !document.querySelector('#preview-settings-modal dialog:modal')")
+
+                      (.click (.locator page "#rate-good"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
+                      (is (.isVisible (.locator page "#study-preview-notice")))
+
+                      (.click (.locator page "#mark-known-btn"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
+                      (is (= "Known: 1" (.textContent (.locator page "#count-known"))))
+
+                      (.click (.locator page "#open-known-lemmas-btn"))
+                      (.waitFor (.locator page "#known-lemmas-modal dialog:modal"))
+                      (.click (.locator page "button[data-restore-known-lemma='w']"))
+                      (.waitForFunction page "() => document.querySelector('#count-known')?.textContent === 'Known: 0'")
+                      (.click (.locator page "#known-lemmas-modal button[data-sb-close='close']"))
+                      (.waitForFunction page "() => !document.querySelector('#known-lemmas-modal dialog:modal')")
+                      (is (= "w" (.textContent (.locator page "#study-card-headword"))))
+
+                      (.click (.locator page "#reveal-answer-btn"))
+                      (.waitFor (.locator page "#study-card-back"))
+                      (.click (.locator page "#rate-easy"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
+                      (.click (.locator page "#mark-known-btn"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'mieć'")
+
+                      (.selectOption (.locator page "#preview-recall-direction") "en-to-pl")
+                      (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl'")
+                      (is (= "Mode: EN → PL" (.textContent (.locator page "#study-direction-badge"))))
+                      (is (not (.isVisible (.locator page "#study-card-headword"))))
+                      (is (str/includes? (.textContent (.locator page "#study-card-production-prompt")) "to be"))
+
+                      (.click (.locator page "a[data-nav-link='reference']"))
+                      (.waitFor (.locator page "#lemma-results"))
+                      (.click (.locator page "a[data-nav-link='study']"))
+                      (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: EN → PL' && document.querySelector('#count-known')?.textContent === 'Known: 1'")
+
+                      (http-post-form origin "/auth/magic-link" "email-address=brandnew%40example.org")
+                      (let [message (.poll mail 30 TimeUnit/SECONDS)
+                            verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                        (is (some? verify-path))
+                        (.navigate page (str origin verify-path))
+                        (.waitFor (.locator page "a[href='/study']"))
+                        (.click (.locator page "a[href='/study']"))
+                        (.waitFor (.locator page "#study-migration-summary"))
+                        (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
+                          (is (str/includes? summary-text "2 preview reviews"))
+                          (is (str/includes? summary-text "1 known lemma"))
+                          (is (str/includes? summary-text "EN → PL")))
+                        (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
+                        (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: EN → PL' && document.querySelector('#count-known')?.textContent === 'Known: 1'")
+                        (is (= 0 (.count (.locator page "#study-preview-notice"))))
+                        (.click (.locator page "#dismiss-migration-summary-btn"))
+                        (.waitForFunction page "() => !document.querySelector('#study-migration-summary')?.offsetParent"))
+                      (is (empty? @errors)))))
+
+                (testing "returning Account merges only New Lemmas and preserves existing schedules, Known Lemmas, and saved direction"
+                  (with-open [context (.newContext browser)
+                              page (.newPage context)]
+                    (let [errors (atom [])]
+                      (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                      (.setDefaultTimeout page 10000)
+                      (.addInitScript context stub-audio-js)
+
+                      (.navigate page (str origin "/study"))
+                      (.waitFor (.locator page "#study-card"))
+                      (.waitForFunction page "() => !!window.__lemmaStudyPreview && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+
+                      (.click (.locator page "#reveal-answer-btn"))
+                      (.waitFor (.locator page "#study-card-back"))
+                      (.click (.locator page "#rate-again"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
+
+                      (.click (.locator page "#reveal-answer-btn"))
+                      (.waitFor (.locator page "#study-card-back"))
+                      (.click (.locator page "#rate-easy"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
+
+                      (.click (.locator page "#mark-known-btn"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'mieć'")
+
+                      (.click (.locator page "#mark-known-btn"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'na'")
+
+                      (.selectOption (.locator page "#preview-recall-direction") "both")
+                      (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: Both (PL ↔ EN)'")
+
+                      (http-post-form origin "/auth/magic-link" "email-address=returning%40example.org")
+                      (let [message (.poll mail 30 TimeUnit/SECONDS)
+                            verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                        (is (some? verify-path))
+                        (.navigate page (str origin verify-path))
+                        (.waitFor (.locator page "a[href='/study']"))
+                        (.click (.locator page "a[href='/study']"))
+                        (.waitFor (.locator page "#study-migration-summary"))
+                        (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
+                          (is (str/includes? summary-text "1 preview review"))
+                          (is (str/includes? summary-text "1 known lemma"))
+                          (is (str/includes? summary-text "preserved existing account progress for 2 lemmas"))
+                          (is (str/includes? summary-text "kept your saved recall direction")))
+                        (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
+                        (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: PL → EN' && document.querySelector('#count-known')?.textContent === 'Known: 2'")
+
+                        (is (= byc-schedule-before
+                               (lemmas/study-schedule returning-ctx returning-id "być" :pl-to-en)))
+                        (is (= :review
+                               (:state (lemmas/study-schedule returning-ctx returning-id "w" :pl-to-en))))
+                        (is (true? (lemmas/known-lemma? returning-ctx returning-id "nie")))
+                        (is (true? (lemmas/known-lemma? returning-ctx returning-id "mieć")))
+                        (is (= :pl-to-en (:recall-direction (lemmas/learner-study-settings returning-ctx returning-id))))
+                        (is (= 0.85 (:request-retention (lemmas/learner-study-settings returning-ctx returning-id)))))
+                      (is (empty? @errors))))))))
           (finally (app/stop system))))
       (finally
         (doseq [file (reverse (file-seq dir))]

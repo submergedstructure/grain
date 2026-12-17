@@ -728,6 +728,14 @@
   "Minimum distinct active days in the rolling window before switching from daily-limit cold-start estimate."
   3)
 
+(def preview-storage-ttl-days
+  "Maximum local browser retention window in days for signed-out Study preview activity."
+  7)
+
+(def preview-max-reviews
+  "Maximum number of locally recorded preview reviews accepted for preview rendering or sign-in migration."
+  200)
+
 (def ms-per-hour
   "Number of milliseconds in one hour."
   (* 60 60 1000))
@@ -1742,3 +1750,269 @@
       :recall-direction recall-direction
       :timezone timezone-str
       :custom-weights? (custom-weights? (:weights params))})))
+
+;; --- Signed-Out Study Preview & Conservative Sign-In Migration ---
+
+(def ^:private migration-direction-labels
+  {:pl-to-en "PL → EN"
+   :en-to-pl "EN → PL"
+   :both "Both (PL ↔ EN)"})
+
+(defn- ordered-valid-preview-reviews
+  "Filter preview reviews to active Lemma slugs, cap count, clamp timestamps, and preserve chronological order."
+  [active-slug-set reviews clamp-now-ms]
+  (->> (or reviews [])
+       (filter #(and (contains? active-slug-set (:slug %))
+                     (contains? #{:pl-to-en :en-to-pl} (:direction %))
+                     (contains? #{:again :hard :good :easy} (:rating %))
+                     (integer? (:reviewed-at-ms %))))
+       (take preview-max-reviews)
+       (map-indexed (fn [idx r]
+                      (let [ts (long (:reviewed-at-ms r))]
+                        (assoc r
+                               :idx idx
+                               :reviewed-at-ms (if clamp-now-ms
+                                                 (min ts (long clamp-now-ms))
+                                                 ts)))))
+       (sort-by (juxt :reviewed-at-ms :idx))
+       vec))
+
+(defn replay-preview-schedules
+  "Replay local signed-out preview reviews deterministically through FSRS-6 to derive preview schedule maps."
+  [active-slug-set reviews params]
+  (let [ordered (ordered-valid-preview-reviews active-slug-set reviews nil)]
+    (reduce
+     (fn [acc {:keys [slug direction rating reviewed-at-ms]}]
+       (let [k [slug direction]
+             existing (get acc k)
+             scheduled (schedule-review existing rating reviewed-at-ms params)
+             first-reviewed (or (:first-reviewed-ms existing) reviewed-at-ms)]
+         (assoc acc k (assoc scheduled
+                             :slug slug
+                             :direction direction
+                             :first-reviewed-ms first-reviewed))))
+     {}
+     ordered)))
+
+(defn build-study-preview-queue
+  "Assemble a signed-out visitor's interactive FSRS-6 Study Preview queue from local browser preview state."
+  [active-profiles {:keys [preview-reviews preview-known-slugs preview-recall-direction
+                           preview-extra-new timezone preview-synced]}
+   at-ms lookup-active-profile]
+  (let [active-slug-set (into #{} (map :slug) active-profiles)
+        valid-reviews (ordered-valid-preview-reviews active-slug-set preview-reviews at-ms)
+        schedules-by-key (replay-preview-schedules active-slug-set valid-reviews default-study-settings)
+        known-set (into #{} (filter active-slug-set) (or preview-known-slugs []))
+        recall-dir (or preview-recall-direction default-recall-direction)
+        tz-str (or (when-let [z (parse-zone-id timezone)] (.getId z))
+                   default-timezone)
+        zone (resolve-zone-id tz-str)
+        today-key (local-day-key at-ms zone)
+        extra-new (max 0 (long (or preview-extra-new 0)))
+        settings (assoc default-study-settings
+                        :recall-direction recall-dir
+                        :timezone tz-str
+                        :daily-new-limit default-daily-new-limit)
+        pacing (when (pos? extra-new)
+                 {:local-day today-key
+                  :extra-new-allowance extra-new
+                  :review-ahead-remaining 0
+                  :review-ahead-completed #{}})]
+    (assoc (build-study-queue active-profiles
+                              schedules-by-key
+                              known-set
+                              {}
+                              settings
+                              pacing
+                              at-ms
+                              tz-str
+                              lookup-active-profile)
+           :authenticated? false
+           :preview? true
+           :preview-synced? (boolean preview-synced)
+           :preview-review-count (count valid-reviews))))
+
+(defn- join-english-list
+  "Join a sequence of short phrases with commas and 'and'."
+  [parts]
+  (case (count parts)
+    0 ""
+    1 (first parts)
+    2 (str (first parts) " and " (second parts))
+    (str (str/join ", " (butlast parts)) ", and " (last parts))))
+
+(defn format-preview-migration-summary
+  "Build a concise learner-facing summary describing what preview activity was imported versus preserved."
+  [{:keys [imported-reviews imported-known-lemmas preserved-lemmas
+           recall-direction-status recall-direction]}]
+  (let [imported-parts
+        (cond-> []
+          (pos? imported-reviews)
+          (conj (str imported-reviews " preview " (if (= 1 imported-reviews) "review" "reviews")))
+
+          (pos? imported-known-lemmas)
+          (conj (str imported-known-lemmas " known " (if (= 1 imported-known-lemmas) "lemma" "lemmas")))
+
+          (= :imported recall-direction-status)
+          (conj (str (get migration-direction-labels recall-direction (name recall-direction))
+                     " recall direction")))
+        preserved-parts
+        (cond-> []
+          (pos? preserved-lemmas)
+          (conj (str "preserved existing account progress for "
+                     preserved-lemmas " "
+                     (if (= 1 preserved-lemmas) "lemma" "lemmas")))
+
+          (= :preserved recall-direction-status)
+          (conj "kept your saved recall direction"))]
+    (cond
+      (and (seq imported-parts) (seq preserved-parts))
+      (str "Imported " (join-english-list imported-parts)
+           "; " (join-english-list preserved-parts) ".")
+
+      (seq imported-parts)
+      (str "Imported " (join-english-list imported-parts) " into your account.")
+
+      (seq preserved-parts)
+      (str (str/capitalize (join-english-list preserved-parts))
+           "; no preview changes were overwritten.")
+
+      :else
+      "No preview activity to import.")))
+
+(defn plan-study-preview-migration
+  "Compute the conservative non-destructive migration events and summary for merging preview activity into a signed-in account."
+  [user-id active-profiles-by-slug existing-schedules-by-key existing-known-slugs
+   existing-settings {:keys [reviews known-slugs recall-direction recall-direction-chosen timezone]} now]
+  (let [active-slug-set (set (keys active-profiles-by-slug))
+        existing-known-set (set existing-known-slugs)
+        valid-reviews (ordered-valid-preview-reviews active-slug-set reviews now)
+        valid-known-slugs (vec (distinct (filter active-slug-set (or known-slugs []))))
+        touched-slugs (vec (distinct (concat (map :slug valid-reviews) valid-known-slugs)))
+        has-existing-progress? (fn [slug]
+                                 (or (contains? existing-schedules-by-key [slug :pl-to-en])
+                                     (contains? existing-schedules-by-key [slug :en-to-pl])
+                                     (contains? existing-known-set slug)))
+        preserved-slugs (filterv has-existing-progress? touched-slugs)
+        eligible-slug-set (set (remove has-existing-progress? touched-slugs))
+        params (effective-study-params existing-settings)
+        eligible-reviews (filterv #(contains? eligible-slug-set (:slug %)) valid-reviews)
+        review-replay
+        (reduce
+         (fn [{:keys [schedules events imported-slugs]} {:keys [slug direction rating reviewed-at-ms]}]
+           (let [k [slug direction]
+                 prior (get schedules k)
+                 scheduled (schedule-review prior rating reviewed-at-ms params)
+                 body (assoc scheduled
+                             :user-id user-id
+                             :slug slug
+                             :direction direction
+                             :rating rating
+                             :reviewed-at-ms reviewed-at-ms
+                             :review-ahead false)
+                 s-tag (study-schedule-tag user-id slug direction)
+                 ev (es/->event {:type :lemma/study-card-reviewed
+                                 :tags #{[:user user-id] (slug-tag slug) s-tag}
+                                 :body body})]
+             {:schedules (assoc schedules k (assoc scheduled
+                                                   :slug slug
+                                                   :direction direction
+                                                   :first-reviewed-ms (or (:first-reviewed-ms prior) reviewed-at-ms)))
+              :events (conj events ev)
+              :imported-slugs (conj imported-slugs slug)}))
+         {:schedules {} :events [] :imported-slugs #{}}
+         eligible-reviews)
+        eligible-known-slugs (filterv #(contains? eligible-slug-set %) valid-known-slugs)
+        known-events
+        (mapv (fn [slug]
+                (es/->event {:type :lemma/known-lemma-updated
+                             :tags #{[:user user-id] (slug-tag slug) (known-lemma-tag user-id slug)}
+                             :body {:user-id user-id
+                                    :slug slug
+                                    :known true
+                                    :updated-at-ms now}}))
+              eligible-known-slugs)
+        preview-dir (or recall-direction default-recall-direction)
+        explicitly-chosen? (boolean (or recall-direction-chosen
+                                        (and recall-direction (not= recall-direction default-recall-direction))))
+        account-dir (or (:recall-direction existing-settings) default-recall-direction)
+        recall-direction-status
+        (cond
+          (and (nil? existing-settings) explicitly-chosen?)
+          :imported
+
+          (and (some? existing-settings) explicitly-chosen? (not= preview-dir account-dir))
+          :preserved
+
+          :else
+          :unchanged)
+        resolved-tz (or (when-let [z (parse-zone-id timezone)] (.getId z))
+                        default-timezone)
+        settings-events
+        (if (= :imported recall-direction-status)
+          [(es/->event {:type :lemma/study-settings-updated
+                        :tags #{[:user user-id] (study-settings-tag user-id)}
+                        :body (assoc default-study-settings
+                                     :user-id user-id
+                                     :recall-direction preview-dir
+                                     :timezone resolved-tz
+                                     :daily-new-limit default-daily-new-limit
+                                     :updated-at-ms now)})]
+          [])
+        all-events (vec (concat (:events review-replay) known-events settings-events))
+        imported-slugs (set/union (:imported-slugs review-replay) (set eligible-known-slugs))
+        summary-data {:imported-reviews (count (:events review-replay))
+                      :imported-lemmas (count imported-slugs)
+                      :imported-known-lemmas (count known-events)
+                      :preserved-lemmas (count preserved-slugs)
+                      :preserved-slugs preserved-slugs
+                      :recall-direction-status recall-direction-status
+                      :recall-direction (if (= :imported recall-direction-status) preview-dir account-dir)}
+        summary-text (format-preview-migration-summary summary-data)]
+    {:events all-events
+     :imported-slugs imported-slugs
+     :import-settings? (= :imported recall-direction-status)
+     :result (assoc summary-data :summary summary-text)}))
+
+(defn study-preview-migration-transition
+  "Build an atomic event append, CAS guard, and Datastar confirmation signals for preview migration."
+  [user-id {:keys [events imported-slugs import-settings? result]}]
+  (let [cas-types (set/union events/schedule-types
+                             events/known-lemma-types
+                             events/study-settings-types)
+        cas-predicate
+        (fn [history]
+          (let [final
+                (reduce
+                 (fn [acc e]
+                   (let [t (:event/type e)
+                         slug (:slug e)]
+                     (cond
+                       (and (= :lemma/study-card-reviewed t)
+                            (contains? imported-slugs slug))
+                       (reduced {:conflict? true})
+
+                       (and (= :lemma/known-lemma-updated t)
+                            (contains? imported-slugs slug))
+                       (assoc-in acc [:known slug] (boolean (:known e)))
+
+                       (and import-settings?
+                            (= :lemma/study-settings-updated t))
+                       (reduced {:conflict? true})
+
+                       :else acc)))
+                 {:known {}}
+                 history)]
+            (and (not (:conflict? final))
+                 (not (some true? (vals (:known final)))))))
+        base {:command/result result
+              :datastar/signals {:migrationSummary (:summary result)
+                                 :migrationDone true
+                                 :migrationDismissed false}}]
+    (if (seq events)
+      (assoc base
+             :command-result/events events
+             :command-result/cas {:types cas-types
+                                  :tags #{[:user user-id]}
+                                  :predicate-fn cas-predicate})
+      base)))

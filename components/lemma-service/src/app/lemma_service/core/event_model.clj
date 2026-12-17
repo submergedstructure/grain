@@ -76,7 +76,16 @@
      :produces #{:lemma/review-ahead-requested}
      :grain/allium [{:spec "app.allium"
                      :kind :rule
-                     :name "RequestReviewAhead"}]}}
+                     :name "RequestReviewAhead"}]}
+
+    :lemma/migrate-study-preview
+    {:description "Conservatively migrate signed-out Study preview reviews, Known Lemma marks, and recall direction into the signed-in account without overwriting existing progress."
+     :schema s/migrate-study-preview-command
+     :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}
+     :produces #{:lemma/study-card-reviewed :lemma/known-lemma-updated :lemma/study-settings-updated}
+     :grain/allium [{:spec "app.allium"
+                     :kind :rule
+                     :name "MigrateStudyPreview"}]}}
 
    :events
    {:lemma/profile-published
@@ -190,7 +199,7 @@
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
 
     :lemma/study-page
-    {:description "Live Datastar Polish Lemma FSRS-6 Study page with daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, contextual Lemma Glimpse, and signed-out prompt."
+    {:description "Live Datastar Polish Lemma FSRS-6 Study page with daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, contextual Lemma Glimpse, interactive signed-out preview, and conservative sign-in migration."
      :schema s/study-page-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}}
 
@@ -221,14 +230,15 @@
                      :name "ContextualLemmaLookup"}]}
 
     :lemma/study-screen
-    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with daily pacing, explicit study-ahead batches, rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
+    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
      :queries #{:lemma/study-page}
      :commands #{:lemma/review-study-card
                  :lemma/set-known-lemma
                  :lemma/set-personal-note
                  :lemma/update-study-settings
                  :lemma/request-extra-new-cards
-                 :lemma/request-review-ahead}
+                 :lemma/request-review-ahead
+                 :lemma/migrate-study-preview}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerLemmaStudy"}]}}
@@ -257,7 +267,7 @@
              {:from [:query :lemma/glance-panel] :to [:screen :lemma/contextual-glance-screen]}]}
 
     :lemma/study-lifecycle
-    {:description "Signed-in learners review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."
+    {:description "Learners preview Study locally when signed out, conservatively migrate preview progress on sign-in, and review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."
      :steps [{:from nil :to [:command :lemma/review-study-card]}
              {:from [:command :lemma/review-study-card] :to [:event :lemma/study-card-reviewed]}
              {:from [:event :lemma/study-card-reviewed] :to [:read-model :lemma/study-schedules]}
@@ -277,6 +287,10 @@
              {:from nil :to [:command :lemma/request-review-ahead]}
              {:from [:command :lemma/request-review-ahead] :to [:event :lemma/review-ahead-requested]}
              {:from [:event :lemma/review-ahead-requested] :to [:read-model :lemma/study-pacing]}
+             {:from nil :to [:command :lemma/migrate-study-preview]}
+             {:from [:command :lemma/migrate-study-preview] :to [:event :lemma/study-card-reviewed]}
+             {:from [:command :lemma/migrate-study-preview] :to [:event :lemma/known-lemma-updated]}
+             {:from [:command :lemma/migrate-study-preview] :to [:event :lemma/study-settings-updated]}
              {:from [:read-model :lemma/profiles] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-schedules] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/known-lemmas] :to [:query :lemma/study-page]}
