@@ -5,6 +5,9 @@
             [clojure.string :as str]
             [malli.core :as m]
             [malli.error :as me]
+            [open-spaced-repetition.cljc-fsrs.card :as fsrs-card]
+            [open-spaced-repetition.cljc-fsrs.core :as fsrs]
+            [open-spaced-repetition.cljc-fsrs.parameters :as fsrs-params]
             [app.lemma-service.core.events :as events]
             [app.lemma-service.interface.schemas :as s])
   (:import java.io.ByteArrayInputStream
@@ -15,6 +18,7 @@
            java.security.MessageDigest
            java.text.Normalizer
            java.text.Normalizer$Form
+           java.time.Instant
            java.util.Arrays
            java.util.Locale
            java.util.UUID))
@@ -671,3 +675,303 @@
         retire (vec (sort (set/difference (set existing-active-slugs) incoming-slugs)))]
     {:publish (vec incoming-entries)
      :retire retire}))
+
+;; --- Spaced Repetition Scheduling & Study Queue ---
+
+(defn authenticated?
+  "True when the request context carries an authenticated user session."
+  [ctx]
+  (some? (get-in ctx [:auth-claims :user-id])))
+
+(def default-study-direction
+  "Default recall direction for Polish Lemma Study Cards."
+  :pl-to-en)
+
+(def study-ratings
+  "Ordered FSRS-6 ratings presented during Study Card review."
+  [:again :hard :good :easy])
+
+(def default-study-settings
+  "Official FSRS-6 default parameters from cljc-fsrs."
+  fsrs/default-params)
+
+(defn now-ms
+  "Return the current wall-clock timestamp in epoch milliseconds, honoring test overrides."
+  [ctx]
+  (or (:lemma/now-ms ctx) (System/currentTimeMillis)))
+
+(defn study-schedule-tag
+  "Deterministic event-store tag scoping CAS checks to one learner, Lemma slug, and direction."
+  [user-id slug direction]
+  [:study-schedule
+   (UUID/nameUUIDFromBytes (.getBytes (str user-id ":" slug ":" (name direction)) StandardCharsets/UTF_8))])
+
+(defn known-lemma-tag
+  "Deterministic event-store tag scoping CAS checks to one learner and Lemma slug."
+  [user-id slug]
+  [:known-lemma
+   (UUID/nameUUIDFromBytes (.getBytes (str user-id ":" slug) StandardCharsets/UTF_8))])
+
+(defn study-settings-tag
+  "Event-store tag scoping CAS checks to one learner's FSRS-6 study settings."
+  [user-id]
+  [:study-settings user-id])
+
+(defn effective-study-params
+  "Convert stored study settings into a cljc-fsrs parameter map with official FSRS-6 defaults."
+  [stored-settings]
+  (if stored-settings
+    {:weights (mapv double (:weights stored-settings))
+     :request-retention (double (:request-retention stored-settings))
+     :maximum-interval (long (:maximum-interval stored-settings))}
+    default-study-settings))
+
+(defn resolve-settings-weights
+  "Determine the candidate 21-weight vector for an FSRS-6 settings update."
+  [command existing-settings]
+  (cond
+    (:reset-weights command) (:weights default-study-settings)
+    (some? (:weights command)) (:weights command)
+    (and (contains? command :weights) (nil? (:weights command))) (:weights default-study-settings)
+    (:weights existing-settings) (:weights existing-settings)
+    :else (:weights default-study-settings)))
+
+(defn validate-study-params
+  "Validate FSRS-6 parameters via cljc-fsrs, returning either {:params ...} or {:error ...}."
+  [params]
+  (try
+    (let [candidate {:weights (mapv double (:weights params))
+                     :request-retention (double (:request-retention params))
+                     :maximum-interval (long (:maximum-interval params))}]
+      (fsrs-params/validate-params! candidate)
+      {:params candidate})
+    (catch clojure.lang.ExceptionInfo ex
+      {:error (ex-message ex) :details (ex-data ex)})))
+
+(defn custom-weights?
+  "Return true when stored or effective weights differ from official FSRS-6 defaults."
+  [weights]
+  (not= (mapv double weights) (mapv double (:weights default-study-settings))))
+
+(defn stored->fsrs-card
+  "Reconstruct a cljc-fsrs card map from persisted schedule state or initialize a new FSRS-6 card."
+  [schedule at-ms]
+  (if schedule
+    {:fsrs-version (:fsrs-version schedule)
+     :state (:state schedule)
+     :step (:step schedule)
+     :stability (:stability schedule)
+     :difficulty (:difficulty schedule)
+     :elapsed-days (:elapsed-days schedule)
+     :scheduled-days (:scheduled-days schedule)
+     :reps (:reps schedule)
+     :lapses (:lapses schedule)
+     :due (Instant/ofEpochMilli (:due-ms schedule))
+     :last-repeat (Instant/ofEpochMilli (:last-repeat-ms schedule))}
+    (fsrs-card/new-card! (Instant/ofEpochMilli at-ms))))
+
+(defn fsrs-card->fields
+  "Convert a cljc-fsrs card map into event/read-model fields using epoch milliseconds."
+  [card]
+  {:fsrs-version (:fsrs-version card)
+   :state (:state card)
+   :step (:step card)
+   :stability (double (:stability card))
+   :difficulty (double (:difficulty card))
+   :elapsed-days (long (:elapsed-days card))
+   :scheduled-days (long (:scheduled-days card))
+   :reps (long (:reps card))
+   :lapses (long (:lapses card))
+   :due-ms (.toEpochMilli ^Instant (:due card))
+   :last-repeat-ms (.toEpochMilli ^Instant (:last-repeat card))})
+
+(defn schedule-review
+  "Advance a learner's Study Card schedule with cljc-fsrs FSRS-6 for the given rating and timestamp."
+  [schedule rating at-ms params]
+  (let [card (stored->fsrs-card schedule at-ms)
+        instant (Instant/ofEpochMilli at-ms)
+        next-card (fsrs/repeat-card! card rating instant params)]
+    (fsrs-card->fields next-card)))
+
+(defn format-delay
+  "Format the delay between now and a future due timestamp as a concise interval label."
+  [now-timestamp due-timestamp scheduled-days]
+  (if (pos? (long scheduled-days))
+    (str scheduled-days "d")
+    (let [seconds (max 0 (quot (- due-timestamp now-timestamp) 1000))
+          minutes (quot seconds 60)]
+      (cond
+        (>= minutes 60) (str (quot minutes 60) "h")
+        (pos? minutes) (str minutes "m")
+        :else (str seconds "s")))))
+
+(defn preview-ratings
+  "Compute deterministic FSRS-6 next-schedule previews for all four recall ratings."
+  [schedule at-ms params]
+  (let [card (stored->fsrs-card schedule at-ms)
+        instant (Instant/ofEpochMilli at-ms)]
+    (into {}
+          (map (fn [r]
+                 (let [next-card (fsrs/repeat-card! card r instant params)
+                       fields (fsrs-card->fields next-card)]
+                   [r (assoc fields :label (format-delay at-ms (:due-ms fields) (:scheduled-days fields)))])))
+          study-ratings)))
+
+(defn study-schedule-state
+  "Fold per-learner Study Card review events into the current FSRS-6 schedule state."
+  [_state event]
+  (assoc
+   (select-keys event [:user-id :slug :direction :fsrs-version :state :step
+                       :stability :difficulty :elapsed-days :scheduled-days
+                       :reps :lapses :due-ms :last-repeat-ms])
+   :revision (:event/id event)))
+
+(defn known-lemma-state
+  "Fold per-learner Known Lemma events into the current Known Lemma state."
+  [_state event]
+  (assoc
+   (select-keys event [:user-id :slug :known :updated-at-ms])
+   :revision (:event/id event)))
+
+(defn study-settings-state
+  "Fold per-learner FSRS-6 settings events into the current settings state."
+  [_state event]
+  (assoc
+   (select-keys event [:user-id :request-retention :maximum-interval :weights :updated-at-ms])
+   :revision (:event/id event)))
+
+(defn study-schedule-transition
+  "Build an event and CAS guard for recording one learner's review on one Study Card."
+  [existing-schedule body]
+  (let [user-id (:user-id body)
+        slug (:slug body)
+        direction (:direction body)
+        s-tag (study-schedule-tag user-id slug direction)]
+    {:command-result/events [(es/->event {:type :lemma/study-card-reviewed
+                                          :tags #{[:user user-id] (slug-tag slug) s-tag}
+                                          :body body})]
+     :command-result/cas {:types events/schedule-types
+                          :tags #{s-tag}
+                          :reverse? true
+                          :limit 1
+                          :predicate-fn (fn [history]
+                                          (= (:revision existing-schedule)
+                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+     :command/result body}))
+
+(defn known-lemma-transition
+  "Build an event and CAS guard for marking or restoring one learner's Known Lemma."
+  [existing-mark body]
+  (let [user-id (:user-id body)
+        slug (:slug body)
+        k-tag (known-lemma-tag user-id slug)]
+    {:command-result/events [(es/->event {:type :lemma/known-lemma-updated
+                                          :tags #{[:user user-id] (slug-tag slug) k-tag}
+                                          :body body})]
+     :command-result/cas {:types events/known-lemma-types
+                          :tags #{k-tag}
+                          :reverse? true
+                          :limit 1
+                          :predicate-fn (fn [history]
+                                          (= (:revision existing-mark)
+                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+     :command/result body}))
+
+(defn study-settings-transition
+  "Build an event and CAS guard for updating one learner's FSRS-6 settings."
+  [existing-settings body]
+  (let [user-id (:user-id body)
+        tag (study-settings-tag user-id)]
+    {:command-result/events [(es/->event {:type :lemma/study-settings-updated
+                                          :tags #{[:user user-id] tag}
+                                          :body body})]
+     :command-result/cas {:types events/study-settings-types
+                          :tags #{tag}
+                          :reverse? true
+                          :limit 1
+                          :predicate-fn (fn [history]
+                                          (= (:revision existing-settings)
+                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+     :command/result body}))
+
+(defn- enrich-study-card
+  "Prepare the active Study Card with live-resolved connections, Pronunciation Clip metadata, and card key."
+  [{:keys [profile schedule state]} lookup-active-profile]
+  (let [resolved-profile (attach-pronunciation-clip
+                          (assoc profile :connections
+                                 (resolve-connections (:connections profile)
+                                                      lookup-active-profile
+                                                      (:slug profile))))]
+    {:slug (:slug profile)
+     :direction default-study-direction
+     :profile resolved-profile
+     :schedule schedule
+     :state state
+     :card-key (str (:slug profile) ":" (or (:last-repeat-ms schedule) "new"))}))
+
+(defn build-study-queue
+  "Assemble a signed-in learner's prioritized catalogue-backed FSRS-6 Study Queue, counts, previews, and Known Lemmas."
+  [active-profiles schedules-by-slug known-slugs settings at-ms lookup-active-profile]
+  (let [params (effective-study-params settings)
+        known-set (set known-slugs)
+        enriched (mapv (fn [profile]
+                         (let [sched (get schedules-by-slug (:slug profile))]
+                           {:profile profile
+                            :schedule sched
+                            :known (contains? known-set (:slug profile))
+                            :state (if sched (:state sched) :new)}))
+                       active-profiles)
+        known-items (filter :known enriched)
+        studyable (remove :known enriched)
+        due-learning (->> studyable
+                          (filter (fn [{:keys [schedule]}]
+                                    (and schedule
+                                         (contains? #{:learning :relearning} (:state schedule))
+                                         (<= (:due-ms schedule) at-ms))))
+                          (sort-by (fn [{:keys [schedule profile]}]
+                                     [(:due-ms schedule) (:rank profile) (:slug profile)])))
+        due-review (->> studyable
+                        (filter (fn [{:keys [schedule]}]
+                                  (and schedule
+                                       (= :review (:state schedule))
+                                       (<= (:due-ms schedule) at-ms))))
+                        (sort-by (fn [{:keys [schedule profile]}]
+                                   [(:due-ms schedule) (:rank profile) (:slug profile)])))
+        unstarted (->> studyable
+                       (filter (fn [{:keys [schedule]}]
+                                 (or (nil? schedule) (= :new (:state schedule))))))
+        next-due-ms (->> studyable
+                         (keep (fn [{:keys [schedule]}]
+                                 (when (and schedule
+                                            (not= :new (:state schedule))
+                                            (> (:due-ms schedule) at-ms))
+                                   (:due-ms schedule))))
+                         (reduce (fn [acc t] (if (or (nil? acc) (< t acc)) t acc)) nil))
+        current-raw (or (first due-learning) (first due-review) (first unstarted))
+        current-card (when current-raw
+                       (enrich-study-card current-raw lookup-active-profile))
+        previews (when current-card
+                   (preview-ratings (:schedule current-card) at-ms params))
+        known-lemmas (mapv (fn [{:keys [profile schedule state]}]
+                             {:slug (:slug profile)
+                              :lemma (:lemma profile)
+                              :rank (:rank profile)
+                              :summary (:summary profile)
+                              :state state
+                              :reps (if schedule (:reps schedule) 0)
+                              :lapses (if schedule (:lapses schedule) 0)
+                              :stability (when schedule (:stability schedule))
+                              :difficulty (when schedule (:difficulty schedule))})
+                           known-items)]
+    {:current-card current-card
+     :preview-intervals previews
+     :counts {:due-learning (count due-learning)
+              :due-review (count due-review)
+              :new (count unstarted)
+              :known (count known-items)
+              :total-active-lemmas (count active-profiles)}
+     :known-lemmas known-lemmas
+     :next-due-ms next-due-ms
+     :now-ms at-ms
+     :settings params
+     :custom-weights? (custom-weights? (:weights params))}))

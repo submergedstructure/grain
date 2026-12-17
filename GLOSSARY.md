@@ -51,3 +51,25 @@ _Avoid_: Rare definition, extra note, obscure sense
 A short spoken Polish audio recording demonstrating how a **Lemma** or
 **Surface Form** is pronounced.
 _Avoid_: Audio file, sound, voice sample, TTS track
+
+**Study Card**:
+One directional spaced-repetition recall exercise derived from an active
+**Lemma Profile**, testing either Polish-to-English recognition or
+English-to-Polish production.
+_Avoid_: Flashcard, word card, item
+
+**Study Queue**:
+The ordered sequence of due and newly introduced **Study Cards** awaiting review
+by a **Learner**.
+_Avoid_: Deck queue, review list, session feed
+
+**Known Lemma**:
+A **Lemma** explicitly marked by a **Learner** as already known so its
+**Study Cards** stay out of the **Study Queue** while preserving any prior
+review history.
+_Avoid_: Suspended card, archived card, ignored word
+
+**Personal Note**:
+A private **Learner**-authored mnemonic or reminder attached to a **Lemma** for
+their own study.
+_Avoid_: Card note, comment, annotation

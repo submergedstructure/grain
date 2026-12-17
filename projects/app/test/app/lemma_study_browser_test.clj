@@ -1,0 +1,201 @@
+(ns app.lemma-study-browser-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [config.core :as config]
+            [app.email.interface.protocol :as email-protocol]
+            [app.lemma-service.interface :as lemmas]
+            [app.user-service.interface :as users]
+            [app.web-api.core :as app])
+  (:import [com.microsoft.playwright Playwright]
+           [com.microsoft.playwright.options AriaRole]
+           [java.net URI]
+           [java.net.http HttpClient HttpClient$Redirect HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
+           [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]
+           [java.time Duration]
+           [java.util.concurrent LinkedBlockingQueue TimeUnit]
+           [java.util.function Consumer]))
+
+(defn- recording-sender [queue]
+  (reify email-protocol/Email
+    (send! [_ message]
+      (.put queue message)
+      {:message-id "recorded"})))
+
+(defn- http-post-form [origin path form-body]
+  (let [client (-> (HttpClient/newBuilder)
+                   (.followRedirects HttpClient$Redirect/NEVER)
+                   (.connectTimeout (Duration/ofSeconds 5))
+                   .build)
+        request (-> (HttpRequest/newBuilder (URI/create (str origin path)))
+                    (.timeout (Duration/ofSeconds 5))
+                    (.header "Content-Type" "application/x-www-form-urlencoded")
+                    (.POST (HttpRequest$BodyPublishers/ofString form-body))
+                    .build)
+        response (.send client request (HttpResponse$BodyHandlers/ofString))]
+    {:status (.statusCode response)
+     :body (.body response)}))
+
+(def ^:private stub-audio-js
+  "(() => {
+     window.__playedClips = [];
+     window.__pausedClips = 0;
+     Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+       configurable: true,
+       value: function() {
+         window.__playedClips.push(this.getAttribute('src') || this.src);
+         return Promise.resolve();
+       }
+     });
+     Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
+       configurable: true,
+       value: function() {
+         window.__pausedClips += 1;
+       }
+     });
+   })();")
+
+(deftest catalogue-backed-polish-lemma-study-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "lemma-study-browser-" (make-array FileAttribute 0)))
+        mail (LinkedBlockingQueue.)
+        settings (config/load-env
+                  {:env "dev"
+                   :nrepl-port nil
+                   :webserver/http-host "127.0.0.1"
+                   :webserver/http-port 0
+                   :event-store-conn/type :sqlite
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
+                   :email/sender (recording-sender mail)})]
+    (try
+      (let [system (app/start settings)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "learner@example.org"))))
+
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))
+                      context (.newContext browser)
+                      page (.newPage context)]
+            (let [errors (atom [])]
+              (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+              (.setDefaultTimeout page 10000)
+              (.addInitScript context stub-audio-js)
+
+              (testing "signed-out visitor sees interim Study prompt and navigates freely to Lemma Reference"
+                (.navigate page (str origin "/study"))
+                (.waitFor (.locator page "#study-signed-out"))
+                (is (str/includes? (.textContent (.locator page "#study-signed-out")) "Sign in to start studying"))
+                (.click (.locator page "a[data-nav-link='reference']"))
+                (.waitFor (.locator page "#lemma-results"))
+                (is (str/includes? (.url page) "/reference"))
+                (is (pos? (.count (.locator page "a[data-nav-link='study']")))))
+
+              (testing "signed-in learner enters Study and sees rank #1 Polish Lemma with Pronunciation Clip autoplay"
+                (http-post-form origin "/auth/magic-link" "email-address=learner%40example.org")
+                (let [message (.poll mail 30 TimeUnit/SECONDS)
+                      verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                  (is (some? verify-path))
+                  (.navigate page (str origin verify-path))
+                  (.waitFor (.locator page "a[href='/study']"))
+                  (.click (.locator page "a[href='/study']"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-toggle') && window.__lemmaAudioControllerInitialized")
+                  (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                  (is (= "Rank #1" (.textContent (.locator page "#study-card-rank"))))
+                  (is (= "New: 26" (.textContent (.locator page "#count-new"))))
+                  (.waitForFunction page "() => window.__playedClips.length === 1")
+                  (is (str/includes? (first (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio"))))
+
+              (testing "revealing card back does not re-autoplay, shows Core Senses, allows manual replay, and opens Full Profile and cross-Lemma Glimpse without losing revealed state"
+                (.click (.locator page "#reveal-answer-btn"))
+                (.waitFor (.locator page "#study-card-back"))
+                (is (str/includes? (.textContent (.locator page "#study-card-back")) "to be"))
+                (is (str/includes? (.textContent (.locator page "#rate-again")) "1m"))
+                (is (str/includes? (.textContent (.locator page "#rate-hard")) "5m"))
+                (is (str/includes? (.textContent (.locator page "#rate-good")) "10m"))
+                (is (str/includes? (.textContent (.locator page "#rate-easy")) "8d"))
+                (is (= 1 (.evaluate page "() => window.__playedClips.length")))
+
+                (.click (.locator page "#study-card [data-lemma-audio-play]"))
+                (.waitForFunction page "() => window.__playedClips.length === 2")
+
+                (.click (.locator page "#study-open-profile-btn"))
+                (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
+                (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'full' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'być'")
+                (is (= 2 (.evaluate page "() => window.__playedClips.length")))
+                (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+                (is (.isVisible (.locator page "#study-card-back")))
+
+                (.click (.locator page "#study-card-connections button[data-lemma-glance-trigger='mieć']"))
+                (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
+                (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'glance' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'mieć'")
+                (.waitForFunction page "() => window.__playedClips.length === 3")
+                (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+                (is (.isVisible (.locator page "#study-card-back")))
+                (is (= "być" (.textContent (.locator page "#study-card-headword")))))
+
+              (testing "rating Good advances to rank #2 with front autoplay, and keyboard shortcuts reveal and rate Easy"
+                (.click (.locator page "#rate-good"))
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
+                (is (= "New: 25" (.textContent (.locator page "#count-new"))))
+                (is (.isVisible (.locator page "#reveal-answer-btn")))
+                (.waitForFunction page "() => window.__playedClips.length === 4")
+
+                (.press (.keyboard page) "Space")
+                (.waitFor (.locator page "#study-card-back"))
+                (.press (.keyboard page) "4")
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
+                (is (= "New: 24" (.textContent (.locator page "#count-new")))))
+
+              (testing "Known Lemma marking excludes Lemma from queue and Known Lemmas modal restores it"
+                (.click (.locator page "#mark-known-btn"))
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'mieć'")
+                (is (= "Known: 1" (.textContent (.locator page "#count-known"))))
+                (is (= "Known lemmas (1)" (.textContent (.locator page "#open-known-lemmas-btn"))))
+
+                (.click (.locator page "#open-known-lemmas-btn"))
+                (.waitFor (.locator page "#known-lemmas-modal dialog:modal"))
+                (is (str/includes? (.textContent (.locator page "#known-lemmas-list-panel")) "nie"))
+                (.click (.locator page "button[data-restore-known-lemma='nie']"))
+                (.waitForFunction page "() => document.querySelector('#count-known')?.textContent === 'Known: 0'")
+                (.click (.locator page "#known-lemmas-modal button[data-sb-close='close']"))
+                (.waitForFunction page "() => !document.querySelector('#known-lemmas-modal dialog:modal')")
+                (is (= "nie" (.textContent (.locator page "#study-card-headword")))))
+
+              (testing "FSRS-6 settings modal updates per-account retention and max interval"
+                (.click (.locator page "#open-settings-btn"))
+                (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                (.click (.getByRole (.locator page "#fsrs-settings-modal") AriaRole/BUTTON
+                                    (.setName (com.microsoft.playwright.Locator$GetByRoleOptions.) "Relaxed (85%)")))
+                (.fill (.locator page "#settings-max-interval") "180")
+                (.click (.locator page "#save-settings-btn"))
+                (.waitForFunction page "() => document.querySelector('#open-settings-btn')?.textContent === 'FSRS-6 (85%)'"))
+
+              (testing "autoplay preference toggle on Study Card persists across Lemma Reference"
+                (.click (.locator page "#study-card [data-lemma-autoplay-toggle]"))
+                (.waitForFunction page "() => window.localStorage.getItem('lemma.pronunciation.autoplay') === 'false'")
+                (.click (.locator page "a[data-nav-link='reference']"))
+                (.waitFor (.locator page "#lemma-results"))
+                (.click (.locator page "button[data-lemma-glance-trigger='być']"))
+                (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
+                (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'być'")
+                (is (false? (.evaluate page "() => Boolean(document.querySelector('#lemma-glance-panel [data-lemma-autoplay-toggle]')?.checked)")))
+                (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                (.click (.locator page "a[data-nav-link='study']"))
+                (.waitFor (.locator page "#study-card")))
+
+              (testing "operator retirement removes the current Lemma from the live Study Queue immediately"
+                (lemmas/retire-profile! ctx "nie")
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'mieć'"))
+
+              (is (empty? @errors))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))

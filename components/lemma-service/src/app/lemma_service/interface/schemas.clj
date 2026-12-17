@@ -151,6 +151,130 @@
    [:return-to {:optional true} [:maybe :string]]
    [:back-slug {:optional true} [:maybe :string]]])
 
+;; --- Polish Lemma Spaced Repetition Schemas ---
+
+(def study-direction
+  "Directional recall mode for a catalogue-backed Study Card."
+  [:enum :pl-to-en])
+
+(def study-rating
+  "FSRS-6 four-grade recall rating."
+  [:enum :again :hard :good :easy])
+
+(def fsrs-state
+  "FSRS-6 card scheduling state."
+  [:enum :new :learning :review :relearning])
+
+(def fsrs-weights
+  "Official FSRS-6 21-weight parameter vector."
+  [:vector {:min 21 :max 21} [:or :double :int]])
+
+(def review-study-card-command
+  "Input schema for recording an FSRS-6 review on a catalogue-backed Study Card."
+  [:map
+   [:slug :lemma/slug]
+   [:rating :lemma/study-rating]
+   [:direction {:optional true} :lemma/study-direction]])
+
+(def set-known-lemma-command
+  "Input schema for marking or restoring a Known Lemma for the signed-in account."
+  [:map
+   [:slug :lemma/slug]
+   [:known :boolean]])
+
+(def update-study-settings-command
+  "Input schema for updating per-account FSRS-6 scheduler parameters."
+  [:map
+   [:request-retention [:and [:or :double :int] [:> 0] [:< 1]]]
+   [:maximum-interval [:and :int [:> 0]]]
+   [:weights {:optional true} [:maybe :lemma/fsrs-weights]]
+   [:reset-weights {:optional true} :boolean]])
+
+(def study-queue-query
+  "Input schema for the signed-in account's prioritized FSRS-6 Study Queue data query."
+  [:map
+   [:now-ms {:optional true} :int]])
+
+(def study-page-query
+  "Input schema for the Datastar Polish Lemma Study page."
+  [:map
+   [:now-ms {:optional true} :int]])
+
+(def study-card-reviewed-event
+  "Stored event payload after advancing a learner's FSRS-6 schedule for a Study Card."
+  [:map
+   [:user-id :uuid]
+   [:slug :lemma/slug]
+   [:direction :lemma/study-direction]
+   [:rating :lemma/study-rating]
+   [:fsrs-version [:= 6]]
+   [:state :lemma/fsrs-state]
+   [:step [:maybe :int]]
+   [:stability [:or :double :int]]
+   [:difficulty [:or :double :int]]
+   [:elapsed-days :int]
+   [:scheduled-days :int]
+   [:reps :int]
+   [:lapses :int]
+   [:due-ms :int]
+   [:last-repeat-ms :int]
+   [:reviewed-at-ms :int]])
+
+(def known-lemma-updated-event
+  "Stored event payload when a learner marks or restores a Known Lemma."
+  [:map
+   [:user-id :uuid]
+   [:slug :lemma/slug]
+   [:known :boolean]
+   [:updated-at-ms :int]])
+
+(def study-settings-updated-event
+  "Stored event payload when a learner updates FSRS-6 scheduler parameters."
+  [:map
+   [:user-id :uuid]
+   [:request-retention [:or :double :int]]
+   [:maximum-interval :int]
+   [:weights :lemma/fsrs-weights]
+   [:updated-at-ms :int]])
+
+(def study-schedule-state
+  "Projected per-account FSRS-6 scheduling state for one directional Study Card."
+  [:map
+   [:user-id :uuid]
+   [:slug :lemma/slug]
+   [:direction :lemma/study-direction]
+   [:fsrs-version :int]
+   [:state :lemma/fsrs-state]
+   [:step [:maybe :int]]
+   [:stability [:or :double :int]]
+   [:difficulty [:or :double :int]]
+   [:elapsed-days :int]
+   [:scheduled-days :int]
+   [:reps :int]
+   [:lapses :int]
+   [:due-ms :int]
+   [:last-repeat-ms :int]
+   [:revision :uuid]])
+
+(def known-lemma-state
+  "Projected per-account Known Lemma state for one Lemma."
+  [:map
+   [:user-id :uuid]
+   [:slug :lemma/slug]
+   [:known :boolean]
+   [:updated-at-ms :int]
+   [:revision :uuid]])
+
+(def study-settings-state
+  "Projected per-account FSRS-6 scheduler parameters."
+  [:map
+   [:user-id :uuid]
+   [:request-retention [:or :double :int]]
+   [:maximum-interval :int]
+   [:weights :lemma/fsrs-weights]
+   [:updated-at-ms :int]
+   [:revision :uuid]])
+
 (defschemas schemas
   {:lemma/non-empty-string non-empty-string
    :lemma/slug slug
@@ -172,4 +296,13 @@
    :lemma/glance glance-query
    :lemma/catalogue-page catalogue-page-query
    :lemma/profile-page profile-page-query
-   :lemma/glance-panel glance-panel-query})
+   :lemma/glance-panel glance-panel-query
+   :lemma/study-direction study-direction
+   :lemma/study-rating study-rating
+   :lemma/fsrs-state fsrs-state
+   :lemma/fsrs-weights fsrs-weights
+   :lemma/review-study-card review-study-card-command
+   :lemma/set-known-lemma set-known-lemma-command
+   :lemma/update-study-settings update-study-settings-command
+   :lemma/study-queue study-queue-query
+   :lemma/study-page study-page-query})

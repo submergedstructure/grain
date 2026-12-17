@@ -17,6 +17,37 @@
   [state event]
   (logic/profile-state state event))
 
+(rmp/defreadmodel :lemma study-schedules
+  {:events events/schedule-types
+   :version 1
+   :key (fn [{:keys [user-id slug direction]}] [user-id slug direction])
+   :state-schema s/study-schedule-state
+   :indexes {:by-user :user-id
+             :by-user-slug (fn [{:keys [user-id slug]}] [user-id slug])}}
+  "Per-account FSRS-6 scheduling state for directional Polish Lemma Study Cards."
+  [state event]
+  (logic/study-schedule-state state event))
+
+(rmp/defreadmodel :lemma known-lemmas
+  {:events events/known-lemma-types
+   :version 1
+   :key (fn [{:keys [user-id slug]}] [user-id slug])
+   :state-schema s/known-lemma-state
+   :include? :known
+   :indexes {:by-user :user-id}}
+  "Per-account Known Lemmas excluded from the Study Queue."
+  [state event]
+  (logic/known-lemma-state state event))
+
+(rmp/defreadmodel :lemma study-settings
+  {:events events/study-settings-types
+   :version 1
+   :key :user-id
+   :state-schema s/study-settings-state}
+  "Per-account FSRS-6 scheduler parameters."
+  [state event]
+  (logic/study-settings-state state event))
+
 (defn profile
   "Look up an active Lemma Profile by slug with live-resolved cross-Lemma connections."
   [ctx slug]
@@ -112,3 +143,55 @@
                   :else
                   (into [] (map :value) (rmp/values session :lemma/profiles {:index :rank})))]
             (logic/rank-search-matches q candidates safe-page safe-limit)))))))
+
+;; --- Spaced Repetition Study Reads ---
+
+(defn study-schedule
+  "Look up a learner's FSRS-6 schedule for a specific Lemma slug and direction."
+  ([ctx user-id slug]
+   (study-schedule ctx user-id slug logic/default-study-direction))
+  ([ctx user-id slug direction]
+   (rmp/value ctx :lemma/study-schedules [user-id slug direction])))
+
+(defn known-lemma?
+  "Return true when the learner has currently marked slug as a Known Lemma."
+  [ctx user-id slug]
+  (boolean (rmp/value ctx :lemma/known-lemmas [user-id slug])))
+
+(defn known-lemma-record
+  "Look up the raw reducer state for a learner's Known Lemma mark including restored entries."
+  [ctx user-id slug]
+  (rmp/state ctx :lemma/known-lemmas [user-id slug]))
+
+(defn learner-study-settings
+  "Look up a learner's FSRS-6 parameter settings."
+  [ctx user-id]
+  (rmp/value ctx :lemma/study-settings user-id))
+
+(defn study-queue-snapshot
+  "Build the signed-in learner's prioritized Study Queue in one consistent read session."
+  [ctx user-id at-ms]
+  (rmp/read-session
+   ctx
+   [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
+   (fn [session]
+     (let [profiles (into [] (map :value)
+                          (rmp/values session :lemma/profiles {:index :rank}))
+           schedules-by-slug (into {}
+                                   (keep (fn [{:keys [value]}]
+                                           (when (= logic/default-study-direction (:direction value))
+                                             [(:slug value) value])))
+                                   (rmp/values session :lemma/study-schedules
+                                               {:index :by-user :equals user-id}))
+           known-slugs (into #{}
+                             (map (comp :slug :value))
+                             (rmp/values session :lemma/known-lemmas
+                                         {:index :by-user :equals user-id}))
+           settings (rmp/value session :lemma/study-settings user-id)]
+       (logic/build-study-queue
+        profiles
+        schedules-by-slug
+        known-slugs
+        settings
+        at-ms
+        #(rmp/value session :lemma/profiles %))))))

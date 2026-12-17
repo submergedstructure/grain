@@ -1,6 +1,7 @@
 (ns app.lemma-service.core.queries
   (:require [ai.obney.grain.datastar.ui :as ui]
-            [ai.obney.grain.query-processor.interface :refer [defquery]]
+            [ai.obney.grain.query-processor.interface :as qp :refer [defquery]]
+            [ai.obney.grain.time.interface :as time]
             [app.lemma-service.core.logic :as logic]
             [app.lemma-service.core.read-models :as reads]
             [app.lemma-service.views :as views]))
@@ -46,11 +47,12 @@
    :grain/read-models {:lemma/profiles 1}
    :grain.event-model/reads #{:lemma/profiles}}
   "Render the public Polish Lemma browse and lookup page."
-  [{:keys [query query-registry] :as ctx}]
+  [{:keys [query query-registry auth-claims] :as ctx}]
   (let [result (reads/search ctx {:q (:q query) :page (:page query)})
+        view-data (assoc result :auth-claims auth-claims)
         opts (cond-> {} query-registry (assoc :query-registry query-registry))]
     {:query/result result
-     :datastar/hiccup (ui/hiccup (views/catalogue-page result) opts)}))
+     :datastar/hiccup (ui/hiccup (views/catalogue-page view-data) opts)}))
 
 (defquery :lemma profile-page
   {:authorized? (constantly true)
@@ -59,14 +61,15 @@
    :grain/read-models {:lemma/profiles 1}
    :grain.event-model/reads #{:lemma/profiles}}
   "Render the public full Lemma Profile page for a direct stable URL."
-  [{:keys [query query-registry] :as ctx}]
+  [{:keys [query query-registry auth-claims] :as ctx}]
   (let [slug (:slug query)
         return-to (logic/safe-return-path (:return-to query))
         profile (reads/profile ctx slug)
         data {:slug slug :return-to return-to :profile profile}
+        view-data (assoc data :auth-claims auth-claims)
         opts (cond-> {} query-registry (assoc :query-registry query-registry))]
     {:query/result data
-     :datastar/hiccup (ui/hiccup (views/profile-page data) opts)}))
+     :datastar/hiccup (ui/hiccup (views/profile-page view-data) opts)}))
 
 (defquery :lemma glance-panel
   {:authorized? (constantly true)
@@ -91,3 +94,51 @@
         opts (cond-> {} query-registry (assoc :query-registry query-registry))]
     {:query/result data
      :datastar/hiccup (ui/hiccup (views/glance-panel data) opts)}))
+
+;; --- Spaced Repetition Study Queries ---
+
+(defn- load-study-data
+  "Build the Study Queue projection for the signed-in account."
+  [{:keys [query auth-claims] :as ctx}]
+  (let [user-id (:user-id auth-claims)
+        at-ms (or (:now-ms query) (logic/now-ms ctx))]
+    (assoc (reads/study-queue-snapshot ctx user-id at-ms)
+           :authenticated? true
+           :email (:email auth-claims))))
+
+(defquery :lemma study-queue
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
+  "Return the signed-in account's prioritized FSRS-6 Study Queue, previews, counts, Known Lemmas, and settings."
+  [ctx]
+  (if-not (logic/authenticated? ctx)
+    {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+     :cognitect.anomalies/message "Authentication required to read the Study Queue."}
+    {:query/result (load-study-data ctx)}))
+
+(defquery :lemma study-page
+  {:authorized? (constantly true)
+   :datastar/path "/study"
+   :datastar/title "Polish Lemma Study"
+   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/study-settings 1}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
+  "Render the live Datastar Polish Lemma FSRS-6 Study page or interim signed-out prompt."
+  [{:keys [query-registry] :as ctx}]
+  (let [opts (cond-> {} query-registry (assoc :query-registry query-registry))]
+    (if (logic/authenticated? ctx)
+      (let [data (load-study-data ctx)]
+        {:query/result data
+         :datastar/hiccup (ui/hiccup (views/study-page data) opts)})
+      (let [data {:authenticated? false}]
+        {:query/result data
+         :datastar/hiccup (ui/hiccup (views/study-page data) opts)}))))
+
+(defn study-queue
+  "Execute the :lemma/study-queue query through the Grain query processor."
+  ([ctx] (study-queue ctx {}))
+  ([ctx params]
+   (qp/process-query
+    (assoc ctx :query (assoc params
+                             :query/name :lemma/study-queue
+                             :query/id (random-uuid)
+                             :query/timestamp (time/now))))))

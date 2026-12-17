@@ -1,16 +1,19 @@
 (ns app.lemma-service.interface
-  "Load to register the Polish lemma reference service with Grain."
+  "Load to register the Polish lemma reference and spaced-repetition study service with Grain."
   (:require [app.lemma-service.interface.schemas]
             [app.lemma-service.core.commands :as commands]
             [app.lemma-service.core.event-model]
             [app.lemma-service.core.events]
             [app.lemma-service.core.logic :as logic]
-            [app.lemma-service.core.queries]
+            [app.lemma-service.core.queries :as queries]
             [app.lemma-service.core.read-models :as reads]
             [app.lemma-service.views :as views]))
 
 (def publish-profile! commands/publish-profile!)
 (def retire-profile! commands/retire-profile!)
+(def review-study-card! commands/review-study-card!)
+(def set-known-lemma! commands/set-known-lemma!)
+(def update-study-settings! commands/update-study-settings!)
 (def live-catalogue-resource commands/live-catalogue-resource)
 (def representative-catalogue-resource commands/representative-catalogue-resource)
 (def import-catalogue! commands/import-catalogue!)
@@ -24,6 +27,10 @@
 (def profile reads/profile)
 (def glance reads/glance)
 (def active-slugs reads/active-slugs)
+(def study-schedule reads/study-schedule)
+(def known-lemma? reads/known-lemma?)
+(def learner-study-settings reads/learner-study-settings)
+(def study-queue queries/study-queue)
 (def audio-routes reads/audio-routes)
 (def pronunciation-clip-response reads/pronunciation-clip-response)
 

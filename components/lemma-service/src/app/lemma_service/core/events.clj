@@ -10,6 +10,30 @@
   "An operator retired a Lemma Profile from the learner catalogue."
   {:schema s/retire-payload})
 
+(defevent :lemma/study-card-reviewed
+  "A signed-in learner reviewed a Polish Lemma Study Card and updated its FSRS-6 schedule."
+  {:schema s/study-card-reviewed-event})
+
+(defevent :lemma/known-lemma-updated
+  "A signed-in learner marked or restored a Known Lemma."
+  {:schema s/known-lemma-updated-event})
+
+(defevent :lemma/study-settings-updated
+  "A signed-in learner updated their personal FSRS-6 scheduler parameters."
+  {:schema s/study-settings-updated-event})
+
 (def types
-  "All event types owned by the lemma service."
+  "Event types consumed by the active Lemma Profiles read model."
   #{:lemma/profile-published :lemma/profile-retired})
+
+(def schedule-types
+  "Event types consumed by the per-account FSRS-6 Study Card schedules read model."
+  #{:lemma/study-card-reviewed})
+
+(def known-lemma-types
+  "Event types consumed by the per-account Known Lemmas read model."
+  #{:lemma/known-lemma-updated})
+
+(def study-settings-types
+  "Event types consumed by the per-account FSRS-6 study settings read model."
+  #{:lemma/study-settings-updated})

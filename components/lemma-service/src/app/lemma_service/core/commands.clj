@@ -35,6 +35,99 @@
       {:cognitect.anomalies/category :cognitect.anomalies/not-found
        :cognitect.anomalies/message "Active Lemma Profile not found."})))
 
+(defcommand :lemma review-study-card
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}
+   :grain.event-model/produces #{:lemma/study-card-reviewed}}
+  "Record a four-grade FSRS-6 review for a catalogue-backed Polish Lemma Study Card."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])
+        slug (:slug command)
+        rating (:rating command)
+        direction (or (:direction command) logic/default-study-direction)]
+    (cond
+      (nil? user-id)
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to review Study Cards."}
+
+      (not (reads/profile-active? ctx slug))
+      {:cognitect.anomalies/category :cognitect.anomalies/not-found
+       :cognitect.anomalies/message "Active Lemma Profile not found."}
+
+      (reads/known-lemma? ctx user-id slug)
+      {:cognitect.anomalies/category :cognitect.anomalies/conflict
+       :cognitect.anomalies/message "Cannot review a Known Lemma; restore it to the Study Queue first."}
+
+      :else
+      (let [existing (reads/study-schedule ctx user-id slug direction)
+            now (logic/now-ms ctx)
+            params (logic/effective-study-params (reads/learner-study-settings ctx user-id))]
+        (try
+          (let [scheduled (logic/schedule-review existing rating now params)]
+            (logic/study-schedule-transition
+             existing
+             (assoc scheduled
+                    :user-id user-id
+                    :slug slug
+                    :direction direction
+                    :rating rating
+                    :reviewed-at-ms now)))
+          (catch clojure.lang.ExceptionInfo ex
+            {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+             :cognitect.anomalies/message (ex-message ex)}))))))
+
+(defcommand :lemma set-known-lemma
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/profiles :lemma/known-lemmas}
+   :grain.event-model/produces #{:lemma/known-lemma-updated}}
+  "Mark or restore a Polish Lemma as a Known Lemma for the signed-in account."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])
+        slug (:slug command)
+        known (boolean (:known command))]
+    (cond
+      (nil? user-id)
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to update Known Lemmas."}
+
+      (not (reads/profile-active? ctx slug))
+      {:cognitect.anomalies/category :cognitect.anomalies/not-found
+       :cognitect.anomalies/message "Active Lemma Profile not found."}
+
+      :else
+      (let [existing (reads/known-lemma-record ctx user-id slug)]
+        (logic/known-lemma-transition
+         existing
+         {:user-id user-id
+          :slug slug
+          :known known
+          :updated-at-ms (logic/now-ms ctx)})))))
+
+(defcommand :lemma update-study-settings
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/study-settings}
+   :grain.event-model/produces #{:lemma/study-settings-updated}}
+  "Update per-account FSRS-6 scheduler parameters."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])]
+    (if-not user-id
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to update FSRS-6 settings."}
+      (let [existing (reads/learner-study-settings ctx user-id)
+            weights (logic/resolve-settings-weights command existing)
+            validated (logic/validate-study-params
+                       {:weights weights
+                        :request-retention (:request-retention command)
+                        :maximum-interval (:maximum-interval command)})]
+        (if (:error validated)
+          {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+           :cognitect.anomalies/message (:error validated)}
+          (logic/study-settings-transition
+           existing
+           (assoc (:params validated)
+                  :user-id user-id
+                  :updated-at-ms (logic/now-ms ctx))))))))
+
 (defn invoke
   "Dispatch a lemma command directly through Grain's command processor."
   [ctx op payload]
@@ -53,6 +146,23 @@
   "Operator API: retire an active Lemma Profile by slug."
   [ctx slug]
   (invoke ctx :lemma/retire-profile {:slug slug}))
+
+(defn review-study-card!
+  "Review a catalogue-backed Polish Lemma Study Card for the signed-in account."
+  ([ctx slug rating]
+   (review-study-card! ctx slug rating logic/default-study-direction))
+  ([ctx slug rating direction]
+   (invoke ctx :lemma/review-study-card {:slug slug :rating rating :direction direction})))
+
+(defn set-known-lemma!
+  "Mark or restore a Polish Lemma as a Known Lemma for the signed-in account."
+  [ctx slug known]
+  (invoke ctx :lemma/set-known-lemma {:slug slug :known known}))
+
+(defn update-study-settings!
+  "Update per-account FSRS-6 scheduler parameters for the signed-in account."
+  [ctx payload]
+  (invoke ctx :lemma/update-study-settings payload))
 
 (defn import-catalogue!
   "Operator API: validate and load a complete batch of Lemma Profiles, retiring removed slugs."

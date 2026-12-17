@@ -277,17 +277,19 @@ contract LemmaPronunciationPlayback {
         -- Pronunciation Clip, the play control is omitted cleanly with no error.
 
     @invariant ContextualAutoplayAndPreference
-        -- Opening a Lemma Profile or Lemma Glimpse automatically plays the Lemma's
-        -- Pronunciation Clip when available and autoplay is enabled, except when
-        -- expanding directly from a Lemma Glimpse into the full Lemma Profile for
-        -- the same Lemma (in context or on its full page) or during live refreshes
-        -- of the same Lemma Profile. Closing a Lemma Glimpse stops any clip
-        -- currently playing for it. Autoplay defaults to enabled and is controlled
-        -- by a switch beside the play control in Lemma Profile and Lemma Glimpse
-        -- headers (never on browse or search rows); the preference persists per
-        -- browser or device across visits regardless of sign-in state. When a
-        -- browser blocks uninitiated autoplay on a cold load, playback fails
-        -- silently and leaves the play control ready to activate.
+        -- Opening a Lemma Profile or Lemma Glimpse, or presenting a new recognition
+        -- Study Card front, automatically plays the Lemma's Pronunciation Clip when
+        -- available and autoplay is enabled, except when expanding directly from a
+        -- Lemma Glimpse into the full Lemma Profile for the same Lemma (in context
+        -- or on its full page), revealing the back of the same Study Card, or during
+        -- live refreshes of the same Lemma Profile or Study Card. Closing a Lemma
+        -- Glimpse stops any clip currently playing for it. Autoplay defaults to
+        -- enabled and is controlled by a switch beside the play control in Lemma
+        -- Profile, Lemma Glimpse and Study Card headers (never on browse or search
+        -- rows); the preference persists per browser or device across visits
+        -- regardless of sign-in state. When a browser blocks uninitiated autoplay
+        -- on a cold load, playback fails silently and leaves the play control ready
+        -- to activate.
 }
 
 contract LemmaNavigationAndGlance {
@@ -407,6 +409,197 @@ surface ContextualLemmaLookup {
         -- available Pronunciation Clip playback and expand in one click into the
         -- full Lemma Profile without navigating away, replaying the same clip, or
         -- discarding unsaved host view state.
+}
+
+-- Polish lemma spaced repetition study
+
+enum StudyDirection {
+    pl_to_en
+}
+
+enum FsrsCardState {
+    new | learning | review | relearning
+}
+
+entity StudyCardSchedule {
+    account: Account
+    profile: LemmaProfile
+    direction: StudyDirection
+    fsrs_version: Integer
+    state: FsrsCardState
+    step: Integer?
+    stability: Decimal
+    difficulty: Decimal
+    elapsed_days: Integer
+    scheduled_days: Integer
+    reps: Integer
+    lapses: Integer
+    due_at: Timestamp
+    last_repeat_at: Timestamp
+}
+
+entity KnownLemma {
+    account: Account
+    profile: LemmaProfile
+    known: Boolean
+}
+
+entity StudySettings {
+    account: Account
+    request_retention: Decimal
+    maximum_interval: Integer
+}
+
+contract LemmaSpacedRepetition {
+    @invariant CatalogueBackedStudyCards
+        -- Study Cards are derived exclusively from active Lemma Profiles across
+        -- all published ranks with no manual flashcard authoring and no hard rank
+        -- cap. Publishing or updating a Lemma Profile flows immediately into its
+        -- Study Card. Retiring a Lemma Profile removes its Study Cards from every
+        -- Study Queue while preserving each Account's prior StudyCardSchedule and
+        -- KnownLemma history if the Lemma Profile is later republished.
+
+    @invariant Fsrs6Scheduling
+        -- Spaced repetition scheduling uses the FSRS-6 algorithm with 21 validated
+        -- weights, four recall ratings (again, hard, good, easy), deterministic
+        -- intervals with no random fuzz, 1m and 10m learning steps, and a 10m
+        -- relearning step. Incompatible card states, invalid retention targets,
+        -- non-positive maximum intervals, and invalid 21-weight vectors are rejected.
+
+    @invariant PerAccountStudyIsolation
+        -- The Lemma catalogue is shared across Accounts within the tenant, while
+        -- each Account owns independent FSRS-6 StudyCardSchedule records,
+        -- KnownLemma marks and StudySettings.
+
+    @invariant StudyQueuePriority
+        -- A signed-in Account's Study Queue excludes retired Lemma Profiles and
+        -- the Account's Known Lemmas, prioritizing: due learning or relearning
+        -- Study Cards by earliest due time, then due review Study Cards by earliest
+        -- due time, then unstarted active Lemma Profiles ordered by ascending
+        -- everyday frequency rank (breaking ties by slug).
+
+    @invariant RecognitionCardAndContextualLookup
+        -- Recognition (PL -> EN) Study Cards show the Polish Lemma headword
+        -- (displaying '<verb> się' for inherently reflexive verbs), a subtle
+        -- frequency rank badge and a Pronunciation Clip play control on the front,
+        -- reveal everyday Core Senses (gloss, usage cues and usage patterns), key
+        -- grammar cues and any English-speaker pitfall on the back while keeping
+        -- manual Pronunciation Clip replay available, and allow opening the full
+        -- Lemma Profile or any cross-Lemma Lemma Glimpse in context after reveal
+        -- without leaving the study session or losing revealed state.
+
+    @invariant ReversibleKnownLemmaControl
+        -- A signed-in Learner can mark any active Lemma as a Known Lemma
+        -- ("Already know") to exclude its Study Cards from the Study Queue, inspect
+        -- their Known Lemmas on the Study view, and restore any Known Lemma back
+        -- into the Study Queue with its prior FSRS-6 schedule history intact.
+
+    @invariant TopLevelNavigationAndInterimSignedOutStudy
+        -- Top-level navigation links between Study and the Polish Lemma Reference
+        -- appear across Study and Reference views. Signed-out visitors to Study
+        -- see a clear explanation and direct sign-in prompt while continuing to
+        -- browse and search the public Polish Lemma Reference freely.
+}
+
+rule ReviewStudyCard {
+    when: LearnerReviewsStudyCard(learner, account, profile, direction, rating, next_state, next_step, next_stability, next_difficulty, elapsed_days, scheduled_days, next_reps, next_lapses, due_at)
+    requires: account.active
+    requires: profile.active
+    requires: rating in {again, hard, good, easy}
+    let known_mark = KnownLemma{account: account, profile: profile}
+    requires: not exists known_mark or not known_mark.known
+    let existing = StudyCardSchedule{account: account, profile: profile, direction: direction}
+    ensures:
+        if exists existing:
+            existing.fsrs_version = 6
+            existing.state = next_state
+            existing.step = next_step
+            existing.stability = next_stability
+            existing.difficulty = next_difficulty
+            existing.elapsed_days = elapsed_days
+            existing.scheduled_days = scheduled_days
+            existing.reps = next_reps
+            existing.lapses = next_lapses
+            existing.due_at = due_at
+            existing.last_repeat_at = now
+        else:
+            StudyCardSchedule.created(
+                account: account,
+                profile: profile,
+                direction: direction,
+                fsrs_version: 6,
+                state: next_state,
+                step: next_step,
+                stability: next_stability,
+                difficulty: next_difficulty,
+                elapsed_days: elapsed_days,
+                scheduled_days: scheduled_days,
+                reps: next_reps,
+                lapses: next_lapses,
+                due_at: due_at,
+                last_repeat_at: now
+            )
+    @guidance
+        -- If the Account has no prior schedule for this Lemma and direction,
+        -- initialize a new FSRS-6 card (version 6, state new, step 0) at the
+        -- review timestamp, advance it using the Account's FSRS-6 settings (or
+        -- official FSRS-6 defaults) via cljc-fsrs, and persist the resulting state.
+}
+
+rule SetKnownLemma {
+    when: LearnerSetsKnownLemma(learner, account, profile, known)
+    requires: account.active
+    requires: profile.active
+    let existing = KnownLemma{account: account, profile: profile}
+    ensures:
+        if exists existing:
+            existing.known = known
+        else:
+            KnownLemma.created(
+                account: account,
+                profile: profile,
+                known: known
+            )
+    @guidance
+        -- Marking or restoring a Known Lemma attaches to the Lemma itself and
+        -- leaves any existing StudyCardSchedule history completely intact.
+}
+
+rule UpdateStudySettings {
+    when: LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval)
+    requires: account.active
+    requires: request_retention > 0
+    requires: request_retention < 1
+    requires: maximum_interval >= 1
+    let existing = StudySettings{account: account}
+    ensures:
+        if exists existing:
+            existing.request_retention = request_retention
+            existing.maximum_interval = maximum_interval
+        else:
+            StudySettings.created(
+                account: account,
+                request_retention: request_retention,
+                maximum_interval: maximum_interval
+            )
+    @guidance
+        -- Optional custom weights must contain exactly 21 numbers within the
+        -- official FSRS-6 bounds; otherwise keep the Account's current weights or
+        -- reset to the official FSRS-6 defaults when requested.
+}
+
+surface LearnerLemmaStudy {
+    facing learner: Learner
+    provides:
+        LearnerReviewsStudyCard(learner, account, profile, direction, rating, next_state, next_step, next_stability, next_difficulty, elapsed_days, scheduled_days, next_reps, next_lapses, due_at)
+        LearnerSetsKnownLemma(learner, account, profile, known)
+        LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval)
+    @guarantee SignedInStudyAndReferenceFlow
+        -- Signed-in Learners study recognition cards derived from active Lemma
+        -- Profiles in FSRS-6 priority order, inspect and restore Known Lemmas,
+        -- configure FSRS-6 parameters, play Pronunciation Clips, and open full
+        -- Lemma Profiles or cross-Lemma Lemma Glimpses without leaving Study.
+        -- Signed-out visitors see a clear Study explanation and sign-in prompt.
 }
 
 -- Repository conventions

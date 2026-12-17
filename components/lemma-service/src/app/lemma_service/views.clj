@@ -1,7 +1,8 @@
 (ns app.lemma-service.views
   (:require [ai.obney.grain.datastar.ui :as ui]
             [clojure.string :as str]
-            [app.lemma-service.core.logic :as logic]))
+            [app.lemma-service.core.logic :as logic])
+  (:import [java.time Instant]))
 
 ;; --- Labels & Shared Styling ---
 
@@ -50,12 +51,12 @@
 
 (def ^:private glance-css
   (str
-   "sb-modal.lemma-glance-modal { "
+   "sb-modal.lemma-glance-modal, sb-modal.study-modal { "
    "--sb-surface-raised: #ffffff; --sb-border: #e4e1d8; --sb-text-1: #1d1f23; "
    "--sb-text-2: #5a606c; --sb-surface-overlay: rgb(29 31 35 / 0.45); "
    "--sb-brand: #9b2226; --sb-radius: 0.75rem; }"
-   "sb-modal.lemma-glance-modal::part(panel) { inline-size: min(44rem, 100vw - 2rem); max-block-size: 86vh; }"
-   "sb-modal.lemma-glance-modal::part(body) { max-block-size: 68vh; overflow-y: auto; color: #1d1f23; }"
+   "sb-modal.lemma-glance-modal::part(panel), sb-modal.study-modal::part(panel) { inline-size: min(44rem, 100vw - 2rem); max-block-size: 86vh; }"
+   "sb-modal.lemma-glance-modal::part(body), sb-modal.study-modal::part(body) { max-block-size: 68vh; overflow-y: auto; color: #1d1f23; }"
    ".lemma-glance-trigger { padding: 0.28rem 0.65rem; font-size: 0.84rem; border-radius: 0.45rem; "
    "border: 1px solid #d7d2c5; background: #faf9f6; color: #9b2226; font-weight: 600; cursor: pointer; }"
    ".lemma-glance-trigger:hover { background: #fdf2f2; border-color: #9b2226; }"
@@ -152,6 +153,63 @@
    ".lemma-empty { background: var(--surface); border: 1px dashed var(--border); border-radius: 0.65rem; padding: 1.5rem; text-align: center; }"
    ".lemma-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem; gap: 0.75rem; }"
    ".lemma-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.84rem; }"
+   ".app-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; "
+   "padding-bottom: 0.9rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--border); }"
+   ".app-nav-links { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
+   ".app-nav-link { padding: 0.4rem 0.8rem; border-radius: 0.5rem; font-weight: 600; font-size: 0.94rem; "
+   "color: var(--muted); text-decoration: none; border: 1px solid transparent; }"
+   ".app-nav-link:hover { color: var(--ink); background: #f1efe8; }"
+   ".app-nav-link[aria-current='page'] { color: var(--accent); background: var(--accent-soft); border-color: #f0c9ca; }"
+   ".app-auth-controls { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; font-size: 0.86rem; color: var(--muted); }"
+   ".app-auth-form { margin: 0; }"
+   ".study-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.9rem; margin-bottom: 1rem; }"
+   ".study-header h1 { margin: 0 0 0.25rem; font-size: 1.85rem; letter-spacing: -0.02em; }"
+   ".study-toolbar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }"
+   ".study-stats { display: flex; gap: 0.55rem; flex-wrap: wrap; margin-bottom: 1.25rem; }"
+   ".study-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 0.5rem; "
+   "padding: 0.38rem 0.72rem; font-size: 0.86rem; color: var(--ink); font-variant-numeric: tabular-nums; }"
+   ".study-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; "
+   "padding: 1.5rem 1.5rem 1.4rem; box-shadow: 0 1px 2px rgb(29 31 35 / 0.04); }"
+   ".study-card-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }"
+   ".study-card-headword { margin: 0; font-size: clamp(1.9rem, 4vw, 2.6rem); letter-spacing: -0.02em; color: var(--ink); }"
+   ".study-card-front-actions { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-top: 1.35rem; }"
+   ".study-card-back { margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid var(--border); }"
+   ".study-back-block { margin-top: 1rem; }"
+   ".study-back-block:first-child { margin-top: 0; }"
+   ".study-back-heading { margin: 0 0 0.5rem; font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }"
+   ".study-lookup-strip { margin-top: 1.15rem; padding: 0.85rem 1rem; border-radius: 0.6rem; background: #faf9f6; "
+   "border: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.6rem; }"
+   ".study-lookup-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }"
+   ".study-rating-panel { margin-top: 1.3rem; padding-top: 1.1rem; border-top: 1px solid var(--border); }"
+   ".study-rating-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; }"
+   ".study-rating-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; "
+   "padding: 0.72rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--border); background: #faf9f6; "
+   "color: var(--ink); cursor: pointer; font-weight: 600; font-size: 0.95rem; }"
+   ".study-rating-btn:hover { border-color: var(--accent); background: var(--accent-soft); }"
+   ".study-rating-again:hover { border-color: #b42318; background: #fef3f2; }"
+   ".study-rating-good { border-color: #d7c7c8; background: #fffafa; }"
+   ".study-rating-interval { font-size: 0.82rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }"
+   ".study-rating-key { font-size: 0.72rem; color: var(--muted); font-weight: 500; }"
+   ".study-back-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }"
+   ".study-shortcut-hint { font-size: 0.8rem; color: var(--muted); }"
+   ".study-signed-out-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; padding: 1.75rem 1.5rem; }"
+   ".study-signed-out-card h1 { margin: 0 0 0.5rem; font-size: 1.9rem; }"
+   ".study-signed-out-card ul { margin: 0.85rem 0 1.25rem; padding-left: 1.25rem; display: grid; gap: 0.4rem; }"
+   ".study-modal-form { display: flex; flex-direction: column; gap: 0.85rem; }"
+   ".study-modal-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; font-weight: 600; color: var(--ink); }"
+   ".study-modal-form input, .study-modal-form textarea { padding: 0.55rem 0.65rem; border: 1px solid var(--border); "
+   "border-radius: 0.45rem; font: inherit; font-weight: 400; color: var(--ink); background: var(--surface); }"
+   ".study-preset-row { display: flex; gap: 0.45rem; flex-wrap: wrap; }"
+   ".study-field-help { margin: 0; font-size: 0.82rem; font-weight: 400; color: var(--muted); }"
+   ".known-lemma-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.65rem; }"
+   ".known-lemma-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; "
+   "padding: 0.75rem 0.85rem; border: 1px solid var(--border); border-radius: 0.55rem; background: #faf9f6; }"
+   ".known-lemma-meta { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; }"
+   ".known-lemma-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; flex-shrink: 0; }"
+   "@media (max-width: 600px) { "
+   ".study-card { padding: 1.15rem 1rem; } "
+   ".study-rating-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } "
+   ".known-lemma-item { flex-direction: column; } }"
    glance-css))
 
 (defn- pos-label [pos]
@@ -160,6 +218,27 @@
 (defn- page-footer []
   [:footer.lemma-footer
    [:p "Original plain-English A1–B2 Polish learner explanations. Frequency rankings and top surface forms reflect everyday Polish corpus usage."]])
+
+(defn- top-nav-bar [{:keys [active auth-claims]}]
+  [:nav.app-topbar {:aria-label "Primary navigation"}
+   [:div.app-nav-links
+    [:a.app-nav-link
+     (cond-> {:href (ui/href :lemma/study-page {})
+              :data-nav-link "study"}
+       (= :study active) (assoc :aria-current "page"))
+     "Study"]
+    [:a.app-nav-link
+     (cond-> {:href (ui/href :lemma/catalogue-page {})
+              :data-nav-link "reference"}
+       (= :reference active) (assoc :aria-current "page"))
+     "Lemma Reference"]]
+   [:div.app-auth-controls
+    (if-let [email (:email auth-claims)]
+      (list
+       [:span {:data-signed-in-email email} email]
+       [:form.app-auth-form {:method "post" :action "/auth/logout"}
+        [:button.lemma-btn.lemma-btn-sm {:type "submit"} "Sign out"]])
+      [:a.lemma-btn.lemma-btn-sm {:href "/auth/sign-in"} "Sign in"])]])
 
 (defn- valid-dialog-id [dialog-id]
   (let [resolved (or dialog-id default-glance-dialog-id)]
@@ -574,12 +653,13 @@
 
 (defn catalogue-page
   "Render the public Polish Lemma browse and multi-match lookup page."
-  [{:keys [entries total total-pages page query] :as data}]
+  [{:keys [entries total total-pages page query auth-claims] :as data}]
   (let [search-text (or query "")
         return-to "/reference"]
     (ui/with-signals [q {:name "q" :init search-text :stable? true}]
       [:main#app.lemma-shell
        [:style page-css]
+       (top-nav-bar {:active :reference :auth-claims auth-claims})
        [:header.lemma-header
         [:h1 "Polish Lemma Reference"]
         [:p.lemma-subtitle
@@ -630,10 +710,11 @@
 
 (defn profile-page
   "Render the public full Lemma Profile page or a clear not-found state."
-  [{:keys [slug return-to profile]}]
+  [{:keys [slug return-to profile auth-claims]}]
   [:main#app.lemma-shell
    [:style page-css]
    (audio-loader)
+   (top-nav-bar {:active :reference :auth-claims auth-claims})
    [:nav.lemma-nav-row {:aria-label "Lemma navigation"}
     (when (seq return-to)
       [:a#lemma-return-link.lemma-btn.lemma-btn-primary {:href return-to}
@@ -648,3 +729,346 @@
         "Browse Polish lemmas"]]]
      (profile-article-body profile {:in-modal? false :return-to return-to}))
    (page-footer)])
+
+;; --- Polish Lemma Spaced Repetition Study Views ---
+
+(def ^:private study-rating-specs
+  [[:again "Again" "1" "study-rating-btn study-rating-again"]
+   [:hard "Hard" "2" "study-rating-btn"]
+   [:good "Good" "3" "study-rating-btn study-rating-good"]
+   [:easy "Easy" "4" "study-rating-btn"]])
+
+(def ^:private study-state-labels
+  {:new "New"
+   :learning "Learning"
+   :review "Review"
+   :relearning "Relearning"})
+
+(defn- study-shortcuts-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaStudyShortcutsInitialized || import('/assets/study-shortcuts.js')"}])
+
+(defn- format-instant [ms]
+  (when ms
+    (str (Instant/ofEpochMilli (long ms)))))
+
+(defn- open-modal-profile-button [slug label]
+  [:button#study-open-profile-btn.lemma-btn.lemma-btn-sm
+   {:type "button"
+    :data-lemma-glance-trigger slug
+    :data-lemma-skip-modal-autoplay slug
+    :on/click {:effect (ui/effects
+                        (ui/action "el.focus()")
+                        (glance-refresh-effect {:slug slug
+                                                :expanded true
+                                                :return-to "/study"})
+                        (ui/action (str "document.getElementById('" default-glance-dialog-id "').show()")))}}
+   label])
+
+(defn- study-grammar-rows
+  [{:keys [verb-aspect aspect-partner reflexive-note government
+           noun-gender number-note structural-note]}
+   connections
+   current-slug]
+  (let [linked-partner (first (filter #(and (= :aspect-partner (:kind %))
+                                            (:in-catalogue %)
+                                            (seq (:target-slug %))
+                                            (not= current-slug (:target-slug %))
+                                            (not (logic/self-connection? {:slug current-slug} %)))
+                                      connections))]
+    (keep identity
+          [(when verb-aspect
+             ["Verb aspect" (get aspect-labels verb-aspect (name verb-aspect))])
+           (when aspect-partner
+             ["Aspect partner"
+              (if linked-partner
+                (contextual-glance-trigger {:slug (:target-slug linked-partner)
+                                            :label aspect-partner
+                                            :return-to "/study"})
+                aspect-partner)])
+           (when reflexive-note
+             ["Reflexive się" reflexive-note])
+           (when government
+             ["Case / preposition government" government])
+           (when noun-gender
+             ["Grammatical gender" (get gender-labels noun-gender (name noun-gender))])
+           (when number-note
+             ["Number quirks" number-note])
+           (when structural-note
+             ["Grammar & structure" structural-note])])))
+
+(defn- study-connection-chip
+  [{:keys [display target-lemma in-catalogue target-slug] :as conn} current-slug]
+  (let [self-link? (and (seq current-slug)
+                        (logic/self-connection? {:slug current-slug} conn))
+        clickable? (and in-catalogue (seq target-slug) (not self-link?))
+        chip-label (if (str/includes? (str/lower-case (str display))
+                                      (str/lower-case (str target-lemma)))
+                     display
+                     (str display " (" target-lemma ")"))]
+    (if clickable?
+      (contextual-glance-trigger {:slug target-slug
+                                  :label chip-label
+                                  :return-to "/study"})
+      [:span.lemma-pill.lemma-pill-muted
+       {:data-out-of-catalogue-connection target-lemma}
+       chip-label])))
+
+(defn- study-card-panel [{:keys [current-card preview-intervals counts next-due-ms]}]
+  (if current-card
+    (let [{:keys [slug profile state card-key]} current-card
+          sense-groups (logic/group-senses-by-pos (:senses profile))
+          g-rows (study-grammar-rows (:grammar profile) (:connections profile) slug)
+          connections (:connections profile)]
+      (ui/with-signals [revealed {:init false}]
+        [:section#study-card.study-card
+         (cond-> {:data-lemma-slug slug
+                  :data-study-card-key card-key
+                  :data-study-state (name state)}
+           (and (:has-pronunciation-clip profile) (seq (:pronunciation-clip-url profile)))
+           (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
+         [:div.study-card-meta
+          [:span#study-card-rank.lemma-rank (str "Rank #" (:rank profile))]
+          [:span.lemma-pill "PL → EN"]
+          [:span#study-card-state.lemma-pill.lemma-pill-muted (get study-state-labels state (name state))]]
+         [:div.lemma-headword-row
+          [:h2#study-card-headword.study-card-headword (:lemma profile)]
+          [:div.lemma-audio-controls
+           (play-clip-button profile)
+           (autoplay-toggle)]]
+         [:div.study-card-front-actions {:show (ui/js "!" revealed)}
+          [:button#reveal-answer-btn.lemma-btn.lemma-btn-primary
+           {:type "button"
+            :on/click {:effect (ui/set-signal revealed true)}}
+           "Reveal answer"]
+          [:button#mark-known-btn.lemma-btn
+           {:type "button"
+            :on/click {:effect (ui/effects
+                                (ui/set-signal revealed false)
+                                (ui/dispatch :lemma/set-known-lemma
+                                             {:slug slug :known true}))}}
+           "Already know"]]
+         [:div#study-card-back.study-card-back {:show revealed}
+          [:div.study-back-block
+           [:h3.study-back-heading "Everyday core senses"]
+           (sense-groups-content sense-groups)]
+          (when (seq g-rows)
+            [:div#study-card-grammar.study-back-block
+             [:h3.study-back-heading "Key grammar cues"]
+             [:dl.lemma-dl
+              (mapcat (fn [[label value]] [[:dt label] [:dd value]]) g-rows)]])
+          (when (seq (:pitfall profile))
+            [:aside#study-card-pitfall.lemma-pitfall
+             [:h2 "Watch out (English-speaker note)"]
+             [:p (:pitfall profile)]])
+          [:div.study-lookup-strip
+           [:div.study-lookup-row
+            (open-modal-profile-button slug "Full Lemma Profile")
+            [:a.lemma-btn.lemma-btn-sm
+             {:href (profile-href slug "/study")
+              :data-lemma-expand-from-glimpse slug}
+             "Open profile page →"]]
+           (when (seq connections)
+             [:div#study-card-connections.study-lookup-row
+              [:span.lemma-rank "Related lemmas:"]
+              (for [conn connections]
+                (study-connection-chip conn slug))])]
+          [:div.study-rating-panel
+           [:div.study-rating-grid
+            (for [[rating label key-hint btn-class] study-rating-specs
+                  :let [preview (get preview-intervals rating)
+                        interval-label (:label preview)]]
+              [:button
+               {:id (str "rate-" (name rating))
+                :class btn-class
+                :type "button"
+                :on/click {:effect (ui/effects
+                                    (ui/set-signal revealed false)
+                                    (ui/dispatch :lemma/review-study-card
+                                                 {:slug slug
+                                                  :rating rating
+                                                  :direction :pl-to-en}))}}
+               [:span label]
+               (when interval-label
+                 [:span.study-rating-interval interval-label])
+               [:span.study-rating-key (str "Key " key-hint)]])]
+           [:div.study-back-footer
+            [:button#mark-known-back-btn.lemma-btn.lemma-btn-sm
+             {:type "button"
+              :on/click {:effect (ui/effects
+                                  (ui/set-signal revealed false)
+                                  (ui/dispatch :lemma/set-known-lemma
+                                               {:slug slug :known true}))}}
+             "Already know (exclude from queue)"]
+            [:span.study-shortcut-hint "Shortcuts: Space reveal · 1–4 rate · R replay audio"]]]]]))
+    [:section#study-empty.lemma-empty
+     [:h2 (if (pos? (or (:total-active-lemmas counts) 0))
+            "All caught up"
+            "No active lemmas in the catalogue yet")]
+     [:p (if (pos? (or (:total-active-lemmas counts) 0))
+           "No Polish Study Cards are due right now."
+           "Publish Polish Lemma Profiles to begin studying.")]
+     (when next-due-ms
+       [:p#next-due-info (str "Next scheduled review at " (format-instant next-due-ms))])
+     (when (pos? (or (:known counts) 0))
+       [:p
+        [:button.lemma-btn
+         {:type "button"
+          :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
+         (str "Inspect known lemmas (" (:known counts) ")")]])]))
+
+(defn- known-lemmas-dialog [known-lemmas]
+  [:sb-modal#known-lemmas-modal.study-modal
+   {:heading "Known lemmas"
+    :close-label "Close known lemmas"}
+   [:div#known-lemmas-list-panel
+    (if (empty? known-lemmas)
+      [:p.lemma-cue
+       "You have not marked any lemmas as already known yet. Use \"Already know\" on a Study Card to exclude a word from your queue without losing any prior review history."]
+      [:div
+       [:p.lemma-cue
+        "Excluded from your Study Queue. Restoring a lemma returns it to the queue with its prior FSRS-6 history intact."]
+       [:ul.known-lemma-list
+        (for [{:keys [slug lemma rank summary state reps]} known-lemmas]
+          [:li.known-lemma-item {:data-known-lemma-slug slug}
+           [:div
+            [:div.known-lemma-meta
+             [:span.lemma-rank (str "#" rank)]
+             [:a.lemma-connection-link {:href (profile-href slug "/study")} lemma]
+             [:span.lemma-pill.lemma-pill-muted
+              (if (pos? reps)
+                (str (get study-state-labels state (name state)) " · " reps
+                     (if (= 1 reps) " rep" " reps"))
+                "Not yet reviewed")]]
+            [:p.lemma-cue summary]]
+           [:div.known-lemma-actions
+            [:button.lemma-btn.lemma-btn-sm
+             {:type "button"
+              :data-restore-known-lemma slug
+              :on/click {:effect (ui/dispatch :lemma/set-known-lemma
+                                              {:slug slug :known false})}}
+             "Restore"]]])]])]
+   [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
+
+(defn- study-settings-dialog [{:keys [settings custom-weights?]}]
+  (let [validate-weights-js
+        (str "(() => { const v = el.value.trim(); if (!v) { el.setCustomValidity(''); return; } "
+             "const parts = v.split(/[\\s,]+/).map(Number); "
+             "el.setCustomValidity(parts.length === 21 && parts.every(Number.isFinite) ? '' : "
+             "'Enter exactly 21 numbers separated by commas or spaces, or leave blank for official FSRS-6 defaults.'); })()")]
+    (ui/with-signals [retention {:init (str (:request-retention settings))}
+                      max-interval {:init (str (:maximum-interval settings))}
+                      weights-text {:init (if custom-weights?
+                                            (str/join ", " (map str (:weights settings)))
+                                            "")}]
+      [:sb-modal#fsrs-settings-modal.study-modal
+       {:heading "FSRS-6 Study Settings"
+        :close-label "Close FSRS-6 settings"}
+       [:form#fsrs-settings-form.study-modal-form
+        {:on/submit
+         {:effect (ui/effects
+                   (ui/dispatch :lemma/update-study-settings
+                                {:request-retention (ui/num retention)
+                                 :maximum-interval (ui/num max-interval)
+                                 :weights (ui/js "((" weights-text ").trim() === '' ? null : (" weights-text ").trim().split(/[\\s,]+/).map(Number))")})
+                   (ui/action "document.getElementById('fsrs-settings-modal').close('submit')"))
+          :modifiers {:prevent true}}}
+        [:p.study-field-help
+         (str "Tune target retention, maximum review interval, and optional 21-weight FSRS-6 parameters for your account. "
+              "Current target: " (Math/round (* 100.0 (double (:request-retention settings)))) "% · max "
+              (:maximum-interval settings) " days · "
+              (if custom-weights? "custom weights active." "official FSRS-6 default weights."))]
+        [:div.study-preset-row
+         [:button.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :on/click {:effect (ui/set-signal retention "0.85")}}
+          "Relaxed (85%)"]
+         [:button.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :on/click {:effect (ui/set-signal retention "0.9")}}
+          "Balanced (90%)"]
+         [:button.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :on/click {:effect (ui/set-signal retention "0.95")}}
+          "High (95%)"]]
+        [:label "Desired retention (0.70–0.99)"
+         [:input#settings-retention
+          {:type "number" :step "0.01" :min "0.70" :max "0.99" :required true
+           :bind/value retention}]]
+        [:label "Maximum interval (days)"
+         [:input#settings-max-interval
+          {:type "number" :step "1" :min "1" :required true
+           :bind/value max-interval}]]
+        [:label "Custom FSRS-6 weights (optional, 21 comma-separated numbers)"
+         [:textarea#settings-weights
+          {:rows 3
+           :placeholder "Leave blank to use official FSRS-6 defaults"
+           :bind/value weights-text
+           :on/input {:effect (ui/action validate-weights-js)}}]
+         [:p.study-field-help
+          "Leave blank or reset below to use the official FSRS-6 default weights."]]
+        [:div.study-toolbar
+         [:button#save-settings-btn.lemma-btn.lemma-btn-primary {:type "submit"} "Save settings"]
+         [:button#reset-weights-btn.lemma-btn.lemma-btn-sm
+          {:type "button"
+           :on/click {:effect (ui/effects
+                               (ui/set-signal retention (str (:request-retention logic/default-study-settings)))
+                               (ui/set-signal max-interval (str (:maximum-interval logic/default-study-settings)))
+                               (ui/set-signal weights-text "")
+                               (ui/action "document.getElementById('settings-weights')?.setCustomValidity('')"))}}
+          "Reset to official defaults"]
+         [:button.lemma-btn {:type "button" :data-sb-close "cancel"} "Cancel"]]]])))
+
+(defn- study-signed-out-page []
+  [:main#app.lemma-shell
+   [:style page-css]
+   (top-nav-bar {:active :study :auth-claims nil})
+   [:section#study-signed-out.study-signed-out-card
+    [:h1 "Study Polish Lemmas with FSRS-6"]
+    [:p.lemma-summary
+     "Sign in to study the curated Polish Lemma catalogue in frequency-rank order with spaced repetition, spoken Pronunciation Clips, and instant Lemma Profile lookup."]
+    [:ul
+     [:li "Recognition Study Cards (PL → EN) derived directly from active Lemma Profiles"]
+     [:li "Per-account FSRS-6 scheduling with four recall ratings and deterministic interval previews"]
+     [:li "Reversible Known Lemma marking (\"Already know\") with prior review history preserved"]
+     [:li "In-session Lemma Glimpses and full Lemma Profiles without losing your place"]]
+    [:div.study-card-front-actions
+     [:a#study-sign-in-link.lemma-btn.lemma-btn-primary {:href "/auth/sign-in"} "Sign in to start studying"]
+     [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {})} "Browse Polish Lemma Reference"]]]
+   (page-footer)])
+
+(defn study-page
+  "Render the live Datastar Polish Lemma Study page for signed-in learners or a sign-in prompt when signed out."
+  [{:keys [authenticated? email counts settings known-lemmas] :as data}]
+  (if-not authenticated?
+    (study-signed-out-page)
+    [:main#app.lemma-shell
+     [:style page-css]
+     (audio-loader)
+     (study-shortcuts-loader)
+     (top-nav-bar {:active :study :auth-claims {:email email}})
+     [:header.study-header
+      [:div
+       [:h1 "Polish Lemma Study"]
+       [:p.lemma-subtitle "Catalogue-backed Polish → English recognition scheduled with FSRS-6."]]
+      [:div.study-toolbar
+       [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
+        {:type "button"
+         :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
+        (str "Known lemmas (" (:known counts) ")")]
+       [:button#open-settings-btn.lemma-btn.lemma-btn-sm
+        {:type "button"
+         :on/click {:effect (ui/action "document.getElementById('fsrs-settings-modal').show()")}}
+        (str "FSRS-6 (" (Math/round (* 100.0 (double (:request-retention settings)))) "%)")]]]
+     [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
+      [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
+      [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
+      [:div#count-new.study-stat (str "New: " (:new counts))]
+      [:div#count-known.study-stat (str "Known: " (:known counts))]
+      [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
+     (study-card-panel data)
+     (known-lemmas-dialog known-lemmas)
+     (study-settings-dialog data)
+     (contextual-glance-dialog {:include-styles? false})
+     (page-footer)]))

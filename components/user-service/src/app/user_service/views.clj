@@ -10,4 +10,4 @@
   "<!doctype html><html lang='en'><title>Sign-in link unavailable</title><main><h1>This link is invalid or expired</h1><a href='/auth/sign-in'>Request another link</a></main></html>")
 
 (def signed-in
-  "<!doctype html><html lang='en'><title>Grain Starter</title><main><h1>Signed in to Grain Starter</h1><form method='post' action='/auth/logout'><button>Sign out</button></form></main></html>")
+  "<!doctype html><html lang='en'><title>Grain Starter</title><main><h1>Signed in to Grain Starter</h1><p><a href='/study'>Study Polish lemmas</a> · <a href='/reference'>Polish Lemma Reference</a></p><form method='post' action='/auth/logout'><button>Sign out</button></form></main></html>")

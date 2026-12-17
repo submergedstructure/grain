@@ -1,3 +1,5 @@
 {:paths ["src" "resources"]
- :deps {}
+ :deps {io.github.jamiepratt/cljc-fsrs
+        {:git/url "https://github.com/jamiepratt/cljc-fsrs.git"
+         :git/sha "d65bee6576360f2fa5798be3457b0b53b7435e34"}}
  :aliases {:test {:extra-paths ["test"]}}}

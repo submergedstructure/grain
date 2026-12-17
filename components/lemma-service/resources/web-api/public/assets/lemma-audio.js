@@ -13,8 +13,10 @@ if (!window.__lemmaAudioControllerInitialized) {
   let activeOrigin = null;
   let playToken = 0;
   let lastAutoplayedPageSlug = null;
+  let lastAutoplayedStudyCardKey = null;
   let activeModalSlug = null;
   let pendingModalSlug = null;
+  let skipModalAutoplaySlug = null;
 
   const readAutoplayPreference = () => {
     try {
@@ -167,12 +169,31 @@ if (!window.__lemmaAudioControllerInitialized) {
     playClip({ src, button, origin: "page" });
   };
 
-  const checkModalAutoplay = () => {
-    const modal = document.querySelector("sb-modal.lemma-glance-modal");
-    if (!modalIsOpen(modal)) return;
+  const checkStudyCardAutoplay = () => {
+    const card = document.querySelector("main#app #study-card[data-study-card-key]");
+    if (!card) {
+      if (activeOrigin === "study") stopPlayback();
+      lastAutoplayedStudyCardKey = null;
+      return;
+    }
+    const key = card.dataset.studyCardKey;
+    if (!key || key === lastAutoplayedStudyCardKey) return;
+    lastAutoplayedStudyCardKey = key;
 
-    const panel = modal.querySelector("#lemma-glance-panel[data-lemma-slug]");
-    if (!panel) return;
+    if (activeOrigin === "study") stopPlayback();
+    if (!readAutoplayPreference()) return;
+
+    const src = card.dataset.lemmaAutoplaySrc;
+    if (!src) return;
+
+    const button = card.querySelector("[data-lemma-audio-play]");
+    playClip({ src, button, origin: "study" });
+  };
+
+  const checkModalAutoplay = () => {
+    const panel = document.querySelector("#lemma-glance-panel[data-lemma-slug]");
+    const modal = panel?.closest("sb-modal") || document.querySelector("sb-modal.lemma-glance-modal");
+    if (!modalIsOpen(modal) || !panel) return;
 
     const mode = panel.dataset.glanceMode;
     const slug = panel.dataset.lemmaSlug;
@@ -183,6 +204,12 @@ if (!window.__lemmaAudioControllerInitialized) {
 
     if (slug === activeModalSlug) return;
     activeModalSlug = slug;
+
+    if (skipModalAutoplaySlug === slug) {
+      skipModalAutoplaySlug = null;
+      return;
+    }
+    skipModalAutoplaySlug = null;
 
     if (!readAutoplayPreference()) return;
 
@@ -196,6 +223,7 @@ if (!window.__lemmaAudioControllerInitialized) {
   const reconcile = () => {
     syncAllAutoplayToggles();
     checkPageAutoplay();
+    checkStudyCardAutoplay();
     checkModalAutoplay();
   };
 
@@ -213,6 +241,7 @@ if (!window.__lemmaAudioControllerInitialized) {
       const glanceTrigger = evt.target?.closest?.("[data-lemma-glance-trigger]");
       if (glanceTrigger) {
         pendingModalSlug = glanceTrigger.getAttribute("data-lemma-glance-trigger");
+        skipModalAutoplaySlug = glanceTrigger.getAttribute("data-lemma-skip-modal-autoplay");
         return;
       }
 
@@ -232,9 +261,11 @@ if (!window.__lemmaAudioControllerInitialized) {
       const src = playBtn.dataset.lemmaAudioSrc;
       const origin = playBtn.closest("#lemma-glance-panel")
         ? "modal"
-        : playBtn.closest("#lemma-profile")
-          ? "page"
-          : "list";
+        : playBtn.closest("#study-card")
+          ? "study"
+          : playBtn.closest("#lemma-profile")
+            ? "page"
+            : "list";
       playClip({ src, button: playBtn, origin });
     }
   });
@@ -259,6 +290,7 @@ if (!window.__lemmaAudioControllerInitialized) {
     if (activeOrigin === "modal") stopPlayback();
     activeModalSlug = null;
     pendingModalSlug = null;
+    skipModalAutoplaySlug = null;
   });
 
   window.addEventListener("storage", (evt) => {
@@ -278,6 +310,7 @@ if (!window.__lemmaAudioControllerInitialized) {
         "data-lemma-slug",
         "data-glance-mode",
         "data-lemma-autoplay-src",
+        "data-study-card-key",
       ],
     });
     reconcile();

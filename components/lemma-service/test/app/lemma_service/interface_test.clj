@@ -825,3 +825,243 @@
                (mapv :lemma (:entries (:query/result (run-query ctx :lemma/search {:q "testverb"}))))))
         (is (= ["testverb się" "testverb"]
                (mapv :lemma (:entries (:query/result (run-query ctx :lemma/search {:q "testverb się"}))))))))))
+
+;; --- Spaced Repetition Study ---
+
+(defn- learner-ctx
+  ([ctx user-id email]
+   (assoc ctx :auth-claims {:user-id user-id :email email}))
+  ([ctx user-id email now-ms]
+   (assoc ctx :auth-claims {:user-id user-id :email email} :lemma/now-ms now-ms)))
+
+(deftest study-authorization-and-interim-signed-out-prompt
+  (with-context
+    (fn [ctx]
+      (lemmas/load-representative-catalogue! ctx)
+      (testing "mutating study commands and study-queue query require authentication"
+        (is (= :cognitect.anomalies/forbidden
+               (:cognitect.anomalies/category (lemmas/review-study-card! ctx "być" :good))))
+        (is (= :cognitect.anomalies/forbidden
+               (:cognitect.anomalies/category (lemmas/set-known-lemma! ctx "być" true))))
+        (is (= :cognitect.anomalies/forbidden
+               (:cognitect.anomalies/category
+                (lemmas/update-study-settings! ctx {:request-retention 0.85 :maximum-interval 365}))))
+        (is (= :cognitect.anomalies/forbidden
+               (:cognitect.anomalies/category (lemmas/study-queue ctx)))))
+
+      (testing "signed-out visitors to /study see an interim explanation and sign-in prompt"
+        (let [resp (run-query ctx :lemma/study-page {})
+              rendered (pr-str (:datastar/hiccup resp))]
+          (is (false? (:authenticated? (:query/result resp))))
+          (is (str/includes? rendered "study-signed-out"))
+          (is (str/includes? rendered "/auth/sign-in"))
+          (is (str/includes? rendered "/reference")))))))
+
+(deftest catalogue-backed-fsrs6-queue-priority-and-beyond-1000-ranks
+  (with-context
+    (fn [ctx]
+      (let [t0 1760000000000
+            learner (learner-ctx ctx (random-uuid) "ania@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "rank-1250" :lemma "wiosna" :rank 1250}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "rank-2" :lemma "w" :rank 2}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "rank-1" :lemma "być" :rank 1}))
+
+        (testing "Study Queue derives cards from all active ranks (including > 1000) in ascending rank order"
+          (let [q (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (= "rank-1" (get-in q [:current-card :slug])))
+            (is (= :pl-to-en (get-in q [:current-card :direction])))
+            (is (= :new (get-in q [:current-card :state])))
+            (is (= {:due-learning 0 :due-review 0 :new 3 :known 0 :total-active-lemmas 3}
+                   (:counts q)))
+            (is (= "1m" (get-in q [:preview-intervals :again :label])))
+            (is (= "5m" (get-in q [:preview-intervals :hard :label])))
+            (is (= "10m" (get-in q [:preview-intervals :good :label])))
+            (is (= "8d" (get-in q [:preview-intervals :easy :label])))))
+
+        (testing "FSRS-6 ratings advance states and queue prioritizes due learning > due review > unstarted rank order"
+          (let [r1 (lemmas/review-study-card! learner "rank-1" :good)]
+            (is (nil? (:cognitect.anomalies/category r1)))
+            (is (= 6 (:fsrs-version (:command/result r1))))
+            (is (= :learning (:state (:command/result r1))))
+            (is (= 1 (:reps (:command/result r1)))))
+
+          (let [r2 (lemmas/review-study-card! learner "rank-2" :easy)]
+            (is (nil? (:cognitect.anomalies/category r2)))
+            (is (= :review (:state (:command/result r2))))
+            (is (= 8 (:scheduled-days (:command/result r2)))))
+
+          (let [q-after-two (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (= "rank-1250" (get-in q-after-two [:current-card :slug])))
+            (is (= 1 (get-in q-after-two [:counts :new])))
+            (is (some? (:next-due-ms q-after-two))))
+
+          (let [t-learning-due (+ t0 (* 11 60 1000))
+                q-learning (:query/result (lemmas/study-queue learner {:now-ms t-learning-due}))]
+            (is (= "rank-1" (get-in q-learning [:current-card :slug])))
+            (is (= 1 (get-in q-learning [:counts :due-learning]))))
+
+          (let [t-both-due (+ t0 (* 9 24 60 60 1000))
+                q-both (:query/result (lemmas/study-queue learner {:now-ms t-both-due}))]
+            (is (= "rank-1" (get-in q-both [:current-card :slug])))
+            (is (= 1 (get-in q-both [:counts :due-learning])))
+            (is (= 1 (get-in q-both [:counts :due-review])))
+            (lemmas/review-study-card! (assoc learner :lemma/now-ms t-both-due) "rank-1" :good)
+            (let [q-review (:query/result (lemmas/study-queue learner {:now-ms t-both-due}))]
+              (is (= "rank-2" (get-in q-review [:current-card :slug])))
+              (is (= 0 (get-in q-review [:counts :due-learning])))
+              (is (= 1 (get-in q-review [:counts :due-review]))))))))))
+
+(deftest reversible-known-lemmas-preserve-fsrs-history-and-isolate-accounts
+  (with-context
+    (fn [ctx]
+      (let [t0 1760000000000
+            user-a (random-uuid)
+            user-b (random-uuid)
+            ctx-a (learner-ctx ctx user-a "a@example.org" t0)
+            ctx-b (learner-ctx ctx user-b "b@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "byc" :lemma "być" :rank 1}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "miec" :lemma "mieć" :rank 2}))
+
+        (lemmas/review-study-card! ctx-a "byc" :good)
+        (let [sched-before (lemmas/study-schedule ctx user-a "byc")]
+          (is (= :learning (:state sched-before)))
+          (is (= 1 (:reps sched-before)))
+
+          (testing "marking a reviewed Lemma as Known excludes it from queue and blocks review without deleting FSRS state"
+            (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! ctx-a "byc" true))))
+            (is (true? (lemmas/known-lemma? ctx user-a "byc")))
+            (is (= :cognitect.anomalies/conflict
+                   (:cognitect.anomalies/category (lemmas/review-study-card! ctx-a "byc" :good))))
+            (let [q-a (:query/result (lemmas/study-queue ctx-a {:now-ms (+ t0 (* 15 60 1000))}))]
+              (is (= "miec" (get-in q-a [:current-card :slug])))
+              (is (= 1 (get-in q-a [:counts :known])))
+              (is (= ["byc"] (mapv :slug (:known-lemmas q-a))))
+              (is (= 1 (:reps (first (:known-lemmas q-a)))))))
+
+          (testing "other accounts remain completely isolated"
+            (is (false? (lemmas/known-lemma? ctx user-b "byc")))
+            (let [q-b (:query/result (lemmas/study-queue ctx-b {:now-ms t0}))]
+              (is (= "byc" (get-in q-b [:current-card :slug])))
+              (is (= {:due-learning 0 :due-review 0 :new 2 :known 0 :total-active-lemmas 2}
+                     (:counts q-b)))))
+
+          (testing "restoring a Known Lemma restores exact prior FSRS-6 schedule history"
+            (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! ctx-a "byc" false))))
+            (is (false? (lemmas/known-lemma? ctx user-a "byc")))
+            (let [sched-after (lemmas/study-schedule ctx user-a "byc")
+                  q-a (:query/result (lemmas/study-queue ctx-a {:now-ms (+ t0 (* 15 60 1000))}))]
+              (is (= (select-keys sched-before [:state :reps :lapses :stability :difficulty :due-ms])
+                     (select-keys sched-after [:state :reps :lapses :stability :difficulty :due-ms])))
+              (is (= "byc" (get-in q-a [:current-card :slug])))
+              (is (= 0 (get-in q-a [:counts :known])))))
+
+          (testing "marking and restoring an unstarted Lemma creates no phantom schedule"
+            (lemmas/set-known-lemma! ctx-a "miec" true)
+            (lemmas/set-known-lemma! ctx-a "miec" false)
+            (is (nil? (lemmas/study-schedule ctx user-a "miec")))))))))
+
+(deftest profile-updates-and-retirement-flow-into-study-queue-while-preserving-history
+  (with-context
+    (fn [ctx]
+      (let [t0 1760000000000
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "jan@example.org" t0)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 1
+                                                      :summary "initial summary"}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "kot" :lemma "kot" :rank 2}))
+
+        (lemmas/review-study-card! learner "dom" :good)
+        (let [saved (lemmas/study-schedule ctx user-id "dom")]
+          (testing "updating a Lemma Profile flows immediately into its Study Card"
+            (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 1
+                                                          :summary "refreshed summary"}))
+            (let [q (:query/result (lemmas/study-queue learner {:now-ms (+ t0 (* 15 60 1000))}))]
+              (is (= "refreshed summary" (get-in q [:current-card :profile :summary])))))
+
+          (testing "retiring a Lemma Profile removes its Study Card from queue while preserving FSRS history"
+            (lemmas/retire-profile! ctx "dom")
+            (is (= :cognitect.anomalies/not-found
+                   (:cognitect.anomalies/category (lemmas/review-study-card! learner "dom" :good))))
+            (is (= :cognitect.anomalies/not-found
+                   (:cognitect.anomalies/category (lemmas/set-known-lemma! learner "dom" true))))
+            (let [q (:query/result (lemmas/study-queue learner {:now-ms (+ t0 (* 15 60 1000))}))]
+              (is (= "kot" (get-in q [:current-card :slug])))
+              (is (= 1 (get-in q [:counts :total-active-lemmas]))))
+
+            (lemmas/publish-profile! ctx (sample-profile {:slug "dom" :lemma "dom" :rank 1
+                                                          :summary "republished summary"}))
+            (let [restored-sched (lemmas/study-schedule ctx user-id "dom")
+                  q (:query/result (lemmas/study-queue learner {:now-ms (+ t0 (* 15 60 1000))}))]
+              (is (= (select-keys saved [:state :reps :stability :difficulty :due-ms])
+                     (select-keys restored-sched [:state :reps :stability :difficulty :due-ms])))
+              (is (= "dom" (get-in q [:current-card :slug])))
+              (is (= "republished summary" (get-in q [:current-card :profile :summary]))))))))))
+
+(deftest study-settings-validation-custom-weights-and-views
+  (with-context
+    (fn [ctx]
+      (let [t0 1760000000000
+            user-id (random-uuid)
+            learner (learner-ctx ctx user-id "zofia@example.org" t0)
+            custom-weights [0.22 1.30 2.40 8.50 6.40 0.85 3.00 0.01 1.85 0.16 0.80
+                            1.50 0.06 0.30 1.55 0.60 1.85 0.55 0.09 0.14 0.16]]
+        (lemmas/load-representative-catalogue! ctx)
+
+        (testing "valid retention, maximum interval, and 21-weight vector persist and affect previews"
+          (let [before (:query/result (lemmas/study-queue learner {:now-ms t0}))
+                updated (lemmas/update-study-settings!
+                         learner
+                         {:request-retention 0.85
+                          :maximum-interval 180
+                          :weights custom-weights})
+                after (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (nil? (:cognitect.anomalies/category updated)))
+            (is (= 0.85 (get-in after [:settings :request-retention])))
+            (is (= 180 (get-in after [:settings :maximum-interval])))
+            (is (true? (:custom-weights? after)))
+            (is (not= (get-in before [:preview-intervals :easy :scheduled-days])
+                      (get-in after [:preview-intervals :easy :scheduled-days])))))
+
+        (testing "reset-weights restores official FSRS-6 defaults while keeping retention and max interval"
+          (let [reset-res (lemmas/update-study-settings!
+                           learner
+                           {:request-retention 0.88
+                            :maximum-interval 365
+                            :reset-weights true})
+                after (:query/result (lemmas/study-queue learner {:now-ms t0}))]
+            (is (nil? (:cognitect.anomalies/category reset-res)))
+            (is (= 0.88 (get-in after [:settings :request-retention])))
+            (is (false? (:custom-weights? after)))))
+
+        (testing "invalid retention, max interval, or out-of-bounds weights are rejected"
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/update-study-settings! learner {:request-retention 1.0 :maximum-interval 365}))))
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/update-study-settings! learner {:request-retention 0.9 :maximum-interval 0}))))
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                          :maximum-interval 365
+                                                          :weights (vec (repeat 21 999.0))}))))
+          (is (= :cognitect.anomalies/incorrect
+                 (:cognitect.anomalies/category
+                  (lemmas/update-study-settings! learner {:request-retention 0.9
+                                                          :maximum-interval 365
+                                                          :weights [1.0 2.0]})))))
+
+        (testing "Study view renders reflexive się headword, Pronunciation Clip controls, Core Senses, and top-level nav"
+          (let [bac-only-ctx (assoc learner :lemma/now-ms t0)]
+            (lemmas/retire-profile! ctx "być")
+            (doseq [slug (remove #{"bać"} (lemmas/active-slugs ctx))]
+              (lemmas/retire-profile! ctx slug))
+            (let [study-resp (run-query bac-only-ctx :lemma/study-page {})
+                  study-text (pr-str (:datastar/hiccup study-resp))
+                  ref-text (pr-str (:datastar/hiccup (run-query bac-only-ctx :lemma/catalogue-page {})))]
+              (is (str/includes? study-text "bać się"))
+              (is (str/includes? study-text "data-lemma-audio-play"))
+              (is (str/includes? study-text "data-lemma-autoplay-toggle"))
+              (is (str/includes? study-text "study-open-profile-btn"))
+              (is (str/includes? study-text "/reference"))
+              (is (str/includes? ref-text "/study")))))))))
