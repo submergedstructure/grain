@@ -573,7 +573,48 @@
         (doseq [{:keys [connections]} entries
                 {:keys [target-slug target-lemma]} connections
                 :when (contains? (set reflexive-slugs) target-slug)]
-          (is (= (str target-slug " się") target-lemma)))))))
+          (is (= (str target-slug " się") target-lemma)))))
+    (testing "top-1,000 catalogue carries complete verified inflection classifications, verb Principal Parts, and spoiler-free Inflection Notes"
+      (let [inflecting-pos #{:noun :adjective :pronoun :numeral :verb}
+            impersonal-invar-verbs #{"można" "trzeba" "wiadomo" "widać" "warto"}
+            classless-allowed (into impersonal-invar-verbs #{"powinien" "więcej" "mało" "pół"})
+            inflecting-entries (filter #(some inflecting-pos (map :pos (:senses %))) entries)
+            non-inflecting-entries (remove #(some inflecting-pos (map :pos (:senses %))) entries)
+            verb-entries (filter #(some #{:verb} (map :pos (:senses %))) entries)
+            conjugating-verbs (remove #(contains? impersonal-invar-verbs (:slug %)) verb-entries)
+            resolved-all (mapv lemmas/resolve-profile-inflections entries)
+            covered-tabs (into #{} (comp (mapcat :classes) (keep :tab)) resolved-all)]
+        (is (= #{:nouns :adjectives :pronouns :numerals :verbs} covered-tabs))
+        (is (every? (fn [{:keys [slug grammar]}]
+                      (or (contains? classless-allowed slug)
+                          (seq (:inflection-classes grammar))))
+                    inflecting-entries))
+        (is (every? #(seq (get-in % [:grammar :inflection-note])) inflecting-entries))
+        (is (every? (fn [{:keys [grammar]}]
+                      (and (empty? (:inflection-classes grammar))
+                           (nil? (:principal-parts grammar))
+                           (nil? (:inflection-note grammar))))
+                    non-inflecting-entries))
+        (is (every? (fn [{:keys [lemma grammar]}]
+                      (let [pp (:principal-parts grammar)
+                            reflexive? (str/ends-with? lemma " się")]
+                        (and (seq (:non-past-1sg pp))
+                             (seq (:non-past-2sg pp))
+                             (or (not reflexive?)
+                                 (every? #(str/includes? (str/lower-case %) "się")
+                                         (keep pp [:non-past-1sg :non-past-2sg :past-3sg-masc :imperative-2sg]))))))
+                    conjugating-verbs))
+        (is (every? (fn [{:keys [grammar]}]
+                      (let [note (:inflection-note grammar)]
+                        (not (re-find #"(?i)(?:=\s*['\"]|['\"]\s*=\s*[A-Za-z]|\b(?:means|meaning|translates?\s+as|in\s+English|literally)\b|\blit\.)"
+                                      note))))
+                    inflecting-entries))
+        (is (= [:verb-irregular-byc]
+               (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "być"))))))
+        (is (= [:num-jeden :adj-hard]
+               (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "jeden"))))))
+        (is (= [:invariable]
+               (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "ego"))))))))))
 
 (deftest live-1000-catalogue-loading-and-reflexive-verb-lookup
   (with-context

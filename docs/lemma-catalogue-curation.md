@@ -35,7 +35,7 @@ Before fanning out across the full rank range, run the 25-lemma `pilot/input.edn
 - Plain-English A1–B2 learner tone and concise summaries.
 - Clean separation between **Core Senses** (everyday A1–B2 usages) and **Extended Senses** (optional B2–C1 less common, formal, literary, specialized, colloquial, or secondary-POS usages).
 - Inherently reflexive verbs (such as `bać się`, `starać się`, `dziać się`) displaying `<verb> się` in `:lemma` (and in cross-Lemma connection labels targeting them) while retaining their canonical single-word `:slug` and foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and `:patterns`.
-- Accurate Polish grammar cues (verb aspect, noun gender, case government, fleeting vowels, plural-only nouns) and zero FreeDict/IPA leakage.
+- Accurate Polish grammar cues (verb aspect, noun gender, case government, fleeting vowels, plural-only nouns), verified **Inflection Class**(es), verb **Principal Parts**, concise spoiler-free **Inflection Notes**, consolidated `:structural-note` fields, and zero FreeDict/IPA leakage.
 
 Validate the pilot output after each pass:
 
@@ -68,9 +68,24 @@ For each lemma in `inputs/batch-XX.edn`, produce a complete **Lemma Profile** ma
   - `:register`: omit when neutral; only use `"colloquial"`, `"formal"`, `"literary"`, `"specialized"`, `"dated"`, `"slang"`, `"vulgar"`, `"ironic"`, or `"regional"` when genuinely marked.
 - `:extended-senses`: set to `[]` in Pass 1 (Pass 2 owns Extended Sense evaluation).
 - `:grammar`: POS-tailored Polish grammar essentials:
-  - Verbs: always include `:verb-aspect` (`:imperfective`, `:perfective`, or `:biaspectual`), plus `:aspect-partner`, `:reflexive-note`, `:government`, and `:structural-note` where helpful.
-  - Nouns: always include `:noun-gender` (`:masculine-personal`, `:masculine-animate`, `:masculine-inanimate`, `:feminine`, or `:neuter`), plus `:number-note` (uncountable, plural-only, suppletive plural) and `:structural-note` (fleeting vowels, locative shifts, animacy accusative).
-  - Prepositions/adjectives/pronouns/adverbs/conjunctions/particles/numerals: include `:government` and/or `:structural-note`.
+  - Verbs: always include `:verb-aspect` (`:imperfective`, `:perfective`, or `:biaspectual`), plus `:aspect-partner`, `:reflexive-note`, and `:government` where helpful. Every conjugating verb also requires `:inflection-classes`, `:principal-parts`, and `:inflection-note` (see **Inflection Metadata Rubric** below).
+  - Nouns: always include `:noun-gender` (`:masculine-personal`, `:masculine-animate`, `:masculine-inanimate`, `:feminine`, or `:neuter`), `:inflection-classes`, `:inflection-note`, and non-duplicating `:number-note` / `:structural-note` where helpful.
+  - Adjectives, pronouns, and numerals: include `:inflection-classes` (omitted only for invariable numerals/quantifiers such as `więcej`, `mało`, `pół`), `:inflection-note`, plus `:government` and non-inflectional `:structural-note` where helpful.
+  - Purely non-inflecting parts of speech (`:adverb`, `:preposition`, `:conjunction`, `:particle`, `:interjection`, `:expression` with no inflecting Core Sense POS): omit `:inflection-classes`, `:principal-parts`, and `:inflection-note`, and keep `:government` and/or `:structural-note` where helpful.
+
+#### Inflection Metadata Rubric (Required for All Inflecting Core POS Lemmas)
+
+Every **Lemma** with at least one inflecting Core Sense `:pos` (`:noun`, `:adjective`, `:pronoun`, `:numeral`, or `:verb`) must ship with complete inflection metadata so `PL → EN` **Study Card** fronts, revealed backs, browse/search rows, and **Lemma Profiles** display accurate links into the five-tab **Inflection Guide**:
+
+- `:inflection-classes`: vector of `{:class <id>}` maps (adding `:pos <inflecting-pos>` on every entry whenever a multi-POS Lemma lists more than one entry). Valid canonical target IDs match `app.lemma-service.interface.schemas/inflection-class-id`:
+  - **Nouns**: `:noun-masc-personal`, `:noun-masc-personal-a` (`kolega`, `mężczyzna`, `tata`, `kierowca`), `:noun-masc-animate`, `:noun-masc-inanimate`, `:noun-fem-a`, `:noun-fem-i` (`pani`), `:noun-fem-consonant`, `:noun-neut-o-e`, `:noun-neut-e-nasal` (`imię`, `zwierzę`), `:noun-neut-um` (`centrum`, `muzeum`), `:noun-plural-only` (`drzwi`), or unlinked `:invariable` (strictly for indeclinable nouns/adjectives only, e.g. `ego`, `kakao`). Adjectival nouns (`polski`, `złoty`, `radny`, `znajomy`) link to `:adj-hard`, `:adj-velar`, or `:adj-soft`.
+  - **Adjectives** (and ordinal numerals / adjectival pronouns): `:adj-hard` (`-y`), `:adj-velar` (`-ki` / `-gi`), `:adj-soft` (soft `-i`).
+  - **Pronouns**: `:pron-personal-ja-ty`, `:pron-personal-on-ona-ono`, `:pron-personal-pl`, `:pron-reflexive`, `:pron-possessive`, `:pron-demonstrative`, `:pron-interrogative-relative`, `:pron-indefinite-negative`.
+  - **Numerals**: `:num-jeden`, `:num-dwa` (`dwa`, `oba`), `:num-trzy-cztery`, `:num-piec-plus` (`pięć+` and indefinite quantifiers `wiele`, `kilka`, `ile`, `tyle`, `parę`), `:num-sto-plus`. Invariable numerals/quantifiers (`więcej`, `mało`, `pół`) omit `:inflection-classes` and carry an `:inflection-note`.
+  - **Verbs**: `:verb-conj-1` (`-ę / -esz`), `:verb-conj-2` (`-ę / -isz, -ysz`), `:verb-conj-3-am` (`-am / -asz`, 3pl `-ają`), `:verb-conj-3-em` (`-em / -esz`, 3pl `-eją`), and the five core irregular families including prefixed derivatives: `:verb-irregular-byc`, `:verb-irregular-jesc`, `:verb-irregular-wiedziec`, `:verb-irregular-dac`, `:verb-irregular-isc`. Invariable impersonal predicates (`można`, `trzeba`, `wiadomo`, `widać`, `warto`) omit `:inflection-classes` and `:principal-parts` and carry an `:inflection-note`; defective classless verbs (`powinien`) omit `:inflection-classes` and carry `:principal-parts` + `:inflection-note`.
+- `:principal-parts` (conjugating verbs only): map with required `:non-past-1sg` and `:non-past-2sg`, plus optional `:past-3sg-masc` and/or `:imperative-2sg` **only when non-predictable** from the infinitive/conjugation (stem shifts, `o → ó` imperatives, irregular forms). Inherently reflexive verbs (`<verb> się`) **must** retain `się` in every listed Principal Part (e.g. `{:non-past-1sg "boję się" :non-past-2sg "boisz się" :imperative-2sg "bój się"}`).
+- `:inflection-note` (required on all inflecting Lemmas, <= 240 chars, target 1 crisp sentence): **strictly spoiler-free** Polish morphological summary shown directly on `PL → EN` Study Card fronts. **Never** include English translations, `= "..."` glosses, `"means ..."`, or English gloss words from the Lemma's senses—only Polish forms and grammatical terminology.
+- **Consolidating `:structural-note` and `:number-note`**: move all pure conjugation, declension, fleeting-vowel, and stem-alternation remarks out of `:structural-note` into `:inflection-note`. Clear `:structural-note` when nothing non-inflectional remains, and retain only non-duplicating syntax, agreement, derivation, or usage remarks (for example polite 3rd-person agreement on `pan`/`pani` or fixed adverbial phrases like `po polsku`). Avoid repeating `:inflection-note` inside `:number-note`.
 - `:pitfall`: optional English-speaker pitfall, false friend, or irregular stress note; omit when not genuinely helpful.
 - `:surface-forms`: 1–6 forms copied **verbatim** (`:form` and exact `:frequency`) from the batch input, dropping any corpus homograph/noise form that does not belong to the lemma's valid senses, paired with a plain-English `:label` (e.g. `"I am afraid (present 1st sg, with 'się')"`).
 - `:connections`: 0–3 high-value cross-**Lemma** links (`:aspect-partner`, `:confusable-contrast`, `:fixed-expression`), never targeting the profile itself, with `:in-catalogue` and `:target-slug` checked against `index.edn`.
@@ -96,7 +111,8 @@ bb scripts/lemma_catalogue_merge.bb \
 ```
 
 Then review every Pass 2 batch in parallel to write `pass3/batch-XX.edn`:
-- Verify Polish spelling, diacritics, grammar accuracy (verb aspect, noun gender, case government, inflection notes), and naturalness of every Polish example pattern.
+- Verify Polish spelling, diacritics, grammar accuracy (verb aspect, noun gender, case government, Inflection Class targets, verb Principal Parts, and spoiler-free Inflection Notes), and naturalness of every Polish example pattern.
+- Verify that `:inflection-classes` match every inflecting Core Sense POS, every inherently reflexive verb retains `się` in all `:principal-parts`, `:inflection-note` contains zero English meaning leaks, and `:structural-note`/`:number-note` do not duplicate `:inflection-note`.
 - Verify uniform tone, concise summaries, clean Core vs. Extended separation, controlled register labels, and reflexive `się` foregrounding.
 - Fix all one-sided in-catalogue `:aspect-partner` connections reported by the reciprocity audit so every in-catalogue aspect pair links reciprocally (`A ↔ B`).
 - Confirm `:in-catalogue` and `:target-slug` match `index.edn` and zero self-links exist.

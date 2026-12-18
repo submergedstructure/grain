@@ -436,7 +436,7 @@
 (defn- inflection-guide-loader []
   [:span {:hidden true
           :aria-hidden "true"
-          :data-init "window.__lemmaInflectionGuideInitialized || import('/assets/inflection-guide.js')"}])
+          :data-init "window.__lemmaInflectionGuideInitialized || import('/assets/inflection-guide.js').catch(() => {})"}])
 
 ;; --- Polish Inflection Badges & Five-Tab Guide ---
 

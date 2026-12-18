@@ -28,6 +28,115 @@
   "Permitted cross-Lemma connection kinds."
   #{:aspect-partner :confusable-contrast :fixed-expression})
 
+(def valid-inflection-class-ids
+  "Canonical Polish Inflection Class target identifiers matching app.lemma-service.interface.schemas."
+  #{:noun-masc-personal
+    :noun-masc-personal-a
+    :noun-masc-animate
+    :noun-masc-inanimate
+    :noun-fem-a
+    :noun-fem-i
+    :noun-fem-consonant
+    :noun-neut-o-e
+    :noun-neut-e-nasal
+    :noun-neut-um
+    :noun-plural-only
+    :adj-hard
+    :adj-velar
+    :adj-soft
+    :pron-personal
+    :pron-personal-ja-ty
+    :pron-personal-on-ona-ono
+    :pron-personal-pl
+    :pron-reflexive
+    :pron-possessive
+    :pron-demonstrative
+    :pron-interrogative-relative
+    :pron-indefinite-negative
+    :num-jeden
+    :num-dwa
+    :num-trzy-cztery
+    :num-piec-plus
+    :num-sto-plus
+    :verb-conj-1
+    :verb-conj-2
+    :verb-conj-3-am
+    :verb-conj-3-em
+    :verb-irregular-byc
+    :verb-irregular-jesc
+    :verb-irregular-wiedziec
+    :verb-irregular-dac
+    :verb-irregular-isc
+    :invariable})
+
+(def inflecting-pos-set
+  "Parts of speech that inflect in Polish and carry Inflection Guide metadata."
+  #{:noun :adjective :pronoun :numeral :verb})
+
+(def invariable-eligible-pos-set
+  "Parts of speech permitted to carry the unlinked :invariable Inflection Class."
+  #{:noun :adjective})
+
+(def impersonal-invariable-verb-slugs
+  "Invariable impersonal predicates tagged :verb with no conjugation class or personal Principal Parts."
+  #{"można" "trzeba" "wiadomo" "widać" "warto" "słychać"})
+
+(def defective-classless-verb-slugs
+  "Defective verbs that conjugate for person/gender but do not fit the three conjugations or core irregular tables."
+  #{"powinien"})
+
+(def invariable-numeral-slugs
+  "Invariable quantifiers/numerals tagged :numeral that cannot carry :invariable and have no numeral declension table."
+  #{"więcej" "mało" "pół" "mniej" "dużo" "sporo" "trochę"})
+
+(def max-inflection-note-length
+  "Maximum character length for a concise front-of-card Inflection Note."
+  240)
+
+(def inflection-metalanguage-words
+  "Purely morphological/grammatical English terms allowed in Inflection Notes even if they overlap a gloss."
+  #{"singular" "plural" "nominative" "genitive" "dative" "accusative" "instrumental" "locative" "vocative"
+    "masculine" "feminine" "neuter" "animate" "inanimate" "personal" "non-past" "imperfective" "perfective"
+    "biaspectual" "conjugation" "declension" "inflection" "inflected" "inflects" "inflecting" "declines"
+    "declining" "conjugates" "conjugating" "indeclinable" "invariable" "invariant" "defective" "suppletive"
+    "enclitic" "reflexive" "impersonal" "participle" "imperative" "infinitive" "conditional" "comparative"
+    "superlative" "predicative" "adjectival" "collective" "ordinal" "cardinal" "fleeting" "velar" "palatal"
+    "palatalizes" "palatalization" "softens" "softening" "alternates" "alternation" "alternations"
+    "consonant" "consonants" "vowel" "vowels" "stem" "stems" "ending" "endings" "suffix" "prefix"
+    "syllable" "syllables" "plurale" "tantum" "virile" "non-virile" "oblique" "emphatic" "unstressed"
+    "stressed" "preposition" "prepositions" "verb" "verbs" "noun" "nouns" "adjective" "adjectives"
+    "pronoun" "pronouns" "numeral" "numerals" "adverb" "particle" "clause" "subject" "object" "negation"
+    "negative" "positive" "regular" "irregular" "uncountable" "countable" "short" "long" "hard" "soft"
+    "past" "present" "future" "tense" "case" "cases" "form" "forms" "gender" "genders" "number" "person"
+    "first" "second" "third" "zero" "plus" "both" "only" "also" "always" "never" "usually" "often" "rarely"
+    "except" "while" "when" "with" "without" "after" "before" "across" "throughout" "from" "into" "instead"
+    "unlike" "still" "even" "takes" "uses" "keeps" "stays" "adds" "drops" "shifts" "equals" "shares" "expresses"
+    "follows" "agrees" "governs" "modifies" "modifying" "changes" "expands" "contracts" "retains" "inserts"
+    "elides" "reverts" "becomes" "pairs" "stands" "occurs" "appears" "remains" "lacks" "same" "other"
+    "every" "each" "most" "some" "many" "unique" "distinct" "identical" "unchanged" "optional" "standard"
+    "formal" "informal" "colloquial" "literary" "spoken" "written" "polite" "common" "rare" "compound"
+    "predicate" "modal" "auxiliary" "stative" "verbal" "passive" "active" "cluster" "clusters" "final"
+    "initial" "double" "standalone" "mid-sentence" "pattern" "patterns" "family" "class" "classes"
+    "direct" "indirect" "highly" "mostly" "mainly" "completely" "strictly" "sharply" "normally" "typically"
+    "generally" "frequently" "sometimes" "almost" "rather" "very" "more" "less" "under" "over" "between"
+    "within" "through" "about" "that" "this" "these" "those" "their" "them" "they" "have" "does"
+    "itself" "masc" "neut" "pers" "inan" "anim" "instr" "inst" "impf" "perf"
+    "plur" "sing" "pron" "conj" "irreg" "quantifier" "determiner" "demonstrative" "possessive"
+    "interrogative" "relative" "indefinite"})
+
+(def inflection-translation-leak-patterns
+  "Regex patterns indicating an accidental English gloss or translation inside a front-of-card Inflection Note."
+  [[#"=\s*['\"]" "explicit '= \"...\"' gloss"]
+   [#"['\"]\s*=\s*[A-Za-z]" "explicit '\"...\" = English' gloss"]
+   [#"(?i)\b(?:means|meaning|translates?\s+as|in\s+English|literally)\b" "explicit translation phrasing"]
+   [#"(?i)\blit\." "literal translation abbreviation"]
+   [#"\(['\"](?:to\s+)?[a-z][a-z\s/-]{2,}['\"]\)" "parenthesized English gloss"]
+   [#"(?i)=\s*(?:to|a|an|the|I|you|he|she|it|we|they|my|your|his|her|our|their|not|no)\b" "inline '= English' translation"]])
+
+(def legacy-inflection-structural-note-regex
+  "Leading patterns indicating a :structural-note that still holds un-consolidated conjugation or declension text."
+  #"(?i)\A(?:Present|Future|Past|Declines|Inflects|Conjugates|Regular\s+'?-|Standard\s+(?:hard|velar|soft|feminine|masculine|neuter)|Irregular\s+(?:conjugation|declension|'iść'|'być'|'dać'|'jeść'|'wiedzieć')|Consonant-(?:ending|stem)|Soft-stem|Velar-stem|Hard-stem|Fleeting\s+(?:vowel|'?-?e'?-?)|Two-form\s+core\s+declension|Case\s+forms:|Acc(?:usative)?\s+sg\s*=|Gen(?:itive)?\s+(?:sg|pl)\b|Nom(?:inative)?\s+(?:sg|pl)\b|Invariable\s+(?:impersonal|numeral|comparative)|Invariant\s+impersonal|Defective\s+modal)")
+
 (def allowed-registers
   "Controlled vocabulary for optional non-neutral register labels."
   #{"colloquial" "formal" "literary" "specialized" "dated" "slang" "vulgar" "ironic" "regional"})
@@ -150,11 +259,209 @@
       (conj (str slug ": primary POS is :noun but :grammar :noun-gender is missing"))
 
       (some (fn [[k v]]
-              (and (contains? #{:aspect-partner :reflexive-note :government :number-note :structural-note} k)
+              (and (contains? #{:aspect-partner :reflexive-note :government :number-note :structural-note :inflection-note} k)
                    (some? v)
                    (not (non-blank-string? v))))
             g)
       (conj (str slug ": grammar note fields must be non-blank strings when present")))))
+
+(defn- english-candidate-words [text]
+  (when (string? text)
+    (->> (re-seq #"[\p{L}][\p{L}'-]{2,}" (str/lower-case text))
+         (map #(str/replace % #"^'+|'+$" ""))
+         (remove #(re-find #"[ąćęłńóśźż]" %))
+         (filter #(>= (count %) 4))
+         set)))
+
+(defn- strip-quoted-polish [text]
+  (when (string? text)
+    (str/replace text #"'[^']+'" " ")))
+
+(defn- profile-gloss-leak-terms [profile]
+  (let [summary-prefix (first (str/split (str (:summary profile)) #"\s+[—–-]\s+" 2))
+        gloss-texts (map strip-quoted-polish
+                         (concat [summary-prefix]
+                                 (map :gloss (:senses profile))
+                                 (map :gloss (:extended-senses profile))))
+        polish-tokens (into #{}
+                            (mapcat #(re-seq #"[\p{L}]+" (str/lower-case (str %))))
+                            (concat [(:slug profile) (:lemma profile)]
+                                    (map :form (:surface-forms profile))
+                                    (map :polish (mapcat :patterns (concat (:senses profile) (:extended-senses profile))))))
+        raw-terms (into #{} (mapcat english-candidate-words) gloss-texts)]
+    (set/difference raw-terms inflection-metalanguage-words polish-tokens)))
+
+(defn- token-jaccard [a b]
+  (let [ta (into #{} (re-seq #"[\p{L}0-9]+" (str/lower-case (str a))))
+        tb (into #{} (re-seq #"[\p{L}0-9]+" (str/lower-case (str b))))
+        union-cnt (count (set/union ta tb))]
+    (if (zero? union-cnt)
+      0.0
+      (/ (double (count (set/intersection ta tb))) union-cnt))))
+
+(defn- class-family-matches-pos? [class-id pos-set]
+  (let [cname (name class-id)]
+    (cond
+      (= class-id :invariable)
+      (boolean (some invariable-eligible-pos-set pos-set))
+
+      (str/starts-with? cname "verb-")
+      (contains? pos-set :verb)
+
+      (str/starts-with? cname "noun-")
+      (boolean (some #{:noun :pronoun} pos-set))
+
+      (str/starts-with? cname "pron-")
+      (contains? pos-set :pronoun)
+
+      (str/starts-with? cname "num-")
+      (contains? pos-set :numeral)
+
+      (str/starts-with? cname "adj-")
+      (boolean (some #{:adjective :noun :pronoun :numeral} pos-set))
+
+      :else false)))
+
+(defn- validate-inflections [slug profile]
+  (let [g (:grammar profile)
+        senses (:senses profile)
+        core-pos-set (into #{} (map :pos) senses)
+        inflecting-core-pos (set/intersection inflecting-pos-set core-pos-set)
+        has-inflecting-core? (boolean (seq inflecting-core-pos))
+        has-verb-core? (contains? core-pos-set :verb)
+        impersonal-invar-verb? (contains? impersonal-invariable-verb-slugs slug)
+        defective-verb? (contains? defective-classless-verb-slugs slug)
+        invar-numeral? (and (contains? invariable-numeral-slugs slug)
+                            (= #{:numeral} inflecting-core-pos))
+        classless-allowed? (or impersonal-invar-verb? defective-verb? invar-numeral?)
+        classes (:inflection-classes g)
+        pp (:principal-parts g)
+        inf-note (:inflection-note g)
+        struct-note (:structural-note g)
+        num-note (:number-note g)
+        reflexive-lemma? (str/ends-with? (str (:lemma profile)) " się")
+        leak-terms (when (non-blank-string? inf-note)
+                     (set/intersection (english-candidate-words inf-note)
+                                       (profile-gloss-leak-terms profile)))]
+    (cond-> []
+      (and (not has-inflecting-core?) (seq classes))
+      (conj (str slug ": purely non-inflecting Core POS must not set :inflection-classes"))
+
+      (and (not has-inflecting-core?) (some? pp))
+      (conj (str slug ": non-verb profile must not set :principal-parts"))
+
+      (and (not has-inflecting-core?) (non-blank-string? inf-note))
+      (conj (str slug ": purely non-inflecting Core POS must not set :inflection-note"))
+
+      (and (some? classes) (not (vector? classes)))
+      (conj (str slug ": :inflection-classes must be a vector"))
+
+      (and has-inflecting-core? (not classless-allowed?) (empty? classes))
+      (conj (str slug ": inflecting Core POS " (pr-str inflecting-core-pos) " requires :inflection-classes"))
+
+      (and classless-allowed? (seq classes))
+      (conj (str slug ": classless invariable/defective lemma should omit :inflection-classes"))
+
+      (vector? classes)
+      (into
+       (mapcat
+        (fn [{:keys [class pos] :as entry}]
+          (cond-> []
+            (not (map? entry))
+            (conj (str slug ": each :inflection-classes entry must be a map"))
+
+            (not (contains? valid-inflection-class-ids class))
+            (conj (str slug ": unknown Inflection Class " (pr-str class)))
+
+            (and (some? pos) (not (contains? inflecting-pos-set pos)))
+            (conj (str slug ": :inflection-classes :pos must be an inflecting POS, got " (pr-str pos)))
+
+            (and (= :invariable class)
+                 (if pos
+                   (not (contains? invariable-eligible-pos-set pos))
+                   (not (some invariable-eligible-pos-set core-pos-set))))
+            (conj (str slug ": :invariable is only permitted for indeclinable nouns and adjectives"))
+
+            (and (contains? valid-inflection-class-ids class)
+                 (not (class-family-matches-pos? class (if pos #{pos} core-pos-set))))
+            (conj (str slug ": Inflection Class " (pr-str class)
+                       " does not match POS " (pr-str (or pos core-pos-set))))))
+        classes))
+
+      (and (vector? classes)
+           (> (count classes) 1)
+           (some #(nil? (:pos %)) classes))
+      (conj (str slug ": multiple :inflection-classes entries require explicit :pos on every entry"))
+
+      (and (vector? classes)
+           (some #(> (val %) 1) (frequencies (keep :pos classes))))
+      (conj (str slug ": duplicate :pos in :inflection-classes"))
+
+      (and (some? pp) (not has-verb-core?))
+      (conj (str slug ": :principal-parts requires :verb in Core Senses"))
+
+      (and has-verb-core? (not impersonal-invar-verb?) (nil? pp))
+      (conj (str slug ": verb Lemma requires :principal-parts"))
+
+      (and impersonal-invar-verb? (some? pp))
+      (conj (str slug ": invariable impersonal verb must omit :principal-parts"))
+
+      (and (some? pp) (not (map? pp)))
+      (conj (str slug ": :principal-parts must be a map"))
+
+      (and (map? pp)
+           (seq (set/difference (set (keys pp)) #{:non-past-1sg :non-past-2sg :past-3sg-masc :imperative-2sg})))
+      (conj (str slug ": unknown keys in :principal-parts " (pr-str (keys pp))))
+
+      (and (map? pp)
+           (or (not (non-blank-string? (:non-past-1sg pp)))
+               (not (non-blank-string? (:non-past-2sg pp)))))
+      (conj (str slug ": :principal-parts requires non-blank :non-past-1sg and :non-past-2sg"))
+
+      (and (map? pp)
+           (some (fn [k] (and (contains? pp k) (some? (get pp k)) (not (non-blank-string? (get pp k)))))
+                 [:past-3sg-masc :imperative-2sg]))
+      (conj (str slug ": optional :principal-parts fields must be non-blank strings when present"))
+
+      (and reflexive-lemma? (map? pp)
+           (some (fn [k]
+                   (when-let [v (get pp k)]
+                     (not (str/includes? (str/lower-case v) "się"))))
+                 [:non-past-1sg :non-past-2sg :past-3sg-masc :imperative-2sg]))
+      (conj (str slug ": inherently reflexive verb :principal-parts must retain 'się' in every listed form"))
+
+      (and has-inflecting-core? (not (non-blank-string? inf-note)))
+      (conj (str slug ": inflecting Lemma requires a concise spoiler-free :inflection-note"))
+
+      (and (non-blank-string? inf-note) (> (count inf-note) max-inflection-note-length))
+      (conj (str slug ": :inflection-note exceeds " max-inflection-note-length " chars (" (count inf-note) ")"))
+
+      (non-blank-string? inf-note)
+      (into
+       (keep (fn [[rx reason]]
+               (when (re-find rx inf-note)
+                 (str slug ": :inflection-note may leak English meaning (" reason "): " (pr-str inf-note))))
+             inflection-translation-leak-patterns))
+
+      (seq leak-terms)
+      (conj (str slug ": :inflection-note overlaps own English gloss term(s) " (pr-str (vec (sort leak-terms)))
+                 " in " (pr-str inf-note)))
+
+      (and (non-blank-string? inf-note)
+           (non-blank-string? struct-note)
+           (>= (token-jaccard inf-note struct-note) 0.55))
+      (conj (str slug ": :structural-note duplicates :inflection-note (consolidate inflection remarks)"))
+
+      (and (non-blank-string? inf-note)
+           (non-blank-string? num-note)
+           (>= (token-jaccard inf-note num-note) 0.55))
+      (conj (str slug ": :number-note duplicates :inflection-note (consolidate inflection remarks)"))
+
+      (and has-inflecting-core?
+           (non-blank-string? struct-note)
+           (re-find legacy-inflection-structural-note-regex (str/trim struct-note)))
+      (conj (str slug ": :structural-note appears to retain unconsolidated inflectional remarks: "
+                 (pr-str (subs (str/trim struct-note) 0 (min 90 (count (str/trim struct-note))))))))))
 
 (defn- validate-surface-forms [slug profile gt]
   (let [sfs (:surface-forms profile)
@@ -325,6 +632,7 @@
       (when (vector? ext-senses)
         (mapcat #(validate-sense slug :extended-senses %1 %2) (range) ext-senses))
       (validate-grammar slug profile)
+      (validate-inflections slug profile)
       (validate-surface-forms slug profile gt)
       (validate-connections slug profile index-slugs)
       (validate-leakage-and-noise slug profile)
@@ -385,9 +693,12 @@
                            recip-issues)
         all-errors (vec (concat cov-errors profile-errors (when full? recip-errors)))
         ext-count (count (filter #(seq (:extended-senses %)) entries))
-        conn-count (reduce + 0 (map #(count (:connections %)) entries))]
-    (println (format "Validated %d profiles (%d with Extended Senses, %d total connections)."
-                     (count entries) ext-count conn-count))
+        conn-count (reduce + 0 (map #(count (:connections %)) entries))
+        inf-class-count (count (filter #(seq (get-in % [:grammar :inflection-classes])) entries))
+        pp-count (count (filter #(some? (get-in % [:grammar :principal-parts])) entries))
+        inf-note-count (count (filter #(non-blank-string? (get-in % [:grammar :inflection-note])) entries))]
+    (println (format "Validated %d profiles (%d with Extended Senses, %d total connections, %d classified, %d with Principal Parts, %d with Inflection Notes)."
+                     (count entries) ext-count conn-count inf-class-count pp-count inf-note-count))
     (when (and check-reciprocity? (not full?) (seq recip-errors))
       (println (format "Reciprocity audit found %d asymmetric aspect-partner link(s):" (count recip-errors)))
       (doseq [e (take 50 recip-errors)]
