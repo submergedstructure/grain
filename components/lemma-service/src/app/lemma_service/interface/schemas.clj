@@ -140,18 +140,6 @@
    [:slug :lemma/non-empty-string]
    [:return-to {:optional true} [:maybe :string]]])
 
-(def glance-query
-  "Inputs for reading a compact contextual glanceable summary for an active Lemma Profile."
-  [:map [:slug :lemma/non-empty-string]])
-
-(def glance-panel-query
-  "Inputs for the Datastar contextual glanceable summary fragment with optional full expansion."
-  [:map
-   [:slug :lemma/non-empty-string]
-   [:expanded {:optional true} [:maybe :boolean]]
-   [:return-to {:optional true} [:maybe :string]]
-   [:back-slug {:optional true} [:maybe :string]]])
-
 ;; --- Polish Lemma Spaced Repetition Schemas ---
 
 (def study-direction
@@ -417,10 +405,8 @@
    :lemma/browse browse-query
    :lemma/search search-query
    :lemma/profile profile-query
-   :lemma/glance glance-query
    :lemma/catalogue-page catalogue-page-query
    :lemma/profile-page profile-page-query
-   :lemma/glance-panel glance-panel-query
    :lemma/study-direction study-direction
    :lemma/recall-direction-mode recall-direction-mode
    :lemma/timezone-id timezone-id

@@ -136,12 +136,6 @@
     #{["/lemmas/:slug/audio" :get handler :route-name :app.lemma-service/audio-get]
       ["/lemmas/:slug/audio" :head handler :route-name :app.lemma-service/audio-head]}))
 
-(defn glance
-  "Look up a compact contextual glanceable summary for an active Lemma Profile by slug."
-  [ctx slug]
-  (when-let [p (public-profile ctx slug)]
-    (logic/contextual-glance p)))
-
 (defn profile-record
   "Look up the raw reducer state for a Lemma Profile including retired entries."
   [ctx slug]

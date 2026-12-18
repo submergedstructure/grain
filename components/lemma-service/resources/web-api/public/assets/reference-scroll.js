@@ -540,9 +540,7 @@ if (!window.__lemmaReferenceScrollInitialized) {
 
       const app = getApp();
       if (app) {
-        const profileLink = evt.target?.closest?.(
-          "#lemma-results a.lemma-link, #lemma-glance-full-link",
-        );
+        const profileLink = evt.target?.closest?.("#lemma-results a.lemma-link");
         if (profileLink) {
           saveScrollSnapshot(app);
         }

@@ -1,14 +1,10 @@
 (ns app.lemma-reference-test
-  (:require [ai.obney.grain.datastar.ui :as ui]
-            [ai.obney.grain.query-processor.interface :as qp]
-            [ai.obney.grain.schema-util.interface :refer [defschemas]]
-            [clojure.edn :as edn]
+  (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [cognitect.transit :as transit]
             [config.core :as config]
-            [integrant.core :as ig]
             [app.lemma-service.interface :as lemmas]
             [app.web-api.core :as app])
   (:import [com.microsoft.playwright Playwright Route Route$FulfillOptions]
@@ -20,9 +16,6 @@
            [java.nio.file.attribute FileAttribute]
            [java.time Duration]
            [java.util.function Consumer]))
-
-(defschemas test-schemas
-  {::study-card [:map [:card {:optional true} :string]]})
 
 (defn- with-running-app [f]
   (let [dir (.toFile (Files/createTempDirectory "lemma-app-test-" (make-array FileAttribute 0)))
@@ -44,49 +37,6 @@
         (app/stop system)
         (doseq [file (reverse (file-seq dir))]
           (io/delete-file file))))))
-
-(defn- study-card-handler [{:keys [query-registry]}]
-  {:datastar/hiccup
-   (ui/hiccup
-    (ui/with-signals [answer {:init ""}]
-      [:main#app
-       [:h1 "Study Card Host"]
-       [:label {:for "study-answer"} "Your translation"]
-       [:input#study-answer {:type "text" :bind/value answer}]
-       [:output#study-preview {:bind/text answer}]
-       [:div.study-words
-        (lemmas/contextual-glance-trigger
-         {:id "study-glance-wziac"
-          :slug "wziąć"
-          :label "wziąć"
-          :return-to "/test/study-card"})
-        (lemmas/contextual-glance-trigger
-         {:id "study-glance-missing"
-          :slug "robić"
-          :label "robić"
-          :return-to "/test/study-card"})]
-       (lemmas/contextual-glance-dialog)])
-    {:query-registry query-registry})})
-
-(defn- with-study-host-app [f]
-  (with-running-app
-    (fn [{:keys [ctx]}]
-      (let [registry (assoc @qp/query-registry*
-                            ::study-card {:datastar/path "/test/study-card"
-                                          :datastar/title "Study Card Host"
-                                          :authorized? (constantly true)
-                                          :handler-fn study-card-handler})
-            host-ctx (assoc ctx :query-registry registry)
-            server (ig/init-key ::app/http {:context host-ctx
-                                            :host "127.0.0.1"
-                                            :port 0
-                                            :ui-asset-root (:ui/asset-root (config/load-env {}))})]
-        (try
-          (let [jetty (get-in server [:ai.obney.grain.webserver.core/server :io.pedestal.http/server])
-                base-url (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
-            (f {:ctx host-ctx :base-url base-url}))
-          (finally
-            (ig/halt-key! ::app/http server)))))))
 
 (defn- transit-bytes [value]
   (let [out (ByteArrayOutputStream.)]
@@ -182,7 +132,7 @@
           (is (= 404 (:status wav-missing-clip)))
           (is (= 404 (:status wav-unknown)))))
 
-      (testing "public HTTP /query serves ranked browse, multi-match search, direct profile and contextual glance"
+      (testing "public HTTP /query serves ranked browse, multi-match search, and direct profile"
         (let [[browse-status browse-body] (post-transit (str base-url "/query")
                                                         {:query {:query/name :lemma/browse :page 1 :limit 5}})
               [ma-status ma-body] (post-transit (str base-url "/query")
@@ -195,12 +145,8 @@
                                                     {:query {:query/name :lemma/profile :slug "wziąć"}})
               [stol-status stol-body] (post-transit (str base-url "/query")
                                                     {:query {:query/name :lemma/profile :slug "stół"}})
-              [glance-status glance-body] (post-transit (str base-url "/query")
-                                                        {:query {:query/name :lemma/glance :slug "wziąć"}})
               [missing-status _] (post-transit (str base-url "/query")
-                                               {:query {:query/name :lemma/profile :slug "no-such-lemma"}})
-              [missing-glance-status _] (post-transit (str base-url "/query")
-                                                      {:query {:query/name :lemma/glance :slug "no-such-lemma"}})]
+                                               {:query {:query/name :lemma/profile :slug "no-such-lemma"}})]
           (is (= 200 browse-status))
           (is (= ["być" "w" "nie" "mieć" "na"] (mapv :lemma (:entries browse-body))))
           (is (= 200 ma-status))
@@ -215,13 +161,7 @@
           (is (= 2 (count (:extended-senses prof-body))))
           (is (= 200 stol-status))
           (is (= [] (:extended-senses stol-body)))
-          (is (= 200 glance-status))
-          (is (= "wziąć" (:lemma glance-body)))
-          (is (= [:verb] (:pos-list glance-body)))
-          (is (not (contains? glance-body :extended-senses)))
-          (is (str/includes? (:grammar-cue glance-body) "Perfective verb"))
-          (is (= 404 missing-status))
-          (is (= 404 missing-glance-status))))
+          (is (= 404 missing-status))))
 
       (testing "operator catalogue mutation command is rejected over public HTTP /command"
         (let [[status _] (post-transit (str base-url "/command")
@@ -323,21 +263,8 @@
     (.fill (.locator page "#lemma-search") "weź")
     (.waitForFunction page
                       "() => (document.querySelector('#lemma-results')?.textContent || '').includes('wziąć')")
-
-    (.click (.locator page "[data-lemma-glance-trigger='wziąć']"))
-    (.waitFor (.locator page "sb-modal dialog:modal"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-summary")) "perfective partner of brać"))
-    (is (= 0 (.count (.locator page "#lemma-glance-panel sb-details"))))
-    (.click (.locator page "#lemma-glance-expand"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-pitfall")) "wziąść"))
-    (is (false? (.evaluate page "document.querySelector('#lemma-glance-extended-senses sb-details').open")))
-    (.click (.locator page "#lemma-glance-extended-senses sb-details summary"))
-    (.waitForFunction page "() => document.querySelector('#lemma-glance-extended-senses sb-details')?.open === true")
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-extended-senses")) "to marry, to take as a spouse"))
-    (.press (.locator page "#lemma-glance-collapse") "Escape")
-    (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
+    (is (= 0 (.count (.locator page "[data-lemma-glance-trigger]"))))
+    (is (= 0 (.count (.locator page "#lemma-glance-dialog"))))
 
     (.click (.locator page "#lemma-results a.lemma-link"))
     (.waitFor (.locator page "#lemma-profile"))
@@ -411,59 +338,6 @@
     (is (str/includes? (.textContent (.locator page "#lemma-not-found")) "Lemma profile not found"))
     @errors))
 
-(defn- exercise-contextual-study-glance [page base-url]
-  (let [errors (atom [])]
-    (.onPageError page (reify Consumer (accept [_ msg] (swap! errors conj msg))))
-    (.setDefaultTimeout page 10000)
-    (.navigate page (str base-url "/test/study-card"))
-    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!document.querySelector('#study-answer')")
-
-    (.fill (.locator page "#study-answer") "Weź parasol")
-    (.waitForFunction page "() => document.querySelector('#study-preview')?.textContent === 'Weź parasol'")
-
-    (.click (.locator page "#study-glance-wziac"))
-    (.waitFor (.locator page "sb-modal dialog:modal"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-summary")) "perfective partner of brać"))
-
-    (.click (.locator page "#lemma-glance-expand"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-senses")) "Take an umbrella."))
-    (is (false? (.evaluate page "document.querySelector('#lemma-glance-extended-senses sb-details').open")))
-    (.click (.locator page "#lemma-glance-extended-senses sb-details summary"))
-    (.waitForFunction page "() => document.querySelector('#lemma-glance-extended-senses sb-details')?.open === true")
-
-    (.click (.locator page "#lemma-glance-connections [data-target-lemma='brać'] a.lemma-connection-link"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='brać']"))
-    (is (= 0 (.count (.locator page "#lemma-glance-extended-senses"))))
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-back")) "wziąć"))
-    (.click (.locator page "#lemma-glance-back"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
-    (is (false? (.evaluate page "document.querySelector('#lemma-glance-extended-senses sb-details').open")))
-
-    (.press (.locator page "#lemma-glance-collapse") "Escape")
-    (.waitForFunction page
-                      "() => !document.querySelector('#lemma-glance-dialog')?.isOpen && !document.querySelector('#lemma-glance-dialog')?.shadowRoot?.querySelector('dialog:modal')")
-    (is (= "Weź parasol" (.inputValue (.locator page "#study-answer"))))
-    (is (= "study-glance-wziac" (.evaluate page "document.activeElement.id")))
-
-    (.click (.locator page "#study-glance-missing"))
-    (.waitFor (.locator page "sb-modal dialog:modal"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='unavailable'][data-lemma-slug='robić']"))
-    (is (str/includes? (.textContent (.locator page "#lemma-glance-panel")) "Lemma profile unavailable"))
-    (.click (.locator page "sb-modal [data-sb-close='close']"))
-    (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
-    (is (= "Weź parasol" (.inputValue (.locator page "#study-answer"))))
-
-    (.click (.locator page "#study-glance-wziac"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
-    (.click (.locator page "#lemma-glance-full-link"))
-    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='wziąć']"))
-    (is (= "/test/study-card" (.getAttribute (.locator page "#lemma-return-link") "href")))
-    (.click (.locator page "#lemma-return-link"))
-    (.waitFor (.locator page "#study-answer"))
-    @errors))
-
 (deftest learner-browser-lookup-and-profile-journey
   (with-running-app
     (fn [{:keys [base-url]}]
@@ -509,16 +383,6 @@
     (is (false? (.evaluate page "document.querySelector('#lemma-extended-senses sb-details').open")))
     @errors))
 
-(deftest contextual-study-glance-journey
-  (with-study-host-app
-    (fn [{:keys [base-url]}]
-      (with-open [playwright (Playwright/create)]
-        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
-          (testing (.name engine)
-            (with-open [browser (.launch engine)
-                        page (.newPage browser)]
-              (is (empty? (exercise-contextual-study-glance page base-url))))))))))
-
 (deftest extended-senses-disclosure-preserves-state-across-live-refreshes
   (with-running-app
     (fn [{:keys [ctx base-url]}]
@@ -558,9 +422,11 @@
 
     (.navigate page (str base-url "/reference"))
     (.waitFor (.locator page "#lemma-search"))
-    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+    (.waitForFunction page "() => !!window.__lemmaAudioControllerInitialized")
 
     (is (= 0 (.count (.locator page "#lemma-results sb-toggle"))))
+    (is (= 0 (.count (.locator page "#lemma-glance-dialog"))))
+    (is (= 0 (.count (.locator page "[data-lemma-glance-trigger]"))))
     (is (= 1 (.count (.locator page "[data-lemma-audio-play='być']"))))
     (is (= "" (str/trim (.textContent (.locator page "[data-lemma-audio-play='być']")))))
     (is (= 0 (.count (.locator page "[data-lemma-audio-play='żółty']"))))
@@ -571,7 +437,6 @@
     (.click (.locator page "[data-lemma-audio-play='być']"))
     (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
     (is (str/ends-with? (.url page) "/reference"))
-    (is (false? (.evaluate page "!!document.querySelector('#lemma-glance-dialog')?.isOpen")))
     (is (str/includes? (.evaluate page "window.__audioProbe.plays[0].src") (str "/lemmas/" (encode-segment "być") "/audio")))
     (is (= "playing" (.getAttribute (.locator page "[data-lemma-audio-play='być']") "data-audio-state")))
 
@@ -582,37 +447,11 @@
       (is (= "idle" (.getAttribute (.locator page "[data-lemma-audio-play='być']") "data-audio-state")))
       (is (= "playing" (.getAttribute (.locator page "[data-lemma-audio-play='wziąć']") "data-audio-state"))))
 
-    (.click (.locator page "[data-lemma-glance-trigger='wziąć']"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
-    (.waitForFunction page "() => window.__audioProbe.plays.length === 3")
-    (is (str/includes? (.evaluate page "window.__audioProbe.plays[2].src") (str "/lemmas/" (encode-segment "wziąć") "/audio")))
-    (is (true? (.evaluate page "document.querySelector('#lemma-glance-panel sb-toggle')?.checked === true")))
-
-    (.click (.locator page "#lemma-glance-expand"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='wziąć']"))
-    (.waitForTimeout page 150)
-    (is (= 3 (.evaluate page "window.__audioProbe.plays.length")))
-
-    (.click (.locator page "#lemma-glance-connections [data-target-lemma='brać'] a.lemma-connection-link"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='full'][data-lemma-slug='brać']"))
-    (.waitForFunction page "() => window.__audioProbe.plays.length === 4")
-    (is (str/includes? (.evaluate page "window.__audioProbe.plays[3].src") (str "/lemmas/" (encode-segment "brać") "/audio")))
-
-    (let [pauses-before-close (.evaluate page "window.__audioProbe.pauses")]
-      (.press (.locator page "#lemma-glance-collapse") "Escape")
-      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
-      (is (> (.evaluate page "window.__audioProbe.pauses") pauses-before-close)))
-
-    (.click (.locator page "[data-lemma-glance-trigger='bać']"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='bać']"))
-    (.waitForFunction page "() => window.__audioProbe.plays.length === 5")
-    (is (= "bać się" (str/trim (.textContent (.locator page "#lemma-glance-panel .lemma-glance-title")))))
-    (.click (.locator page "#lemma-glance-full-link"))
+    (.navigate page (str base-url "/lemmas/" (encode-segment "bać")))
     (.waitFor (.locator page "#lemma-profile[data-lemma-slug='bać']"))
-    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized && window.__audioProbe.plays.length === 1")
     (is (= "bać się" (str/trim (.textContent (.locator page "#lemma-profile h1")))))
-    (.waitForTimeout page 150)
-    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
+    (is (str/includes? (.evaluate page "window.__audioProbe.plays[0].src") (str "/lemmas/" (encode-segment "bać") "/audio")))
 
     (.navigate page (str base-url "/lemmas/" (encode-segment "wziąć")))
     (.waitFor (.locator page "#lemma-profile[data-lemma-slug='wziąć']"))
@@ -654,18 +493,8 @@
     (.click (.locator page "#lemma-profile [data-lemma-audio-play='brać']"))
     (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
 
-    (.navigate page (str base-url "/reference"))
-    (.waitFor (.locator page "#lemma-search"))
-    (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
-    (.click (.locator page "[data-lemma-glance-trigger='wziąć']"))
-    (.waitFor (.locator page "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='wziąć']"))
-    (.waitForTimeout page 150)
-    (is (false? (.evaluate page "document.querySelector('#lemma-glance-panel sb-toggle').checked")))
-    (is (= 0 (.evaluate page "window.__audioProbe.plays.length")))
-    (.click (.locator page "#lemma-glance-panel sb-toggle button"))
+    (.click (.locator page "#lemma-profile sb-toggle button"))
     (.waitForFunction page "() => window.localStorage.getItem('lemma.pronunciation.autoplay') === 'true'")
-    (.press (.locator page "#lemma-glance-expand") "Escape")
-    (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
 
     (.addInitScript page "window.__audioProbe.blockedNext = true;")
     (.navigate page (str base-url "/lemmas/" (encode-segment "być")))
@@ -744,7 +573,7 @@
 
     (.navigate page (str base-url "/reference?page=3"))
     (.waitFor (.locator page "#lemma-results"))
-    (.waitForFunction page "() => !!window.__lemmaReferenceScrollInitialized && !!window.__lemmaAudioControllerInitialized && !!customElements.get('sb-modal')")
+    (.waitForFunction page "() => !!window.__lemmaReferenceScrollInitialized && !!window.__lemmaAudioControllerInitialized")
     (.waitForFunction page "() => !window.location.search.includes('page=')")
     (is (str/ends-with? (.url page) "/reference"))
     (is (= 0 (.count (.locator page ".lemma-pagination"))))
@@ -768,12 +597,8 @@
     (.click (.locator page (str "[data-lemma-audio-play='" batch2-slug "']")))
     (.waitForFunction page "() => window.__audioProbe.plays.length === 1")
     (is (= 100 (.count (.locator page "#lemma-results > li"))))
-
-    (.click (.locator page (str "[data-lemma-glance-trigger='" batch2-slug "']")))
-    (.waitFor (.locator page (str "#lemma-glance-panel[data-glance-mode='glance'][data-lemma-slug='" batch2-slug "']")))
-    (.press (.locator page "#lemma-glance-expand") "Escape")
-    (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog')?.isOpen")
-    (is (= 100 (.count (.locator page "#lemma-results > li"))))
+    (is (= 0 (.count (.locator page "[data-lemma-glance-trigger]"))))
+    (is (= 0 (.count (.locator page "#lemma-glance-dialog"))))
 
     (.evaluate page "() => window.scrollTo(0, document.documentElement.scrollHeight)")
     (.waitForFunction page "() => document.querySelectorAll('#lemma-results > li').length === 130")

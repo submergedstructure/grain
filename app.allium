@@ -233,8 +233,8 @@ contract LemmaCatalogueQuality {
         -- reflexive grammar note and everyday usage patterns.
 
     @invariant ProgressivePresentation
-        -- Browse rows, search results and Lemma Glimpses reflect strictly everyday
-        -- Core Senses without rarer-usage clutter. Opening a full Lemma Profile
+        -- Browse rows and search results reflect strictly everyday Core Senses
+        -- without rarer-usage clutter. Opening a full Lemma Profile
         -- displays the summary and Core Senses immediately at the top, presents any
         -- Extended Senses behind an optional collapsed reveal control that preserves
         -- its expanded or collapsed state across live refreshes, omits the optional
@@ -280,7 +280,7 @@ contract LemmaLookupAndRanking {
         -- URL visits start at the top with the first batch, whereas returning from a
         -- full Lemma Profile restores the previously loaded rows and vertical scroll
         -- position for the same query. Every loaded row across all batches preserves
-        -- Pronunciation Clip playback, Lemma Glimpse, full Lemma Profile navigation,
+        -- Pronunciation Clip playback, full Lemma Profile navigation,
         -- and for signed-in Learners live study-status badges and inline Already know
         -- or Restore toggles without losing loaded rows or jumping scroll position,
         -- including across live catalogue or study updates.
@@ -301,14 +301,14 @@ contract LemmaPronunciationPlayback {
     @invariant ManualHeadwordPlayback
         -- Whenever an active Lemma has an available Pronunciation Clip, an icon-only
         -- play control appears beside its headword on browse rows, search results,
-        -- Lemma Profiles and Lemma Glimpses. Activating the control on a browse or
-        -- search row plays the clip in place without navigating away or opening a
-        -- Lemma Glimpse. Starting any Pronunciation Clip immediately stops any
+        -- and Lemma Profiles. Activating the control on a browse or
+        -- search row plays the clip in place without navigating away.
+        -- Starting any Pronunciation Clip immediately stops any
         -- previously playing clip so speech never overlaps. When a Lemma has no
         -- Pronunciation Clip, the play control is omitted cleanly with no error.
 
     @invariant ContextualAutoplayAndPreference
-        -- Opening a Lemma Profile or Lemma Glimpse, presenting a new recognition
+        -- Opening a Lemma Profile, presenting a new recognition
         -- (PL -> EN) Study Card front, or revealing a production (EN -> PL) Study
         -- Card back automatically plays the Lemma's Pronunciation Clip when
         -- available and autoplay is enabled. Completing a Study Card immediately
@@ -316,20 +316,17 @@ contract LemmaPronunciationPlayback {
         -- completed Study Cards in the Study Stream never triggers autoplay, while
         -- manual Pronunciation Clip replay remains available on every completed
         -- card. Unrevealed production (EN -> PL) Study Card fronts never autoplay
-        -- or expose a play control. Playback does not repeat when expanding
-        -- directly from a Lemma Glimpse into the full Lemma Profile for the same
-        -- Lemma (in context or on its full page), revealing the back of a
-        -- recognition (PL -> EN) Study Card, or during live refreshes of the same
-        -- Lemma Profile or Study Card. Closing a Lemma Glimpse stops any clip
-        -- currently playing for it. Autoplay defaults to enabled and is controlled
-        -- by a switch beside the play control in Lemma Profile, Lemma Glimpse and
+        -- or expose a play control. Playback does not repeat when revealing the
+        -- back of a recognition (PL -> EN) Study Card or during live refreshes of
+        -- the same Lemma Profile or Study Card. Autoplay defaults to enabled and
+        -- is controlled by a switch beside the play control in Lemma Profile and
         -- active Study Card headers (never on browse or search rows); the
         -- preference persists per browser or device across visits regardless of
         -- sign-in state. When a browser blocks uninitiated autoplay on a cold load,
         -- playback fails silently and leaves the play control ready to activate.
 }
 
-contract LemmaNavigationAndGlance {
+contract LemmaNavigation {
     @invariant InteractiveCrossLemmaLinks
         -- Every structured cross-Lemma connection (aspect partner, confusable contrast
         -- or referenced Lemma in a fixed expression) targets a different Lemma and
@@ -341,16 +338,6 @@ contract LemmaNavigationAndGlance {
         -- Any structured cross-Lemma connection whose target Lemma is outside the
         -- active catalogue (never imported or subsequently retired) resolves as
         -- out-of-catalogue and renders cleanly as plain labelled text with no broken link.
-
-    @invariant ContextualGlanceableLookup
-        -- From any host learner view (including future study or flashcard views and
-        -- the reference catalogue), a Learner can open a Lemma's compact glanceable
-        -- summary (focused strictly on everyday Core Senses) in an overlay dialog
-        -- without navigating away or losing unsaved host view state, expand in one
-        -- click into the full Lemma Profile (including optional collapsed Extended
-        -- Senses when present) in context or at its direct stable URL with an optional
-        -- safe relative return link, and see a clean unavailable state when the
-        -- referenced Lemma is missing or retired.
 }
 
 rule PublishLemmaProfile {
@@ -432,27 +419,6 @@ surface LearnerLemmaReference {
         -- detail on Lemma Profiles in both mode), toggle Known Lemmas inline on
         -- browse/search rows and Lemma Profiles, and view or edit private Personal
         -- Notes on Lemma Profiles.
-}
-
-surface ContextualLemmaLookup {
-    facing learner: Learner
-    exposes:
-        for profile in LemmaProfiles where profile.active:
-            profile.slug
-            profile.lemma
-            profile.rank
-            profile.summary
-            profile.senses
-            profile.extended_senses
-            profile.grammar
-            profile.pitfall
-            profile.surface_forms
-            profile.connections
-    @guarantee ContextPreservingGlance
-        -- Any host learner view can display a Lemma Glimpse in context with
-        -- available Pronunciation Clip playback and expand in one click into the
-        -- full Lemma Profile without navigating away, replaying the same clip, or
-        -- discarding unsaved host view state.
 }
 
 -- Polish lemma spaced repetition study
@@ -607,16 +573,15 @@ contract LemmaSpacedRepetition {
         -- Learners continue viewing the public Lemma Reference and Lemma Profiles
         -- cleanly without signed-in status badges or personal study controls.
 
-    @invariant RecognitionCardAndContextualLookup
+    @invariant RecognitionCardAndReferenceLinks
         -- Recognition (PL -> EN) Study Cards show the Polish Lemma headword
         -- (displaying '<verb> się' for inherently reflexive verbs), a subtle
         -- frequency rank badge and a Pronunciation Clip play control on the front,
         -- reveal everyday Core Senses (gloss, usage cues and usage patterns), key
         -- grammar cues, any English-speaker pitfall and any private PersonalNote
         -- on the back while keeping manual Pronunciation Clip replay available,
-        -- and allow opening the full Lemma Profile or any cross-Lemma Lemma
-        -- Glimpse in context after reveal without leaving the study session or
-        -- losing revealed state.
+        -- and provide direct links to the full Lemma Profile and in-catalogue
+        -- related Lemma Profiles after reveal (with a safe return link back to Study).
 
     @invariant ProductionCardAndLeakPrevention
         -- Production (EN -> PL) Study Card fronts display everyday Core Senses'
@@ -626,9 +591,10 @@ contract LemmaSpacedRepetition {
         -- verbs, with zero Polish text, no PersonalNote and no front audio leak.
         -- Revealing a production Study Card displays the Polish Lemma headword
         -- (displaying '<verb> się' for inherently reflexive verbs), full Core-Sense
-        -- back, grammar cues, pitfall, PersonalNote and contextual Lemma Profile
-        -- or Glimpse links, and triggers Pronunciation Clip autoplay (respecting
-        -- the shared per-device toggle) with manual replay available.
+        -- back, grammar cues, pitfall, PersonalNote and direct links to the full
+        -- Lemma Profile and in-catalogue related Lemma Profiles, and triggers
+        -- Pronunciation Clip autoplay (respecting the shared per-device toggle)
+        -- with manual replay available.
 
     @invariant ReversibleKnownLemmaControl
         -- A signed-in Learner can mark any active Lemma as a Known Lemma
@@ -654,8 +620,8 @@ contract LemmaSpacedRepetition {
         -- not signed in and should sign in to save progress or resume where they
         -- left off, and can interactively preview top-ranked Study Cards locally:
         -- flipping and rating cards with FSRS-6, marking and restoring Known
-        -- Lemmas, playing Pronunciation Clips, opening Lemma Glimpses and full
-        -- Lemma Profiles, and switching recall direction (pl_to_en default,
+        -- Lemmas, playing Pronunciation Clips, opening full Lemma Profiles,
+        -- and switching recall direction (pl_to_en default,
         -- en_to_pl, or both). Attempting to author Personal Notes or customize
         -- advanced FSRS-6 scheduler settings while signed out displays clear
         -- sign-in prompts; Personal Notes are never authored or migrated while
@@ -691,7 +657,7 @@ contract LemmaSpacedRepetition {
         -- the front), highlights the exact chosen button, disables all card-completion
         -- buttons so past answers cannot be re-submitted, and keeps study and
         -- reference aids active: manual Pronunciation Clip replay (without scroll-back
-        -- autoplay), full Lemma Profile and cross-Lemma Glimpse links, and for
+        -- autoplay), full Lemma Profile and related Lemma Profile links, and for
         -- signed-in Learners viewing or editing Personal Notes (synchronizing changes
         -- across matching Lemma entries in the current stream). Whenever the active
         -- Study Card or "All caught up for today" summary scrolls out of view, a
@@ -938,7 +904,7 @@ surface LearnerLemmaStudy {
         -- up for today" completion state with explicit extra-new and review-ahead
         -- batches, an above-stream progress breakdown and rolling-pace milestone
         -- forecast, Known Lemma controls, private PersonalNotes on revealed card
-        -- backs, Pronunciation Clips, and contextual Lemma Profiles or Glimpses.
+        -- backs, Pronunciation Clips, and direct Lemma Profile links.
         -- Signed-out Learners get the same scrollable Study Stream in an
         -- interactive local Study preview with a persistent reachable sign-in
         -- notice, sign-in prompts for Personal Notes and advanced FSRS-6 settings,

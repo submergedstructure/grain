@@ -173,11 +173,6 @@
      :schema s/profile-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
 
-    :lemma/glance
-    {:description "Fetch a compact contextual glanceable summary for an active Lemma Profile by slug."
-     :schema s/glance-query
-     :reads #{:lemma/profiles}}
-
     :lemma/catalogue-page
     {:description "Render the continuous-scroll Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
      :schema s/catalogue-page-query
@@ -188,18 +183,13 @@
      :schema s/profile-page-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
 
-    :lemma/glance-panel
-    {:description "Render the Datastar contextual glanceable summary overlay fragment with optional full expansion."
-     :schema s/glance-panel-query
-     :reads #{:lemma/profiles}}
-
     :lemma/study-queue
     {:description "Prioritized FSRS-6 Study Queue, daily pacing, study-ahead status, progress breakdown, rolling milestone forecast, Known Lemmas, Personal Notes, and settings for the signed-in account."
      :schema s/study-queue-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
 
     :lemma/study-page
-    {:description "Live Datastar Polish Lemma FSRS-6 scrollable Study Stream page with varied card transitions, locked scroll-back history, jump-to-current popover, daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, contextual Lemma Glimpse, interactive signed-out preview, and conservative sign-in migration."
+    {:description "Live Datastar Polish Lemma FSRS-6 scrollable Study Stream page with varied card transitions, locked scroll-back history, jump-to-current popover, daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, direct Lemma Profile links, interactive signed-out preview, and conservative sign-in migration."
      :schema s/study-page-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}}
 
@@ -221,16 +211,8 @@
                      :kind :surface
                      :name "LearnerLemmaReference"}]}
 
-    :lemma/contextual-glance-screen
-    {:description "Contextual Lemma Glimpse overlay with Pronunciation Clip playback, autoplay control and one-click expansion to the full Lemma Profile."
-     :queries #{:lemma/glance-panel}
-     :commands #{}
-     :grain/allium [{:spec "app.allium"
-                     :kind :surface
-                     :name "ContextualLemmaLookup"}]}
-
     :lemma/study-screen
-    {:description "Catalogue-backed Polish Lemma FSRS-6 scrollable Study Stream screen with varied card entrance transitions, chronological locked scroll-back history, non-spoiling jump-to-current popover, reachable top controls, interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, above-stream rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
+    {:description "Catalogue-backed Polish Lemma FSRS-6 scrollable Study Stream screen with varied card entrance transitions, chronological locked scroll-back history, non-spoiling jump-to-current popover, reachable top controls, interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, above-stream rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and direct Lemma Profile links."
      :queries #{:lemma/study-page}
      :commands #{:lemma/review-study-card
                  :lemma/set-known-lemma
@@ -245,7 +227,7 @@
 
    :flows
    {:lemma/catalogue-lifecycle
-    {:description "Operator publishes or retires Lemma Profiles, projecting into Learner lookup, profile and contextual glance screens."
+    {:description "Operator publishes or retires Lemma Profiles, projecting into Learner lookup and profile screens."
      :steps [{:from nil :to [:command :lemma/publish-profile]}
              {:from [:command :lemma/publish-profile] :to [:event :lemma/profile-published]}
              {:from [:event :lemma/profile-published] :to [:read-model :lemma/profiles]}
@@ -262,9 +244,7 @@
              {:from [:read-model :lemma/known-lemmas] :to [:query :lemma/profile-page]}
              {:from [:read-model :lemma/personal-notes] :to [:query :lemma/profile-page]}
              {:from [:read-model :lemma/study-settings] :to [:query :lemma/profile-page]}
-             {:from [:query :lemma/profile-page] :to [:screen :lemma/profile-screen]}
-             {:from [:read-model :lemma/profiles] :to [:query :lemma/glance-panel]}
-             {:from [:query :lemma/glance-panel] :to [:screen :lemma/contextual-glance-screen]}]}
+             {:from [:query :lemma/profile-page] :to [:screen :lemma/profile-screen]}]}
 
     :lemma/study-lifecycle
     {:description "Learners preview Study locally when signed out, conservatively migrate preview progress on sign-in, and review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."

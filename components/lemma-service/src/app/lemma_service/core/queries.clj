@@ -30,16 +30,6 @@
     {:cognitect.anomalies/category :cognitect.anomalies/not-found
      :cognitect.anomalies/message "Lemma Profile not found."}))
 
-(defquery :lemma glance
-  {:authorized? (constantly true)
-   :grain.event-model/reads #{:lemma/profiles}}
-  "Fetch a compact contextual glanceable summary for an active Polish Lemma Profile by slug."
-  [{:keys [query] :as ctx}]
-  (if-let [summary (reads/glance ctx (:slug query))]
-    {:query/result summary}
-    {:cognitect.anomalies/category :cognitect.anomalies/not-found
-     :cognitect.anomalies/message "Lemma Profile not found."}))
-
 (defquery :lemma catalogue-page
   {:authorized? (constantly true)
    :datastar/path "/reference"
@@ -72,30 +62,6 @@
         opts (cond-> {} query-registry (assoc :query-registry query-registry))]
     {:query/result data
      :datastar/hiccup (ui/hiccup (views/profile-page view-data) opts)}))
-
-(defquery :lemma glance-panel
-  {:authorized? (constantly true)
-   :datastar/path "/reference/glance"
-   :datastar/title "Polish Lemma Glance"
-   :grain.event-model/reads #{:lemma/profiles}}
-  "Render the contextual glanceable Lemma summary fragment or its expanded full profile."
-  [{:keys [query query-registry] :as ctx}]
-  (let [slug (:slug query)
-        expanded? (boolean (:expanded query))
-        return-to (logic/safe-return-path (:return-to query))
-        back-slug (when (and (string? (:back-slug query)) (seq (:back-slug query)))
-                    (:back-slug query))
-        profile (reads/public-profile ctx slug)
-        glance (when profile (logic/contextual-glance profile))
-        data {:slug slug
-              :expanded? expanded?
-              :return-to return-to
-              :back-slug back-slug
-              :glance glance
-              :profile profile}
-        opts (cond-> {} query-registry (assoc :query-registry query-registry))]
-    {:query/result data
-     :datastar/hiccup (ui/hiccup (views/glance-panel data) opts)}))
 
 ;; --- Spaced Repetition Study Queries ---
 

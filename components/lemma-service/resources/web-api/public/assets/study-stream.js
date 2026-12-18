@@ -400,7 +400,7 @@ if (!window.__lemmaStudyStreamInitialized) {
       "study-card-headword": ["data-history-headword", "true"],
       "study-card-back": ["data-history-card-back", "true"],
       "study-card-connections": ["data-history-connections", "true"],
-      "study-open-profile-btn": ["data-history-open-profile", "true"],
+      "study-open-profile-link": ["data-history-open-profile", "true"],
       "study-card-production-prompt": ["data-history-production-prompt", "true"],
       "study-card-rank": ["data-history-rank", "true"],
       "study-card-direction": ["data-history-direction", "true"],
@@ -624,8 +624,6 @@ if (!window.__lemmaStudyStreamInitialized) {
   };
 
   const api = {
-    pendingGlanceSlug: "",
-    pendingGlanceExpanded: false,
     pendingNoteSlug: "",
     pendingNoteText: "",
     getHistoryCount: () =>
@@ -695,26 +693,6 @@ if (!window.__lemmaStudyStreamInitialized) {
     if (jumpBtn) {
       evt.preventDefault();
       api.jumpToCurrent();
-      return;
-    }
-
-    const historyGlanceTrigger = evt.target?.closest?.(
-      "[data-study-history-card] [data-lemma-glance-trigger]",
-    );
-    if (historyGlanceTrigger) {
-      evt.preventDefault();
-      const slug = historyGlanceTrigger.getAttribute("data-lemma-glance-trigger");
-      if (!slug) return;
-      historyGlanceTrigger.focus();
-      api.pendingGlanceSlug = slug;
-      api.pendingGlanceExpanded =
-        historyGlanceTrigger.getAttribute("data-glance-expanded") === "true";
-      const bridge = document.getElementById("study-history-glance-dispatch-btn");
-      if (bridge) {
-        bridge.dispatchEvent(
-          new MouseEvent("click", { bubbles: true, cancelable: true }),
-        );
-      }
       return;
     }
 

@@ -603,48 +603,6 @@
                    (dissoc :target-slug)))))
          (or connections []))))
 
-(def ^:private glance-aspect-labels
-  {:imperfective "Imperfective verb"
-   :perfective "Perfective verb"
-   :biaspectual "Biaspectual verb"})
-
-(def ^:private glance-gender-labels
-  {:masculine-personal "Masculine personal noun"
-   :masculine-animate "Masculine animate noun"
-   :masculine-inanimate "Masculine inanimate noun"
-   :feminine "Feminine noun"
-   :neuter "Neuter noun"})
-
-(defn grammar-cue
-  "Build a concise plain-English grammar cue for contextual glanceable summaries."
-  [{:keys [verb-aspect aspect-partner noun-gender number-note structural-note]}]
-  (let [parts (cond-> []
-                verb-aspect (conj (get glance-aspect-labels verb-aspect (name verb-aspect)))
-                (seq aspect-partner) (conj (str "partner: " aspect-partner))
-                noun-gender (conj (get glance-gender-labels noun-gender (name noun-gender)))
-                (and (nil? verb-aspect) (nil? noun-gender) (seq number-note)) (conj number-note)
-                (and (nil? verb-aspect) (nil? noun-gender) (nil? number-note) (seq structural-note))
-                (conj structural-note))]
-    (when (seq parts)
-      (str/join " · " parts))))
-
-(defn contextual-glance
-  "Project an active Lemma Profile with resolved connections into a compact contextual glance map."
-  [profile]
-  (let [pos-list (mapv :pos (group-senses-by-pos (:senses profile)))
-        cue (grammar-cue (:grammar profile))]
-    (attach-pronunciation-clip
-     (cond-> {:slug (:slug profile)
-              :lemma (:lemma profile)
-              :rank (:rank profile)
-              :summary (:summary profile)
-              :primary-pos (first pos-list)
-              :pos-list pos-list
-              :primary-sense (first (:senses profile))
-              :top-forms (vec (take 4 (:surface-forms profile)))
-              :connections (vec (or (:connections profile) []))}
-       cue (assoc :grammar-cue cue)))))
-
 ;; --- Operator Import & Validation Helpers ---
 
 (defn parse-tsv-lemmas

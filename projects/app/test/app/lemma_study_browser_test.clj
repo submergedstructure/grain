@@ -115,7 +115,7 @@
                   (.waitForFunction page "() => window.__playedClips.length === 1")
                   (is (str/includes? (first (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio"))))
 
-              (testing "revealing card back does not re-autoplay, shows Core Senses, allows manual replay, and opens Full Profile and cross-Lemma Glimpse without losing revealed state"
+              (testing "revealing card back does not re-autoplay, shows Core Senses, allows manual replay, and links directly to Full Profile and related Lemma Profiles"
                 (.click (.locator page "#reveal-answer-btn"))
                 (.waitFor (.locator page "#study-card-back"))
                 (is (str/includes? (.textContent (.locator page "#study-card-back")) "to be"))
@@ -128,20 +128,11 @@
                 (.click (.locator page "#study-card [data-lemma-audio-play]"))
                 (.waitForFunction page "() => window.__playedClips.length === 2")
 
-                (.click (.locator page "#study-open-profile-btn"))
-                (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
-                (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'full' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'być'")
-                (is (= 2 (.evaluate page "() => window.__playedClips.length")))
-                (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
-                (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
-                (is (.isVisible (.locator page "#study-card-back")))
-
-                (.click (.locator page "#study-card-connections button[data-lemma-glance-trigger='mieć']"))
-                (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
-                (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'glance' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'mieć'")
-                (.waitForFunction page "() => window.__playedClips.length === 3")
-                (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
-                (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+                (is (= 0 (.count (.locator page "#lemma-glance-dialog"))))
+                (is (= "/lemmas/by%C4%87?return-to=%2Fstudy"
+                       (.getAttribute (.locator page "#study-open-profile-link") "href")))
+                (is (= "/lemmas/mie%C4%87?return-to=%2Fstudy"
+                       (.getAttribute (.locator page "#study-card-connections a[data-connection-link-target='mieć']") "href")))
                 (is (.isVisible (.locator page "#study-card-back")))
                 (is (= "być" (.textContent (.locator page "#study-card-headword")))))
 
@@ -150,7 +141,7 @@
                 (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
                 (is (= "New: 25" (.textContent (.locator page "#count-new"))))
                 (is (.isVisible (.locator page "#reveal-answer-btn")))
-                (.waitForFunction page "() => window.__playedClips.length === 4")
+                (.waitForFunction page "() => window.__playedClips.length === 3")
 
                 (.press (.keyboard page) "Space")
                 (.waitFor (.locator page "#study-card-back"))
@@ -187,11 +178,10 @@
                 (.waitForFunction page "() => window.localStorage.getItem('lemma.pronunciation.autoplay') === 'false'")
                 (.click (.locator page "a[data-nav-link='reference']"))
                 (.waitFor (.locator page "#lemma-results"))
-                (.click (.locator page "button[data-lemma-glance-trigger='być']"))
-                (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
-                (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'być'")
-                (is (false? (.evaluate page "() => Boolean(document.querySelector('#lemma-glance-panel [data-lemma-autoplay-toggle]')?.checked)")))
-                (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                (.click (.locator page "#lemma-results [data-lemma-slug='być'] a.lemma-link"))
+                (.waitFor (.locator page "#lemma-profile[data-lemma-slug='być']"))
+                (.waitForFunction page "() => !!customElements.get('sb-toggle') && !!window.__lemmaAudioControllerInitialized")
+                (is (false? (.evaluate page "() => Boolean(document.querySelector('#lemma-profile [data-lemma-autoplay-toggle]')?.checked)")))
                 (.click (.locator page "a[data-nav-link='study']"))
                 (.waitFor (.locator page "#study-card")))
 
@@ -414,11 +404,11 @@
                       (is (.isVisible (.locator page "#preview-personal-note-sign-in-link")))
                       (is (= 0 (.count (.locator page "#personal-note-input"))))
 
-                      (.click (.locator page "#study-card-connections button[data-lemma-glance-trigger='mieć']"))
-                      (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
-                      (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'mieć'")
-                      (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
-                      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+                      (is (= 0 (.count (.locator page "#lemma-glance-dialog"))))
+                      (is (= "/lemmas/by%C4%87?return-to=%2Fstudy"
+                             (.getAttribute (.locator page "#study-open-profile-link") "href")))
+                      (is (= "/lemmas/mie%C4%87?return-to=%2Fstudy"
+                             (.getAttribute (.locator page "#study-card-connections a[data-connection-link-target='mieć']") "href")))
                       (is (.isVisible (.locator page "#study-card-back")))
 
                       (.click (.locator page "#open-settings-btn"))
@@ -724,17 +714,11 @@
                       (.waitForFunction page (str "() => window.__playedClips.length === " (inc clips-before-scroll)))
                       (is (str/includes? (last (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio"))
 
-                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-open-profile='true']"))
-                      (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
-                      (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'full' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'być'")
-                      (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
-                      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
-
-                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-connections='true'] button[data-lemma-glance-trigger='mieć']"))
-                      (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
-                      (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'glance' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'mieć'")
-                      (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
-                      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+                      (is (= 0 (.count (.locator page "#lemma-glance-dialog"))))
+                      (is (= "/lemmas/by%C4%87?return-to=%2Fstudy"
+                             (.getAttribute (.locator page "#study-stream-history [data-history-index='1'] [data-history-open-profile='true']") "href")))
+                      (is (= "/lemmas/mie%C4%87?return-to=%2Fstudy"
+                             (.getAttribute (.locator page "#study-stream-history [data-history-index='1'] [data-history-connections='true'] a[data-connection-link-target='mieć']") "href")))
 
                       (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-action='edit']"))
                       (.waitFor (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-input='true']"))
@@ -804,7 +788,10 @@
                     (is (contains? #{"rise-pop" "tilt-left" "scale-snap" "tilt-right" "glide-up"}
                                    (.getAttribute (.locator page "#study-card") "data-stream-transition")))
 
-                    (.reload page)
+                    (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-connections='true'] a[data-connection-link-target='mieć']"))
+                    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='mieć']"))
+                    (is (= "/study" (.getAttribute (.locator page "#lemma-return-link") "href")))
+                    (.click (.locator page "#lemma-return-link"))
                     (.waitFor (.locator page "#study-card"))
                     (.waitForFunction page "() => !!window.__lemmaStudyStream")
                     (is (= 0 (.count (.locator page "#study-stream-history [data-study-history-card]"))))

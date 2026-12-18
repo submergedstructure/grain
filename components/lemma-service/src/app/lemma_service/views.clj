@@ -6,10 +6,6 @@
 
 ;; --- Labels & Shared Styling ---
 
-(def default-glance-dialog-id
-  "Default stable DOM ID for the reusable contextual Lemma glance dialog."
-  "lemma-glance-dialog")
-
 (def ^:private pos-labels
   {:verb "Verb"
    :noun "Noun"
@@ -59,23 +55,17 @@
   {:pl-to-en "PL → EN"
    :en-to-pl "EN → PL"})
 
-(def ^:private glance-css
+(def ^:private shared-css
   (str
-   "sb-modal.lemma-glance-modal, sb-modal.study-modal { "
+   "sb-modal.study-modal { "
    "--sb-surface-raised: #ffffff; --sb-border: #e4e1d8; --sb-text-1: #1d1f23; "
    "--sb-text-2: #5a606c; --sb-surface-overlay: rgb(29 31 35 / 0.45); "
    "--sb-brand: #9b2226; --sb-radius: 0.75rem; }"
-   "sb-modal.lemma-glance-modal::part(panel), sb-modal.study-modal::part(panel) { inline-size: min(44rem, 100vw - 2rem); max-block-size: 86vh; }"
-   "sb-modal.lemma-glance-modal::part(body), sb-modal.study-modal::part(body) { max-block-size: 68vh; overflow-y: auto; color: #1d1f23; }"
-   ".lemma-glance-trigger { padding: 0.28rem 0.65rem; font-size: 0.84rem; border-radius: 0.45rem; "
-   "border: 1px solid #d7d2c5; background: #faf9f6; color: #9b2226; font-weight: 600; cursor: pointer; }"
-   ".lemma-glance-trigger:hover { background: #fdf2f2; border-color: #9b2226; }"
-   ".lemma-glance-head { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.35rem; }"
-   ".lemma-glance-title { margin: 0 0 0.35rem; font-size: 1.45rem; color: #1d1f23; }"
-   ".lemma-glance-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }"
-   ".lemma-glance-toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem; }"
-   ".lemma-glance-block { background: #faf9f6; border: 1px solid #e4e1d8; border-radius: 0.55rem; padding: 0.75rem 0.9rem; margin-top: 0.75rem; }"
-   ".lemma-glance-block h4 { margin: 0 0 0.25rem; font-size: 0.84rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5a606c; }"
+   "sb-modal.study-modal::part(panel) { inline-size: min(44rem, 100vw - 2rem); max-block-size: 86vh; }"
+   "sb-modal.study-modal::part(body) { max-block-size: 68vh; overflow-y: auto; color: #1d1f23; }"
+   ".study-connection-link { padding: 0.28rem 0.65rem; font-size: 0.84rem; border-radius: 0.45rem; "
+   "border: 1px solid #d7d2c5; background: #faf9f6; color: #9b2226; font-weight: 600; text-decoration: none; display: inline-block; }"
+   ".study-connection-link:hover { background: #fdf2f2; border-color: #9b2226; }"
    ".lemma-btn { padding: 0.55rem 0.95rem; font-size: 0.92rem; border-radius: 0.5rem; "
    "border: 1px solid #e4e1d8; background: #ffffff; color: #1d1f23; cursor: pointer; text-decoration: none; display: inline-block; }"
    ".lemma-btn-sm { padding: 0.28rem 0.65rem; font-size: 0.82rem; }"
@@ -120,7 +110,7 @@
    "sb-details.lemma-extended-details::part(content) { padding: 0.95rem 1.15rem 1.05rem; background: #ffffff; color: #1d1f23; }"
    ".lemma-extended-intro { margin: 0 0 0.75rem; color: #5a606c; font-size: 0.9rem; }"
    ".lemma-headword-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; margin: 0 0 0.35rem; }"
-   ".lemma-headword-row h1, .lemma-headword-row .lemma-glance-title { margin: 0; }"
+   ".lemma-headword-row h1 { margin: 0; }"
    ".lemma-audio-controls { display: inline-flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }"
    ".lemma-audio-btn { display: inline-flex; align-items: center; justify-content: center; "
    "inline-size: 2rem; block-size: 2rem; padding: 0; border-radius: 999px; "
@@ -334,7 +324,7 @@
    ".study-card { padding: 1.15rem 1rem; } "
    ".study-rating-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } "
    ".known-lemma-item { flex-direction: column; } }"
-   glance-css))
+   shared-css))
 
 (defn- pos-label [pos]
   (get pos-labels pos (name pos)))
@@ -364,19 +354,10 @@
         [:button.lemma-btn.lemma-btn-sm {:type "submit"} "Sign out"]])
       [:a.lemma-btn.lemma-btn-sm {:href "/auth/sign-in"} "Sign in"])]])
 
-(defn- valid-dialog-id [dialog-id]
-  (let [resolved (or dialog-id default-glance-dialog-id)]
-    (when-not (and (string? resolved) (re-matches #"[A-Za-z][A-Za-z0-9_-]*" resolved))
-      (throw (ex-info "Contextual glance dialog ID must be a valid HTML ID" {:dialog-id resolved})))
-    resolved))
-
 (defn- profile-href [slug return-to]
   (ui/href :lemma/profile-page
            (cond-> {:path-params {:slug slug}}
              return-to (assoc :query-params {:return-to return-to}))))
-
-(defn- glance-refresh-effect [params]
-  (ui/refresh :lemma/glance-panel params {:include-nonce? false}))
 
 (defn- audio-loader []
   [:span {:hidden true
@@ -425,56 +406,11 @@
     :data-lemma-autoplay-toggle "true"
     :data-preserve-attr "checked"}])
 
-;; --- Reusable Contextual Glance Components ---
-
-(defn contextual-glance-dialog
-  "Render a reusable Starbase sb-modal container that hosts contextual Lemma glanceable summaries."
-  ([] (contextual-glance-dialog {}))
-  ([{:keys [dialog-id heading include-styles?] :or {include-styles? true}}]
-   (let [resolved-id (valid-dialog-id dialog-id)]
-     [:div.lemma-glance-host
-      (when include-styles?
-        [:style glance-css])
-      (audio-loader)
-      [:sb-modal.lemma-glance-modal
-       {:id resolved-id
-        :heading (or heading "Lemma glance")
-        :close-label "Close lemma glance"}
-       [:div#lemma-glance-panel {:data-glance-mode "empty"}
-        [:p.lemma-cue "Select a Polish lemma to view its compact glanceable summary."]]
-       [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]]])))
-
-(defn contextual-glance-trigger
-  "Render a button that opens a Lemma's compact glanceable summary in the contextual modal without navigating away."
-  [{:keys [slug label dialog-id return-to class id]}]
-  (let [resolved-id (valid-dialog-id dialog-id)
-        safe-return (logic/safe-return-path return-to)
-        refresh-params (cond-> {:slug slug :expanded false}
-                         safe-return (assoc :return-to safe-return))]
-    [:button
-     (cond-> {:type "button"
-              :class (or class "lemma-glance-trigger")
-              :data-lemma-glance-trigger slug
-              :data-glance-expanded "false"
-              :on/click {:effect (ui/effects
-                                  (ui/action "el.focus()")
-                                  (glance-refresh-effect refresh-params)
-                                  (ui/action (str "document.getElementById('" resolved-id "').show()")))}}
-       id (assoc :id id))
-     (or label slug)]))
-
 ;; --- Shared Profile & Cross-Lemma Connection Presentation ---
 
-(defn- connection-anchor-attrs [target-slug {:keys [return-to in-modal? current-slug]}]
-  (cond-> {:href (profile-href target-slug return-to)
-           :data-connection-link-target target-slug}
-    in-modal?
-    (assoc :on/click
-           {:effect (glance-refresh-effect
-                     (cond-> {:slug target-slug :expanded true}
-                       current-slug (assoc :back-slug current-slug)
-                       return-to (assoc :return-to return-to)))
-            :modifiers {:prevent true}})))
+(defn- connection-anchor-attrs [target-slug {:keys [return-to]}]
+  {:href (profile-href target-slug return-to)
+   :data-connection-link-target target-slug})
 
 (defn- grammar-rows [{:keys [verb-aspect aspect-partner reflexive-note government
                              noun-gender number-note structural-note]}
@@ -667,21 +603,18 @@
         "Cancel"]]]]))
 
 (defn- profile-article-body
-  [profile {:keys [in-modal? return-to note-signals]}]
+  [profile {:keys [return-to note-signals]}]
   (let [sense-groups (logic/group-senses-by-pos (:senses profile))
         extended-senses (:extended-senses profile)
         extended-sense-groups (when (seq extended-senses)
                                 (logic/group-senses-by-pos extended-senses))
-        nav-opts {:in-modal? in-modal?
-                  :return-to return-to
+        nav-opts {:return-to return-to
                   :current-slug (:slug profile)}
         g-rows (grammar-rows (:grammar profile) (:connections profile) nav-opts)
-        connection-groups (logic/group-connections-by-kind (:connections profile))
-        id-for (fn [base] (if in-modal? (str "lemma-glance-" base) (str "lemma-" base)))]
+        connection-groups (logic/group-connections-by-kind (:connections profile))]
     [:article
-     (cond-> {:id (id-for "profile") :data-lemma-slug (:slug profile)}
-       (and (not in-modal?)
-            (:has-pronunciation-clip profile)
+     (cond-> {:id "lemma-profile" :data-lemma-slug (:slug profile)}
+       (and (:has-pronunciation-clip profile)
             (seq (:pronunciation-clip-url profile)))
        (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
      [:header.lemma-header
@@ -690,19 +623,17 @@
        (for [{:keys [pos]} sense-groups]
          [:span.lemma-pill (pos-label pos)])]
       [:div.lemma-headword-row
-       (if in-modal?
-         [:h3.lemma-glance-title (:lemma profile)]
-         [:h1 (:lemma profile)])
+       [:h1 (:lemma profile)]
        [:div.lemma-audio-controls
         (play-clip-button profile)
         (autoplay-toggle)]]
-      [:p {:id (if in-modal? "lemma-glance-full-summary" "lemma-glanceable-summary")
+      [:p {:id "lemma-glanceable-summary"
            :class "lemma-summary"}
        (:summary profile)]
-      (when (and (not in-modal?) (:learner-study profile))
+      (when (:learner-study profile)
         (profile-study-bar profile))]
 
-     [:section {:id (id-for "senses") :class "lemma-section"}
+     [:section {:id "lemma-senses" :class "lemma-section"}
       [:h2 "Everyday meanings & usage"]
       (sense-groups-content sense-groups)]
 
@@ -710,12 +641,12 @@
        (let [ext-count (count extended-senses)
              summary-label (str "Extended senses (" ext-count
                                 (if (= 1 ext-count) " less common usage)" " less common usages)"))]
-         [:section {:id (id-for "extended-senses")
+         [:section {:id "lemma-extended-senses"
                     :class "lemma-extended-section"
                     :aria-label "Extended senses"
                     :data-extended-sense-count (str ext-count)}
           [:sb-details.lemma-extended-details
-           {:id (str (id-for "extended-senses-disclosure-") (logic/slug-dom-id (:slug profile)))
+           {:id (str "lemma-extended-senses-disclosure-" (logic/slug-dom-id (:slug profile)))
             :summary summary-label
             :name "extended-senses"
             :data-extended-senses-slug (:slug profile)}
@@ -724,7 +655,7 @@
            (sense-groups-content extended-sense-groups)]]))
 
      (when (seq g-rows)
-       [:section {:id (id-for "grammar") :class "lemma-section"}
+       [:section {:id "lemma-grammar" :class "lemma-section"}
         [:h2 "Polish grammar essentials"]
         [:dl.lemma-dl
          (mapcat (fn [[label value]]
@@ -732,11 +663,11 @@
                  g-rows)]])
 
      (when (seq (:pitfall profile))
-       [:aside {:id (id-for "pitfall") :class "lemma-pitfall"}
+       [:aside {:id "lemma-pitfall" :class "lemma-pitfall"}
         [:h2 "Watch out (English-speaker note)"]
         [:p (:pitfall profile)]])
 
-     [:section {:id (id-for "surface-forms") :class "lemma-section"}
+     [:section {:id "lemma-surface-forms" :class "lemma-section"}
       [:h2 "Top everyday surface forms"]
       [:table.lemma-forms-table
        [:thead
@@ -750,7 +681,7 @@
            [:td label]])]]]
 
      (when (seq connection-groups)
-       [:section {:id (id-for "connections") :class "lemma-section"}
+       [:section {:id "lemma-connections" :class "lemma-section"}
         [:h2 "Related lemmas & fixed expressions"]
         (for [{:keys [kind items]} connection-groups]
           [:div.lemma-pos-group
@@ -759,93 +690,11 @@
             (for [item items]
               (connection-item item nav-opts))]])])
 
-     (when (and (not in-modal?) (:learner-study profile) note-signals)
+     (when (and (:learner-study profile) note-signals)
        (profile-personal-note-section (:slug profile)
                                       (get-in profile [:learner-study :personal-note])
                                       (:editing-note note-signals)
                                       (:note-draft note-signals)))]))
-
-;; --- Contextual Glance Fragment View ---
-
-(defn glance-panel
-  "Render the contextual glanceable Lemma summary or its expanded full profile inside #lemma-glance-panel."
-  [{:keys [slug expanded? return-to back-slug glance profile]}]
-  (cond
-    (nil? profile)
-    [:div#lemma-glance-panel {:data-glance-mode "unavailable" :data-lemma-slug slug}
-     [:h3.lemma-glance-title "Lemma profile unavailable"]
-     [:p.lemma-cue (str "No active Polish lemma profile exists for \"" slug "\".")]
-     [:div.lemma-glance-actions
-      [:a.lemma-btn {:href (ui/href :lemma/catalogue-page {})} "Browse Polish lemmas"]]]
-
-    expanded?
-    [:div#lemma-glance-panel
-     (cond-> {:data-glance-mode "full" :data-lemma-slug (:slug profile)}
-       (and (:has-pronunciation-clip profile) (seq (:pronunciation-clip-url profile)))
-       (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
-     [:div.lemma-glance-toolbar
-      (when (and (seq back-slug) (not= back-slug (:slug profile)))
-        [:button#lemma-glance-back.lemma-btn.lemma-btn-sm
-         {:type "button"
-          :on/click {:effect (glance-refresh-effect
-                              (cond-> {:slug back-slug :expanded true}
-                                return-to (assoc :return-to return-to)))}}
-         (str "← Back to " back-slug)])
-      [:button#lemma-glance-collapse.lemma-btn.lemma-btn-sm
-       {:type "button"
-        :on/click {:effect (glance-refresh-effect
-                            (cond-> {:slug (:slug profile) :expanded false}
-                              return-to (assoc :return-to return-to)))}}
-       "Compact summary"]
-      [:a#lemma-glance-full-link.lemma-btn.lemma-btn-sm
-       {:href (profile-href (:slug profile) return-to)
-        :data-lemma-expand-from-glimpse (:slug profile)}
-       "Open full page →"]]
-     (profile-article-body profile {:in-modal? true :return-to return-to})]
-
-    :else
-    (let [{:keys [lemma rank summary pos-list primary-sense grammar-cue top-forms]} glance]
-      [:div#lemma-glance-panel
-       (cond-> {:data-glance-mode "glance" :data-lemma-slug (:slug glance)}
-         (and (:has-pronunciation-clip glance) (seq (:pronunciation-clip-url glance)))
-         (assoc :data-lemma-autoplay-src (:pronunciation-clip-url glance)))
-       [:div.lemma-glance-head
-        [:span.lemma-rank (str "Rank #" rank)]
-        (for [pos pos-list]
-          [:span.lemma-pill (pos-label pos)])]
-       [:div.lemma-headword-row
-        [:h3.lemma-glance-title lemma]
-        [:div.lemma-audio-controls
-         (play-clip-button glance)
-         (autoplay-toggle)]]
-       [:p#lemma-glance-summary.lemma-summary summary]
-       (when primary-sense
-         [:div.lemma-glance-block
-          [:h4 "Primary everyday meaning"]
-          [:div
-           [:span.lemma-gloss (:gloss primary-sense)]
-           (when (seq (:register primary-sense))
-             (list " " [:span.lemma-pill (:register primary-sense)]))]
-          [:p.lemma-cue (:when-to-use primary-sense)]])
-       (when (seq grammar-cue)
-         [:div.lemma-glance-block
-          [:h4 "Key grammar cue"]
-          [:p.lemma-summary grammar-cue]])
-       (when (seq top-forms)
-         [:p.lemma-forms-inline
-          (str "Common forms: " (str/join ", " (map :form top-forms)))])
-       [:div.lemma-glance-actions
-        [:button#lemma-glance-expand.lemma-btn.lemma-btn-primary
-         {:type "button"
-          :on/click {:effect (glance-refresh-effect
-                              (cond-> {:slug (:slug glance) :expanded true}
-                                return-to (assoc :return-to return-to)
-                                back-slug (assoc :back-slug back-slug)))}}
-         "Expand full Lemma Profile"]
-        [:a#lemma-glance-full-link.lemma-btn
-         {:href (profile-href (:slug glance) return-to)
-          :data-lemma-expand-from-glimpse (:slug glance)}
-         "Open full page →"]]])))
 
 ;; --- Catalogue Browse & Search View ---
 
@@ -868,18 +717,15 @@
       [:span.lemma-pill (pos-label primary-pos)])
     (study-status-badge study-status)
     (match-badge entry)
-    [:span.lemma-card-actions
-     (when study-status
+    (when study-status
+      [:span.lemma-card-actions
        [:button.lemma-btn.lemma-btn-sm
         {:type "button"
          :data-toggle-known-lemma slug
          :data-known-action (if known? "restore" "mark-known")
          :on/click {:effect (ui/dispatch :lemma/set-known-lemma
                                          {:slug slug :known (not known?)})}}
-        (if known? "Restore" "Already know")])
-     (contextual-glance-trigger {:slug slug
-                                 :label "Quick glance"
-                                 :return-to return-to})]]
+        (if known? "Restore" "Already know")]])]
    [:p.lemma-summary summary]
    (when (seq top-forms)
      [:p.lemma-forms-inline
@@ -939,6 +785,7 @@
                 :data-reference-has-more (if has-more "true" "false")}
          next-loaded (assoc :data-reference-next-loaded (str next-loaded)))
        [:style page-css]
+       (audio-loader)
        (reference-scroll-loader)
        (top-nav-bar {:active :reference :auth-claims auth-claims})
        [:header.lemma-header
@@ -985,7 +832,6 @@
                 (str "No lemma, surface form, or English gloss in this catalogue matched \"" search-text "\". Try another spelling or browse the ranked list.")
                 "The Polish lemma catalogue is currently empty.")]])
        (infinite-scroll-footer data)
-       (contextual-glance-dialog {:include-styles? false})
        (page-footer)])))
 
 ;; --- Full Lemma Profile View ---
@@ -1016,8 +862,7 @@
                            [:p
                             [:a.lemma-btn.lemma-btn-primary {:href (ui/href :lemma/catalogue-page {})}
                              "Browse Polish lemmas"]]]
-                          (profile-article-body profile {:in-modal? false
-                                                         :return-to return-to
+                          (profile-article-body profile {:return-to return-to
                                                          :note-signals note-signals}))
                         (page-footer)])]
     (if (:learner-study profile)
@@ -1094,20 +939,6 @@
   (when ms
     (str (Instant/ofEpochMilli (long ms)))))
 
-(defn- open-modal-profile-button [slug label]
-  [:button#study-open-profile-btn.lemma-btn.lemma-btn-sm
-   {:type "button"
-    :data-lemma-glance-trigger slug
-    :data-glance-expanded "true"
-    :data-lemma-skip-modal-autoplay slug
-    :on/click {:effect (ui/effects
-                        (ui/action "el.focus()")
-                        (glance-refresh-effect {:slug slug
-                                                :expanded true
-                                                :return-to "/study"})
-                        (ui/action (str "document.getElementById('" default-glance-dialog-id "').show()")))}}
-   label])
-
 (defn- study-grammar-rows
   [{:keys [verb-aspect aspect-partner reflexive-note government
            noun-gender number-note structural-note]}
@@ -1125,9 +956,10 @@
            (when aspect-partner
              ["Aspect partner"
               (if linked-partner
-                (contextual-glance-trigger {:slug (:target-slug linked-partner)
-                                            :label aspect-partner
-                                            :return-to "/study"})
+                [:a.lemma-connection-link
+                 {:href (profile-href (:target-slug linked-partner) "/study")
+                  :data-connection-link-target (:target-slug linked-partner)}
+                 aspect-partner]
                 aspect-partner)])
            (when reflexive-note
              ["Reflexive się" reflexive-note])
@@ -1150,9 +982,10 @@
                      display
                      (str display " (" target-lemma ")"))]
     (if clickable?
-      (contextual-glance-trigger {:slug target-slug
-                                  :label chip-label
-                                  :return-to "/study"})
+      [:a.study-connection-link
+       {:href (profile-href target-slug "/study")
+        :data-connection-link-target target-slug}
+       chip-label]
       [:span.lemma-pill.lemma-pill-muted
        {:data-out-of-catalogue-connection target-lemma}
        chip-label])))
@@ -1354,11 +1187,9 @@
             (personal-note-section slug personal-note editing-note note-draft))
           [:div.study-lookup-strip
            [:div.study-lookup-row
-            (open-modal-profile-button slug "Full Lemma Profile")
-            [:a.lemma-btn.lemma-btn-sm
-             {:href (profile-href slug "/study")
-              :data-lemma-expand-from-glimpse slug}
-             "Open profile page →"]]
+            [:a#study-open-profile-link.lemma-btn.lemma-btn-sm
+             {:href (profile-href slug "/study")}
+             "Full Lemma Profile →"]]
            (when (seq connections)
              [:div#study-card-connections.study-lookup-row
               [:span.lemma-rank "Related lemmas:"]
@@ -1700,19 +1531,6 @@
           "Reset to official defaults"]
          [:button.lemma-btn {:type "button" :data-sb-close "cancel"} "Cancel"]]]])))
 
-(defn- study-history-glance-bridge []
-  [:button#study-history-glance-dispatch-btn
-   {:type "button"
-    :hidden true
-    :aria-hidden "true"
-    :on/click {:effect (ui/effects
-                        (glance-refresh-effect
-                         {:slug (ui/js "window.__lemmaStudyStream?.pendingGlanceSlug || ''")
-                          :expanded (ui/js "Boolean(window.__lemmaStudyStream?.pendingGlanceExpanded)")
-                          :return-to "/study"})
-                        (ui/action (str "document.getElementById('" default-glance-dialog-id "').show()")))}}
-   "Open history lemma glance"])
-
 (defn- study-history-note-bridge []
   [:button#study-history-note-dispatch-btn
    {:type "button"
@@ -1804,7 +1622,6 @@
          :aria-hidden "true"
          :on/click {:effect (preview-refresh-effect)}}
         "Sync preview"]
-       (study-history-glance-bridge)
        [:section.study-overview {:aria-label "Study session overview"}
         [:header.study-header
          [:div
@@ -1827,7 +1644,6 @@
        (study-jump-popover)
        (known-lemmas-dialog known-lemmas true)
        (preview-settings-dialog)
-       (contextual-glance-dialog {:include-styles? false})
        (page-footer)])))
 
 (defn study-page
@@ -1893,7 +1709,6 @@
                                               :recall-direction-chosen (ui/js "Boolean(window.__lemmaStudyPreview?.isRecallDirectionChosen?.())")
                                               :timezone (ui/js "window.__lemmaStudyPreview?.getTimezone() || 'UTC'")})}}
             "Migrate preview"]
-           (study-history-glance-bridge)
            (study-history-note-bridge)
            [:section.study-overview {:aria-label "Study session overview"}
             [:header.study-header
@@ -1917,5 +1732,4 @@
            (study-jump-popover)
            (known-lemmas-dialog known-lemmas false)
            (study-settings-dialog data card-signals)
-           (contextual-glance-dialog {:include-styles? false})
            (page-footer)])))))

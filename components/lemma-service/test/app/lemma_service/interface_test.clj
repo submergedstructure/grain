@@ -1,7 +1,6 @@
 (ns app.lemma-service.interface-test
   (:require [ai.obney.grain.code-agent-tools.interface :as tools]
             [ai.obney.grain.command-processor-v2.interface :as cp]
-            [ai.obney.grain.datastar.ui :as ui]
             [ai.obney.grain.event-model.interface :as em]
             [ai.obney.grain.event-model-validator.interface :as emv]
             [ai.obney.grain.event-store-v3.interface :as es]
@@ -227,10 +226,10 @@
         (is (true? ((get-in @qp/query-registry* [:lemma/browse :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/search :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/profile :authorized?]) {})))
-        (is (true? ((get-in @qp/query-registry* [:lemma/glance :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/catalogue-page :authorized?]) {})))
         (is (true? ((get-in @qp/query-registry* [:lemma/profile-page :authorized?]) {})))
-        (is (true? ((get-in @qp/query-registry* [:lemma/glance-panel :authorized?]) {})))))))
+        (is (nil? (get @qp/query-registry* :lemma/glance)))
+        (is (nil? (get @qp/query-registry* :lemma/glance-panel)))))))
 
 (deftest operator-catalogue-refresh-retires-removed-slugs
   (with-context
@@ -301,7 +300,7 @@
           (is (= :main#app.lemma-shell (first (:datastar/hiccup missing-view))))
           (is (nil? (get-in missing-view [:query/result :profile]))))))))
 
-;; --- Cross-Lemma Live Resolution & Contextual Glance ---
+;; --- Cross-Lemma Live Resolution ---
 
 (deftest live-cross-lemma-connection-resolution
   (with-context
@@ -350,10 +349,6 @@
                                             :body legacy-body})]})
           (let [resolved (lemmas/profile ctx "legacy-dom")
                 page-hiccup (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "legacy-dom"}))
-                glance-hiccup (:datastar/hiccup (run-query ctx :lemma/glance-panel
-                                                           {:slug "legacy-dom"
-                                                            :expanded true
-                                                            :back-slug "legacy-dom"}))
                 self-link-targets (fn [hiccup]
                                     (->> (tree-seq coll? seq hiccup)
                                          (filter map?)
@@ -361,9 +356,7 @@
             (is (every? #(and (false? (:in-catalogue %)) (nil? (:target-slug %)))
                         (:connections resolved)))
             (is (empty? (self-link-targets page-hiccup)))
-            (is (empty? (self-link-targets glance-hiccup)))
-            (is (not (str/includes? (pr-str page-hiccup) "Outside catalogue")))
-            (is (not (str/includes? (pr-str glance-hiccup) "lemma-glance-back"))))))
+            (is (not (str/includes? (pr-str page-hiccup) "Outside catalogue"))))))
 
       (testing "retiring a target lemma degrades links to plain out-of-catalogue text immediately"
         (lemmas/retire-profile! ctx "brać")
@@ -391,31 +384,10 @@
           (is (true? (:in-catalogue robic-conn)))
           (is (= "robić" (:target-slug robic-conn))))))))
 
-(deftest contextual-glance-queries-and-reusable-components
+(deftest profile-page-safe-return-paths-and-no-glance-modal
   (with-context
     (fn [ctx]
       (lemmas/load-representative-catalogue! ctx)
-
-      (testing "glance data query returns compact summary for active lemmas and not-found for unknown or retired slugs"
-        (let [res (:query/result (run-query ctx :lemma/glance {:slug "wziąć"}))
-              missing (run-query ctx :lemma/glance {:slug "robić"})]
-          (is (= "wziąć" (:lemma res)))
-          (is (= 47 (:rank res)))
-          (is (= :verb (:primary-pos res)))
-          (is (str/includes? (:grammar-cue res) "Perfective verb"))
-          (is (<= 1 (count (:top-forms res)) 4))
-          (is (= :cognitect.anomalies/not-found (:cognitect.anomalies/category missing)))))
-
-      (testing "glance-panel Datastar fragment renders compact, expanded and unavailable states"
-        (let [compact (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded false :return-to "/study/deck-1"})
-              expanded (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded true :return-to "/study/deck-1" :back-slug "brać"})
-              unavailable (run-query ctx :lemma/glance-panel {:slug "robić"})]
-          (is (= :div#lemma-glance-panel (first (:datastar/hiccup compact))))
-          (is (= "glance" (get-in compact [:datastar/hiccup 1 :data-glance-mode])))
-          (is (= :div#lemma-glance-panel (first (:datastar/hiccup expanded))))
-          (is (= "full" (get-in expanded [:datastar/hiccup 1 :data-glance-mode])))
-          (is (= :div#lemma-glance-panel (first (:datastar/hiccup unavailable))))
-          (is (= "unavailable" (get-in unavailable [:datastar/hiccup 1 :data-glance-mode])))))
 
       (testing "profile-page accepts safe relative return-to paths and ignores external URLs"
         (let [safe-view (run-query ctx :lemma/profile-page {:slug "wziąć" :return-to "/study/session-1"})
@@ -425,17 +397,12 @@
           (is (nil? (get-in unsafe-http [:query/result :return-to])))
           (is (nil? (get-in unsafe-proto [:query/result :return-to])))))
 
-      (testing "reusable contextual glance dialog and trigger compile through ui/hiccup and reject invalid IDs"
-        (let [compiled (ui/hiccup
-                        [:section
-                         (lemmas/contextual-glance-trigger {:slug "wziąć" :label "Peek wziąć" :return-to "/study"})
-                         (lemmas/contextual-glance-dialog)]
-                        {:query-registry @qp/query-registry*})]
-          (is (= :section (first compiled)))
-          (is (thrown? clojure.lang.ExceptionInfo
-                       (lemmas/contextual-glance-dialog {:dialog-id "bad id; alert(1)"})))
-          (is (thrown? clojure.lang.ExceptionInfo
-                       (lemmas/contextual-glance-trigger {:slug "wziąć" :dialog-id "bad'id"}))))))))
+      (testing "catalogue-page omits Quick glance controls and modal markup while retaining audio loader"
+        (let [cat-html (pr-str (:datastar/hiccup (run-query ctx :lemma/catalogue-page {})))]
+          (is (not (str/includes? cat-html "Quick glance")))
+          (is (not (str/includes? cat-html "lemma-glance-dialog")))
+          (is (not (str/includes? cat-html "data-lemma-glance-trigger")))
+          (is (str/includes? cat-html "lemma-audio.js")))))))
 
 ;; --- Optional Extended Senses ---
 
@@ -444,23 +411,17 @@
     (fn [ctx]
       (lemmas/load-representative-catalogue! ctx)
 
-      (testing "compact browse and contextual glance summaries focus strictly on Core Senses"
+      (testing "compact browse summaries focus strictly on Core Senses"
         (let [browse-entry (first (filter #(= "wziąć" (:slug %))
                                           (:entries (:query/result (run-query ctx :lemma/browse {:page 1 :limit 50})))))
-              glance-entry (:query/result (run-query ctx :lemma/glance {:slug "wziąć"}))
               full-profile (:query/result (run-query ctx :lemma/profile {:slug "wziąć"}))]
           (is (not (contains? browse-entry :extended-senses)))
           (is (= :verb (:primary-pos browse-entry)))
-          (is (not (contains? glance-entry :extended-senses)))
-          (is (= [:verb] (:pos-list glance-entry)))
           (is (= 2 (count (:extended-senses full-profile))))))
 
-      (testing "profile-page and expanded glance-panel render sb-details only when Extended Senses exist"
+      (testing "profile-page renders sb-details only when Extended Senses exist"
         (let [with-ext-page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "wziąć"}))
               without-ext-page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "stół"}))
-              with-ext-modal (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded true}))
-              without-ext-modal (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "stół" :expanded true}))
-              compact-modal (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "wziąć" :expanded false}))
               find-sb-details (fn [hiccup]
                                 (->> (tree-seq coll? seq hiccup)
                                      (filter #(and (vector? %)
@@ -474,10 +435,7 @@
             (is (str/includes? (pr-str with-ext-page) "to marry, to take as a spouse"))
             (is (str/includes? (pr-str with-ext-page) "Particle")))
           (is (empty? (find-sb-details without-ext-page)))
-          (is (not (str/includes? (pr-str without-ext-page) "lemma-extended-senses")))
-          (is (= 1 (count (find-sb-details with-ext-modal))))
-          (is (empty? (find-sb-details without-ext-modal)))
-          (is (empty? (find-sb-details compact-modal)))))
+          (is (not (str/includes? (pr-str without-ext-page) "lemma-extended-senses")))))
 
       (testing "English-gloss search finds Extended Senses with :extended-english-gloss reason"
         (let [lord-res (:query/result (run-query ctx :lemma/search {:q "lord"}))
@@ -691,12 +649,10 @@
     (fn [ctx]
       (lemmas/load-representative-catalogue! ctx)
 
-      (testing "clip availability and URLs annotate browse, search, profile and glance outputs"
+      (testing "clip availability and URLs annotate browse, search, and profile outputs"
         (let [wziac-prof (lemmas/profile ctx "wziąć")
               bac-prof (lemmas/profile ctx "bać")
               zolty-prof (lemmas/profile ctx "żółty")
-              wziac-glance (lemmas/glance ctx "wziąć")
-              zolty-glance (lemmas/glance ctx "żółty")
               browse-by-slug (into {} (map (juxt :slug identity))
                                    (:entries (lemmas/browse ctx {:page 1 :limit 50})))]
           (is (true? (:has-pronunciation-clip wziac-prof)))
@@ -705,8 +661,6 @@
           (is (= (lemmas/pronunciation-clip-path "bać") (:pronunciation-clip-url bac-prof)))
           (is (false? (:has-pronunciation-clip zolty-prof)))
           (is (nil? (:pronunciation-clip-url zolty-prof)))
-          (is (true? (:has-pronunciation-clip wziac-glance)))
-          (is (false? (:has-pronunciation-clip zolty-glance)))
           (is (true? (get-in browse-by-slug ["być" :has-pronunciation-clip])))
           (is (false? (get-in browse-by-slug ["żółty" :has-pronunciation-clip])))))
 
@@ -770,7 +724,7 @@
         (is (= 404 (:status (lemmas/pronunciation-clip-response
                              ctx {:request-method :get :path-params {:slug "wziąć"} :headers {}})))))
 
-      (testing "views render icon-only play buttons only when clips exist and autoplay toggles only on profiles and glimpses"
+      (testing "views render icon-only play buttons only when clips exist and autoplay toggles only on profiles"
         (let [find-nodes (fn [hiccup pred]
                            (->> (tree-seq coll? seq hiccup)
                                 (filter #(and (vector? %) (pred %)))))
@@ -782,20 +736,14 @@
                                                  (str/starts-with? (name (first %)) "sb-toggle"))))
               cat-hiccup (:datastar/hiccup (run-query ctx :lemma/catalogue-page {}))
               bac-profile (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "bać"}))
-              zolty-profile (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "żółty"}))
-              bac-glance (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "bać" :expanded false}))
-              zolty-glance (:datastar/hiccup (run-query ctx :lemma/glance-panel {:slug "żółty" :expanded false}))]
+              zolty-profile (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "żółty"}))]
           (is (some #(= "bać" (get-in % [1 :data-lemma-audio-play])) (play-btns cat-hiccup)))
           (is (not (some #(= "żółty" (get-in % [1 :data-lemma-audio-play])) (play-btns cat-hiccup))))
           (is (empty? (toggles cat-hiccup)))
           (is (= 1 (count (play-btns bac-profile))))
           (is (= 1 (count (toggles bac-profile))))
           (is (empty? (play-btns zolty-profile)))
-          (is (= 1 (count (toggles zolty-profile))))
-          (is (= 1 (count (play-btns bac-glance))))
-          (is (= 1 (count (toggles bac-glance))))
-          (is (empty? (play-btns zolty-glance)))
-          (is (= 1 (count (toggles zolty-glance))))))
+          (is (= 1 (count (toggles zolty-profile))))))
 
       (testing "exact headword matches outrank reflexive stem matches in search tie-breaking"
         (lemmas/publish-profile!
@@ -1072,7 +1020,8 @@
               (is (str/includes? study-text "bać się"))
               (is (str/includes? study-text "data-lemma-audio-play"))
               (is (str/includes? study-text "data-lemma-autoplay-toggle"))
-              (is (str/includes? study-text "study-open-profile-btn"))
+              (is (str/includes? study-text "study-open-profile-link"))
+              (is (not (str/includes? study-text "lemma-glance-dialog")))
               (is (str/includes? study-text "/reference"))
               (is (str/includes? ref-text "/study")))))))))
 
@@ -1895,7 +1844,8 @@
             (is (str/includes? html ":div#study-stream-announcer"))
             (is (str/includes? html ":div#study-jump-popover"))
             (is (str/includes? html ":button#study-jump-current-btn"))
-            (is (str/includes? html ":button#study-history-glance-dispatch-btn"))
+            (is (not (str/includes? html "study-history-glance-dispatch-btn")))
+            (is (not (str/includes? html "lemma-glance-dialog")))
             (is (str/includes? html ":button#study-history-note-dispatch-btn"))
             (is (str/includes? html ":data-completion-action \"again\""))
             (is (str/includes? html ":data-completion-action \"good\""))
@@ -1917,5 +1867,6 @@
             (is (str/includes? html "study-stream.js"))
             (is (str/includes? html ":ol#study-stream-history"))
             (is (str/includes? html ":div#study-jump-popover"))
-            (is (str/includes? html ":button#study-history-glance-dispatch-btn"))
+            (is (not (str/includes? html "study-history-glance-dispatch-btn")))
+            (is (not (str/includes? html "lemma-glance-dialog")))
             (is (not (str/includes? html ":button#study-history-note-dispatch-btn")))))))))
