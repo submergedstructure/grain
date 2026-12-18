@@ -83,6 +83,17 @@ if (!window.__lemmaAudioControllerInitialized) {
     clearActiveButton();
   };
 
+  const stopStudyPlayback = () => {
+    if (activeOrigin === "study" || activeOrigin === "study-history") {
+      stopPlayback();
+    }
+  };
+
+  window.__lemmaAudioController = {
+    stopPlayback,
+    stopStudyPlayback,
+  };
+
   const playClip = ({ src, button = null, origin = "list" }) => {
     if (!src) return;
     stopPlayback();
@@ -200,7 +211,7 @@ if (!window.__lemmaAudioControllerInitialized) {
   const checkStudyCardAutoplay = () => {
     const card = document.querySelector("main#app #study-card[data-study-card-key]");
     if (!card) {
-      if (activeOrigin === "study") stopPlayback();
+      stopStudyPlayback();
       lastStudyCardKey = null;
       lastAutoplayedStudyCardKey = null;
       return;
@@ -211,7 +222,7 @@ if (!window.__lemmaAudioControllerInitialized) {
 
     if (key !== lastStudyCardKey) {
       lastStudyCardKey = key;
-      if (activeOrigin === "study") stopPlayback();
+      stopStudyPlayback();
     }
 
     if (key === lastAutoplayedStudyCardKey) return;
@@ -306,9 +317,11 @@ if (!window.__lemmaAudioControllerInitialized) {
         ? "modal"
         : playBtn.closest("#study-card")
           ? "study"
-          : playBtn.closest("#lemma-profile")
-            ? "page"
-            : "list";
+          : playBtn.closest("[data-study-history-card]")
+            ? "study-history"
+            : playBtn.closest("#lemma-profile")
+              ? "page"
+              : "list";
       playClip({ src, button: playBtn, origin });
     }
   });

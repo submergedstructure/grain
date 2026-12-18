@@ -1869,3 +1869,53 @@
               (is (= :known (get-in by-slug [batch2-slug :study-status])))
               (is (true? (get-in by-slug [batch2-slug :known?])))
               (is (= :new (get-in by-slug [(:slug (first subset)) :study-status]))))))))))
+
+(deftest scrollable-study-stream-markup-and-chrome
+  (with-context
+    (fn [ctx]
+      (let [user-id (random-uuid)
+            signed-in-ctx (learner-ctx ctx user-id "stream@example.org" 1765972800000)]
+        (lemmas/publish-profile! ctx (sample-profile {:slug "byc" :lemma "być" :rank 1}))
+        (lemmas/publish-profile! ctx (sample-profile {:slug "miec" :lemma "mieć" :rank 2}))
+        (lemmas/set-personal-note! signed-in-ctx "byc" "Initial stream note")
+
+        (testing "signed-in Study page renders sticky chrome, above-stream forecast, Study Stream containers, bridges, and jump popover"
+          (let [res (run-query signed-in-ctx :lemma/study-page {:now-ms 1765972800000})
+                html (pr-str (:datastar/hiccup res))
+                forecast-idx (str/index-of html ":section#study-progress-forecast")
+                stream-idx (str/index-of html ":section#study-stream")]
+            (is (some? forecast-idx))
+            (is (some? stream-idx))
+            (is (< forecast-idx stream-idx))
+            (is (str/includes? html "study-stream.js"))
+            (is (str/includes? html ":div#study-sticky-chrome"))
+            (is (str/includes? html ":ol#study-stream-history"))
+            (is (str/includes? html ":data-ignore-morph \"true\""))
+            (is (str/includes? html ":div#study-stream-active"))
+            (is (str/includes? html ":div#study-stream-announcer"))
+            (is (str/includes? html ":div#study-jump-popover"))
+            (is (str/includes? html ":button#study-jump-current-btn"))
+            (is (str/includes? html ":button#study-history-glance-dispatch-btn"))
+            (is (str/includes? html ":button#study-history-note-dispatch-btn"))
+            (is (str/includes? html ":data-completion-action \"again\""))
+            (is (str/includes? html ":data-completion-action \"good\""))
+            (is (str/includes? html ":data-completion-action \"known\""))
+            (is (str/includes? html ":data-study-note-box \"true\""))
+            (is (str/includes? html ":data-note-value \"Initial stream note\""))
+            (is (str/includes? html "prefers-reduced-motion: reduce"))))
+
+        (testing "signed-out Study Preview renders matching Study Stream chrome with sticky notice and without signed-in note dispatch bridge"
+          (let [res (run-query ctx :lemma/study-page {:now-ms 1765972800000})
+                html (pr-str (:datastar/hiccup res))
+                sticky-idx (str/index-of html ":div#study-sticky-chrome")
+                notice-idx (str/index-of html ":aside#study-preview-notice")
+                forecast-idx (str/index-of html ":section#study-progress-forecast")
+                stream-idx (str/index-of html ":section#study-stream")]
+            (is (some? sticky-idx))
+            (is (some? notice-idx))
+            (is (< sticky-idx notice-idx forecast-idx stream-idx))
+            (is (str/includes? html "study-stream.js"))
+            (is (str/includes? html ":ol#study-stream-history"))
+            (is (str/includes? html ":div#study-jump-popover"))
+            (is (str/includes? html ":button#study-history-glance-dispatch-btn"))
+            (is (not (str/includes? html ":button#study-history-note-dispatch-btn")))))))))

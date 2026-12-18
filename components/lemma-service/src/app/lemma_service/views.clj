@@ -167,19 +167,19 @@
    ".profile-direction-list { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }"
    ".study-ahead-actions { display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }"
    ".study-progress-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 0.75rem; "
-   "padding: 1.1rem 1.2rem; margin-top: 1.25rem; }"
-   ".study-progress-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.65rem; flex-wrap: wrap; margin-bottom: 0.75rem; }"
-   ".study-progress-header h2 { margin: 0; font-size: 1.05rem; color: var(--ink); }"
-   ".study-breakdown-grid { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.7rem; }"
-   ".study-breakdown-bar { display: flex; height: 0.5rem; border-radius: 999px; overflow: hidden; background: #f1efe8; margin-bottom: 0.9rem; }"
+   "padding: 0.9rem 1.05rem; margin-top: 0.85rem; }"
+   ".study-progress-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.65rem; flex-wrap: wrap; margin-bottom: 0.55rem; }"
+   ".study-progress-header h2 { margin: 0; font-size: 1rem; color: var(--ink); }"
+   ".study-breakdown-grid { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.55rem; }"
+   ".study-breakdown-bar { display: flex; height: 0.45rem; border-radius: 999px; overflow: hidden; background: #f1efe8; margin-bottom: 0.7rem; }"
    ".study-bar-review { background: #2d8a52; }"
    ".study-bar-learning { background: #d9822b; }"
    ".study-bar-known { background: #4a78a8; }"
    ".study-bar-new { background: #d7d2c5; }"
-   ".study-forecast-pace { margin: 0 0 0.25rem; font-size: 0.9rem; font-weight: 600; color: var(--ink); }"
-   ".study-forecast-note { margin: 0 0 0.75rem; font-size: 0.82rem; color: var(--muted); }"
-   ".study-milestone-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }"
-   ".study-milestone-table th, .study-milestone-table td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }"
+   ".study-forecast-pace { margin: 0 0 0.2rem; font-size: 0.88rem; font-weight: 600; color: var(--ink); }"
+   ".study-forecast-note { margin: 0 0 0.55rem; font-size: 0.8rem; color: var(--muted); }"
+   ".study-milestone-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }"
+   ".study-milestone-table th, .study-milestone-table td { text-align: left; padding: 0.34rem 0.45rem; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }"
    ".study-milestone-table th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); font-weight: 600; }"
    ".study-milestone-table tr:last-child td { border-bottom: none; }"
    ".study-review-ahead-pill { background: #eef4fb; color: #1d4f8c; }"
@@ -208,12 +208,67 @@
    ".app-nav-link[aria-current='page'] { color: var(--accent); background: var(--accent-soft); border-color: #f0c9ca; }"
    ".app-auth-controls { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; font-size: 0.86rem; color: var(--muted); }"
    ".app-auth-form { margin: 0; }"
-   ".study-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.9rem; margin-bottom: 1rem; }"
-   ".study-header h1 { margin: 0 0 0.25rem; font-size: 1.85rem; letter-spacing: -0.02em; }"
+   ".study-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }"
+   ".study-header h1 { margin: 0 0 0.2rem; font-size: 1.7rem; letter-spacing: -0.02em; }"
    ".study-toolbar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }"
-   ".study-stats { display: flex; gap: 0.55rem; flex-wrap: wrap; margin-bottom: 1.25rem; }"
+   "main#app[data-study-mode] { padding-top: 0; }"
+   ".study-sticky-chrome { position: sticky; top: 0; z-index: 20; background: rgb(250 249 246 / 0.96); "
+   "backdrop-filter: blur(8px); padding: 0.75rem 0 0.65rem; margin: 0 0 1rem; border-bottom: 1px solid var(--border); }"
+   ".study-sticky-chrome .app-topbar { padding-bottom: 0.5rem; margin-bottom: 0.5rem; }"
+   ".study-sticky-controls { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }"
+   ".study-sticky-chrome .study-preview-notice { margin: 0.55rem 0 0; padding: 0.5rem 0.75rem; gap: 0.65rem; border-radius: 0.55rem; }"
+   ".study-sticky-chrome .study-preview-notice-copy { font-size: 0.84rem; line-height: 1.4; }"
+   ".study-overview { margin-bottom: 1.15rem; }"
+   ".study-stats { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.75rem; }"
    ".study-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 0.5rem; "
-   "padding: 0.38rem 0.72rem; font-size: 0.86rem; color: var(--ink); font-variant-numeric: tabular-nums; }"
+   "padding: 0.34rem 0.68rem; font-size: 0.84rem; color: var(--ink); font-variant-numeric: tabular-nums; }"
+   ".study-stream { display: flex; flex-direction: column; gap: 1rem; }"
+   ".study-stream-history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1rem; }"
+   ".study-stream-history[hidden] { display: none; }"
+   ".study-stream-item { margin: 0; padding: 0; }"
+   ".study-stream-active { scroll-margin-top: calc(var(--study-sticky-height, 9rem) + 1rem); }"
+   ".study-stream-active #study-card, .study-stream-active #study-empty { scroll-margin-top: calc(var(--study-sticky-height, 9rem) + 1rem); }"
+   ".study-stream-active #study-card:focus, .study-stream-active #study-empty:focus { outline: none; }"
+   ".study-stream-active #study-card:focus-visible, .study-stream-active #study-empty:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }"
+   "main#app[data-stream-has-history='true'] .study-stream-active { min-height: calc(100vh - var(--study-sticky-height, 9rem) - 6.5rem); }"
+   ".study-history-card { background: #fcfbf8; border-color: #dedad0; box-shadow: none; }"
+   ".study-completed-badge { font-weight: 600; }"
+   ".study-completed-badge-again { background: #fef3f2; color: #8c1d18; }"
+   ".study-completed-badge-hard { background: #fff4dd; color: #7c4900; }"
+   ".study-completed-badge-good { background: #e7f5ec; color: #164b2c; }"
+   ".study-completed-badge-easy { background: #eef4fb; color: #163d6b; }"
+   ".study-completed-badge-known { background: #e8eef5; color: #1f3b64; }"
+   ".study-history-card button[data-completion-action]:disabled { opacity: 0.48; cursor: default; pointer-events: none; }"
+   ".study-history-card button[data-chosen-action='true']:disabled { opacity: 1; border-width: 2px; font-weight: 700; box-shadow: 0 0 0 1px currentColor inset; }"
+   ".study-history-card button[data-chosen-action='true'][data-completion-action='again']:disabled { border-color: #b42318; background: #fef3f2; color: #8c1d18; }"
+   ".study-history-card button[data-chosen-action='true'][data-completion-action='hard']:disabled { border-color: #b26a00; background: #fff4dd; color: #7c4900; }"
+   ".study-history-card button[data-chosen-action='true'][data-completion-action='good']:disabled { border-color: #1f6b3d; background: #e7f5ec; color: #164b2c; }"
+   ".study-history-card button[data-chosen-action='true'][data-completion-action='easy']:disabled { border-color: #1d4f8c; background: #eef4fb; color: #163d6b; }"
+   ".study-history-card button[data-chosen-action='true'][data-completion-action='known']:disabled { border-color: #2b4c7e; background: #e8eef5; color: #1f3b64; }"
+   ".study-chosen-mark { margin-right: 0.25rem; }"
+   ".study-stream-enter { will-change: transform, opacity; }"
+   ".study-enter-rise-pop { animation: study-enter-rise-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
+   ".study-enter-tilt-left { animation: study-enter-tilt-left 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
+   ".study-enter-tilt-right { animation: study-enter-tilt-right 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
+   ".study-enter-scale-snap { animation: study-enter-scale-snap 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
+   ".study-enter-glide-up { animation: study-enter-glide-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
+   ".study-enter-reduced-fade { animation: study-enter-fade 180ms ease-out both; }"
+   "@keyframes study-enter-rise-pop { 0% { opacity: 0; transform: translateY(22px) scale(0.965); } 65% { opacity: 1; transform: translateY(-3px) scale(1.008); } 100% { opacity: 1; transform: none; } }"
+   "@keyframes study-enter-tilt-left { 0% { opacity: 0; transform: translate(-14px, 18px) rotate(-1.6deg) scale(0.97); } 68% { opacity: 1; transform: translate(2px, -2px) rotate(0.3deg) scale(1.004); } 100% { opacity: 1; transform: none; } }"
+   "@keyframes study-enter-tilt-right { 0% { opacity: 0; transform: translate(14px, 18px) rotate(1.6deg) scale(0.97); } 68% { opacity: 1; transform: translate(-2px, -2px) rotate(-0.3deg) scale(1.004); } 100% { opacity: 1; transform: none; } }"
+   "@keyframes study-enter-scale-snap { 0% { opacity: 0; transform: translateY(10px) scale(0.93); } 65% { opacity: 1; transform: translateY(-2px) scale(1.014); } 100% { opacity: 1; transform: none; } }"
+   "@keyframes study-enter-glide-up { 0% { opacity: 0; transform: translateY(28px) scale(0.985); } 70% { opacity: 1; transform: translateY(-2px) scale(1.003); } 100% { opacity: 1; transform: none; } }"
+   "@keyframes study-enter-fade { from { opacity: 0; } to { opacity: 1; } }"
+   "@media (prefers-reduced-motion: reduce) { "
+   ".study-stream-enter { animation-name: study-enter-fade !important; animation-duration: 180ms !important; animation-timing-function: ease-out !important; } }"
+   ".study-jump-popover { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; }"
+   ".study-jump-popover[hidden] { display: none; }"
+   ".study-jump-btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.45rem; "
+   "padding: 0.62rem 1.1rem; border-radius: 999px; border: 1px solid #7f1b1e; background: #9b2226; color: #ffffff; "
+   "font-weight: 600; font-size: 0.92rem; cursor: pointer; box-shadow: 0 8px 24px rgb(29 31 35 / 0.22); }"
+   ".study-jump-btn:hover { background: #811c1f; }"
+   ".study-jump-btn:focus-visible { outline: 2px solid #1d1f23; outline-offset: 2px; }"
+   ".sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }"
    ".study-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; "
    "padding: 1.5rem 1.5rem 1.4rem; box-shadow: 0 1px 2px rgb(29 31 35 / 0.04); }"
    ".study-card-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }"
@@ -400,6 +455,7 @@
      (cond-> {:type "button"
               :class (or class "lemma-glance-trigger")
               :data-lemma-glance-trigger slug
+              :data-glance-expanded "false"
               :on/click {:effect (ui/effects
                                   (ui/action "el.focus()")
                                   (glance-refresh-effect refresh-params)
@@ -1010,6 +1066,11 @@
           :aria-hidden "true"
           :data-init "window.__lemmaStudyPreviewInitialized || import('/assets/study-preview.js')"}])
 
+(defn- study-stream-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaStudyStreamInitialized || import('/assets/study-stream.js')"}])
+
 (defn- js-string-literal [s]
   (str "'"
        (str/escape (str s)
@@ -1037,6 +1098,7 @@
   [:button#study-open-profile-btn.lemma-btn.lemma-btn-sm
    {:type "button"
     :data-lemma-glance-trigger slug
+    :data-glance-expanded "true"
     :data-lemma-skip-modal-autoplay slug
     :on/click {:effect (ui/effects
                         (ui/action "el.focus()")
@@ -1119,7 +1181,10 @@
   (let [has-note? (boolean (seq personal-note))
         current-text (or personal-note "")]
     [:section#study-personal-note-section.study-personal-note-box
-     {:aria-label "Private personal note"}
+     {:aria-label "Private personal note"
+      :data-study-note-box "true"
+      :data-note-slug slug
+      :data-note-value current-text}
      [:h3.study-back-heading "Personal note"]
      [:div#study-personal-note-display {:bind/show (ui/js "!" editing-note)}
       (if has-note?
@@ -1218,7 +1283,9 @@
                                  (ui/dispatch :lemma/set-known-lemma
                                               {:slug slug :known true})))]
         [:section#study-card.study-card
-         (cond-> {:data-lemma-slug slug
+         (cond-> {:tabindex "-1"
+                  :data-study-card-active "true"
+                  :data-lemma-slug slug
                   :data-study-card-key card-key
                   :data-study-direction (name direction)
                   :data-study-autoplay-on (if production? "reveal" "front")
@@ -1260,6 +1327,7 @@
            "Reveal answer"]
           [:button#mark-known-btn.lemma-btn
            {:type "button"
+            :data-completion-action "known"
             :on/click {:effect mark-known-effect}}
            "Already know"]]
          [:div#study-card-back.study-card-back {:bind/show revealed}
@@ -1319,6 +1387,7 @@
                {:id (str "rate-" (name rating))
                 :class btn-class
                 :type "button"
+                :data-completion-action (name rating)
                 :on/click {:effect rate-effect}}
                [:span label]
                (when interval-label
@@ -1327,6 +1396,7 @@
            [:div.study-back-footer
             [:button#mark-known-back-btn.lemma-btn.lemma-btn-sm
              {:type "button"
+              :data-completion-action "known"
               :on/click {:effect mark-known-effect}}
              "Already know (exclude from queue)"]
             [:span.study-shortcut-hint "Shortcuts: Space reveal · 1–4 rate · R replay audio"]]]]])
@@ -1338,7 +1408,9 @@
             ahead-hours (or (:review-ahead-window-hours pacing) logic/review-ahead-window-hours)
             eff-limit (long (or (:effective-daily-new-limit pacing) 0))
             intro-today (long (or (:new-introduced-today pacing) 0))]
-        [:section#study-empty.lemma-empty {:data-caught-up (str (pos? active-lemmas))}
+        [:section#study-empty.lemma-empty {:tabindex "-1"
+                                           :data-study-card-active "true"
+                                           :data-caught-up (str (pos? active-lemmas))}
          [:h2 (if (pos? active-lemmas)
                 "All caught up for today"
                 "No active lemmas in the catalogue yet")]
@@ -1374,6 +1446,7 @@
               [:button#study-extra-new-btn
                {:class (if preview? "lemma-btn" "lemma-btn lemma-btn-primary")
                 :type "button"
+                :data-study-unlock-action "true"
                 :on/click {:effect (if preview?
                                      (ui/effects
                                       (ui/action (str "window.__lemmaStudyPreview?.addExtraNew(" extra-batch ")"))
@@ -1387,6 +1460,7 @@
             (when (and (not preview?) (pos? ahead-available))
               [:button#review-ahead-btn.lemma-btn
                {:type "button"
+                :data-study-unlock-action "true"
                 :on/click {:effect (ui/effects
                                     reset-card-signals
                                     (ui/dispatch :lemma/request-review-ahead
@@ -1626,6 +1700,54 @@
           "Reset to official defaults"]
          [:button.lemma-btn {:type "button" :data-sb-close "cancel"} "Cancel"]]]])))
 
+(defn- study-history-glance-bridge []
+  [:button#study-history-glance-dispatch-btn
+   {:type "button"
+    :hidden true
+    :aria-hidden "true"
+    :on/click {:effect (ui/effects
+                        (glance-refresh-effect
+                         {:slug (ui/js "window.__lemmaStudyStream?.pendingGlanceSlug || ''")
+                          :expanded (ui/js "Boolean(window.__lemmaStudyStream?.pendingGlanceExpanded)")
+                          :return-to "/study"})
+                        (ui/action (str "document.getElementById('" default-glance-dialog-id "').show()")))}}
+   "Open history lemma glance"])
+
+(defn- study-history-note-bridge []
+  [:button#study-history-note-dispatch-btn
+   {:type "button"
+    :hidden true
+    :aria-hidden "true"
+    :on/click {:effect (ui/dispatch :lemma/set-personal-note
+                                    {:slug (ui/js "window.__lemmaStudyStream?.pendingNoteSlug || ''")
+                                     :note (ui/js "window.__lemmaStudyStream?.pendingNoteText || ''")})}}
+   "Save history personal note"])
+
+(defn- study-stream-region [data card-signals]
+  [:section#study-stream.study-stream {:aria-label "Study Stream"}
+   [:ol#study-stream-history.study-stream-history
+    {:hidden true
+     :data-ignore-morph "true"
+     :aria-label "Completed cards in this session"}]
+   [:div#study-stream-active.study-stream-active
+    (study-card-panel data card-signals)]
+   [:div#study-stream-announcer.sr-only
+    {:role "status"
+     :aria-live "polite"
+     :aria-atomic "true"
+     :data-ignore-morph "true"}]])
+
+(defn- study-jump-popover []
+  [:div#study-jump-popover.study-jump-popover
+   {:hidden true
+    :data-ignore-morph "true"
+    :role "region"
+    :aria-label "Jump to active study position"}
+   [:button#study-jump-current-btn.study-jump-btn
+    {:type "button"}
+    [:span#study-jump-label "Jump to current card"]
+    [:span {:aria-hidden "true"} "↓"]]])
+
 (defn- study-preview-page
   [{:keys [counts pacing settings known-lemmas recall-direction preview-synced?] :as data}]
   (let [active-mode (or recall-direction (:recall-direction settings) logic/default-recall-direction)
@@ -1635,67 +1757,74 @@
     (ui/with-signals [revealed {:init false}]
       [:main#app.lemma-shell
        {:data-study-mode "preview"
-        :data-preview-synced (str (boolean preview-synced?))}
+        :data-preview-synced (str (boolean preview-synced?))
+        :data-preserve-attr "data-stream-has-history"}
        [:style page-css]
        (audio-loader)
        (study-shortcuts-loader)
        (study-preview-loader)
-       (top-nav-bar {:active :study :auth-claims nil})
-       [:aside#study-preview-notice.study-preview-notice
-        {:role "status" :aria-label "Signed-out preview notice"}
-        [:p.study-preview-notice-copy
-         [:strong "You're not signed in — preview mode is stored only in this browser. "]
-         "Sign in to save your progress or pick up where you left off. Any preview progress merges safely without overwriting existing saved progress."]
-        [:a#study-sign-in-link.lemma-btn.lemma-btn-primary.lemma-btn-sm
-         {:href "/auth/sign-in"}
-         "Sign in"]]
+       (study-stream-loader)
+       [:div#study-sticky-chrome.study-sticky-chrome
+        (top-nav-bar {:active :study :auth-claims nil})
+        [:div.study-sticky-controls
+         [:span#study-direction-badge.lemma-pill
+          (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
+         [:div.study-toolbar
+          [:label.study-preview-dir-picker
+           "Direction"
+           [:select#preview-recall-direction
+            {:aria-label "Preview recall direction"
+             :data-active-direction (name active-mode)
+             :on/change {:effect (ui/effects
+                                  (ui/action "window.__lemmaStudyPreview?.setRecallDirection(el.value)")
+                                  (ui/set-signal revealed false)
+                                  (preview-refresh-effect))}}
+            [:option {:value "pl-to-en" :selected (= :pl-to-en active-mode)} "PL → EN"]
+            [:option {:value "en-to-pl" :selected (= :en-to-pl active-mode)} "EN → PL"]
+            [:option {:value "both" :selected (= :both active-mode)} "Both (PL ↔ EN)"]]]
+          [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
+           {:type "button"
+            :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
+           (str "Known lemmas (" (:known counts) ")")]
+          [:button#open-settings-btn.lemma-btn.lemma-btn-sm
+           {:type "button"
+            :on/click {:effect (ui/action "document.getElementById('preview-settings-modal').show()")}}
+           "FSRS-6 settings"]]]
+        [:aside#study-preview-notice.study-preview-notice
+         {:role "status" :aria-label "Signed-out preview notice"}
+         [:p.study-preview-notice-copy
+          [:strong "You're not signed in — preview mode is stored only in this browser. "]
+          "Sign in to save your progress or pick up where you left off. Any preview progress merges safely without overwriting existing saved progress."]
+         [:a#study-sign-in-link.lemma-btn.lemma-btn-primary.lemma-btn-sm
+          {:href "/auth/sign-in"}
+          "Sign in"]]]
        [:button#preview-sync-btn
         {:type "button"
          :hidden true
          :aria-hidden "true"
          :on/click {:effect (preview-refresh-effect)}}
         "Sync preview"]
-       [:header.study-header
-        [:div
-         [:h1 "Polish Lemma Study"]
-         [:p#study-mode-subtitle.lemma-subtitle
-          (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]
-        [:div.study-toolbar
-         [:span#study-direction-badge.lemma-pill
-          (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
-         [:label.study-preview-dir-picker
-          "Direction"
-          [:select#preview-recall-direction
-           {:aria-label "Preview recall direction"
-            :data-active-direction (name active-mode)
-            :on/change {:effect (ui/effects
-                                 (ui/action "window.__lemmaStudyPreview?.setRecallDirection(el.value)")
-                                 (ui/set-signal revealed false)
-                                 (preview-refresh-effect))}}
-           [:option {:value "pl-to-en" :selected (= :pl-to-en active-mode)} "PL → EN"]
-           [:option {:value "en-to-pl" :selected (= :en-to-pl active-mode)} "EN → PL"]
-           [:option {:value "both" :selected (= :both active-mode)} "Both (PL ↔ EN)"]]]
-         [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
-          {:type "button"
-           :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
-          (str "Known lemmas (" (:known counts) ")")]
-         [:button#open-settings-btn.lemma-btn.lemma-btn-sm
-          {:type "button"
-           :on/click {:effect (ui/action "document.getElementById('preview-settings-modal').show()")}}
-          "FSRS-6 settings"]]]
-       [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
-        [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
-        [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
-        [:div#count-new-today.study-stat
-         (str "Today's new: " intro-today " / " eff-limit
-              (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
-        [:div#count-new.study-stat (str "New: " (:new counts))]
-        (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
-          [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
-        [:div#count-known.study-stat (str "Known: " (:known counts))]
-        [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
-       (study-card-panel (assoc data :preview? true) {:revealed revealed})
-       (study-progress-and-forecast-panel data)
+       (study-history-glance-bridge)
+       [:section.study-overview {:aria-label "Study session overview"}
+        [:header.study-header
+         [:div
+          [:h1 "Polish Lemma Study"]
+          [:p#study-mode-subtitle.lemma-subtitle
+           (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]]
+        [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
+         [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
+         [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
+         [:div#count-new-today.study-stat
+          (str "Today's new: " intro-today " / " eff-limit
+               (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
+         [:div#count-new.study-stat (str "New: " (:new counts))]
+         (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
+           [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
+         [:div#count-known.study-stat (str "Known: " (:known counts))]
+         [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
+        (study-progress-and-forecast-panel data)]
+       (study-stream-region (assoc data :preview? true) {:revealed revealed})
+       (study-jump-popover)
        (known-lemmas-dialog known-lemmas true)
        (preview-settings-dialog)
        (contextual-glance-dialog {:include-styles? false})
@@ -1719,12 +1848,27 @@
         (let [card-signals {:revealed revealed
                             :editing-note editing-note
                             :note-draft note-draft}]
-          [:main#app.lemma-shell {:data-study-mode "authenticated"}
+          [:main#app.lemma-shell {:data-study-mode "authenticated"
+                                  :data-preserve-attr "data-stream-has-history"}
            [:style page-css]
            (audio-loader)
            (study-shortcuts-loader)
            (study-preview-loader)
-           (top-nav-bar {:active :study :auth-claims {:email email}})
+           (study-stream-loader)
+           [:div#study-sticky-chrome.study-sticky-chrome
+            (top-nav-bar {:active :study :auth-claims {:email email}})
+            [:div.study-sticky-controls
+             [:span#study-direction-badge.lemma-pill
+              (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
+             [:div.study-toolbar
+              [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
+               {:type "button"
+                :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
+               (str "Known lemmas (" (:known counts) ")")]
+              [:button#open-settings-btn.lemma-btn.lemma-btn-sm
+               {:type "button"
+                :on/click {:effect (ui/action "document.getElementById('fsrs-settings-modal').show()")}}
+               (str "FSRS-6 (" (Math/round (* 100.0 (double (:request-retention settings)))) "%)")]]]]
            [:aside#study-migration-summary.study-migration-banner
             {:role "status"
              :aria-label "Preview migration summary"
@@ -1749,35 +1893,28 @@
                                               :recall-direction-chosen (ui/js "Boolean(window.__lemmaStudyPreview?.isRecallDirectionChosen?.())")
                                               :timezone (ui/js "window.__lemmaStudyPreview?.getTimezone() || 'UTC'")})}}
             "Migrate preview"]
-           [:header.study-header
-            [:div
-             [:h1 "Polish Lemma Study"]
-             [:p#study-mode-subtitle.lemma-subtitle
-              (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]
-            [:div.study-toolbar
-             [:span#study-direction-badge.lemma-pill
-              (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
-             [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
-              {:type "button"
-               :on/click {:effect (ui/action "document.getElementById('known-lemmas-modal').show()")}}
-              (str "Known lemmas (" (:known counts) ")")]
-             [:button#open-settings-btn.lemma-btn.lemma-btn-sm
-              {:type "button"
-               :on/click {:effect (ui/action "document.getElementById('fsrs-settings-modal').show()")}}
-              (str "FSRS-6 (" (Math/round (* 100.0 (double (:request-retention settings)))) "%)")]]]
-           [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
-            [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
-            [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
-            [:div#count-new-today.study-stat
-             (str "Today's new: " intro-today " / " eff-limit
-                  (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
-            [:div#count-new.study-stat (str "New: " (:new counts))]
-            (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
-              [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
-            [:div#count-known.study-stat (str "Known: " (:known counts))]
-            [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
-           (study-card-panel data card-signals)
-           (study-progress-and-forecast-panel data)
+           (study-history-glance-bridge)
+           (study-history-note-bridge)
+           [:section.study-overview {:aria-label "Study session overview"}
+            [:header.study-header
+             [:div
+              [:h1 "Polish Lemma Study"]
+              [:p#study-mode-subtitle.lemma-subtitle
+               (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]]
+            [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
+             [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
+             [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
+             [:div#count-new-today.study-stat
+              (str "Today's new: " intro-today " / " eff-limit
+                   (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
+             [:div#count-new.study-stat (str "New: " (:new counts))]
+             (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
+               [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
+             [:div#count-known.study-stat (str "Known: " (:known counts))]
+             [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
+            (study-progress-and-forecast-panel data)]
+           (study-stream-region data card-signals)
+           (study-jump-popover)
            (known-lemmas-dialog known-lemmas false)
            (study-settings-dialog data card-signals)
            (contextual-glance-dialog {:include-styles? false})

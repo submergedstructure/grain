@@ -311,19 +311,22 @@ contract LemmaPronunciationPlayback {
         -- Opening a Lemma Profile or Lemma Glimpse, presenting a new recognition
         -- (PL -> EN) Study Card front, or revealing a production (EN -> PL) Study
         -- Card back automatically plays the Lemma's Pronunciation Clip when
-        -- available and autoplay is enabled. Unrevealed production (EN -> PL)
-        -- Study Card fronts never autoplay or expose a play control. Playback does
-        -- not repeat when expanding directly from a Lemma Glimpse into the full
-        -- Lemma Profile for the same Lemma (in context or on its full page),
-        -- revealing the back of a recognition (PL -> EN) Study Card, or during
-        -- live refreshes of the same Lemma Profile or Study Card. Closing a Lemma
-        -- Glimpse stops any clip currently playing for it. Autoplay defaults to
-        -- enabled and is controlled by a switch beside the play control in Lemma
-        -- Profile, Lemma Glimpse and Study Card headers (never on browse or search
-        -- rows); the preference persists per browser or device across visits
-        -- regardless of sign-in state. When a browser blocks uninitiated autoplay
-        -- on a cold load, playback fails silently and leaves the play control ready
-        -- to activate.
+        -- available and autoplay is enabled. Completing a Study Card immediately
+        -- stops any Pronunciation Clip playing for that card. Scrolling back past
+        -- completed Study Cards in the Study Stream never triggers autoplay, while
+        -- manual Pronunciation Clip replay remains available on every completed
+        -- card. Unrevealed production (EN -> PL) Study Card fronts never autoplay
+        -- or expose a play control. Playback does not repeat when expanding
+        -- directly from a Lemma Glimpse into the full Lemma Profile for the same
+        -- Lemma (in context or on its full page), revealing the back of a
+        -- recognition (PL -> EN) Study Card, or during live refreshes of the same
+        -- Lemma Profile or Study Card. Closing a Lemma Glimpse stops any clip
+        -- currently playing for it. Autoplay defaults to enabled and is controlled
+        -- by a switch beside the play control in Lemma Profile, Lemma Glimpse and
+        -- active Study Card headers (never on browse or search rows); the
+        -- preference persists per browser or device across visits regardless of
+        -- sign-in state. When a browser blocks uninitiated autoplay on a cold load,
+        -- playback fails silently and leaves the play control ready to activate.
 }
 
 contract LemmaNavigationAndGlance {
@@ -665,11 +668,45 @@ contract LemmaSpacedRepetition {
         -- non-destructive migration, displaying a concise confirmation summary
         -- and clearing migrated local preview state: brand-new Accounts import
         -- preview reviews, Known Lemma marks and chosen recall direction, while
-        -- returning Accounts import preview activity only for active Lemmas that
+        -- Returning Accounts import preview activity only for active Lemmas that
         -- are still New on the Account (no existing StudyCardSchedule in any
         -- direction and not currently marked as a KnownLemma), leaving any Lemma
         -- with existing Account schedules or Known Lemma state untouched and
         -- preserving any previously saved Account StudySettings.
+
+    @invariant ScrollableStudyStream
+        -- Both signed-in Study and signed-out Study Preview present a session-scoped
+        -- downward Study Stream that starts cleanly at the active Study Card (or
+        -- "All caught up for today" summary) on each visit without persisting
+        -- scroll-back history across page reloads. Completing the active Study Card
+        -- by choosing a recall rating (again, hard, good, easy) or marking the Lemma
+        -- as Already know locks that card into the session's chronological
+        -- scroll-back trail (including repeat entries when an again card returns
+        -- later in the same visit), stops any still-playing Pronunciation Clip from
+        -- the completed card, smoothly scrolls downward to the next active Study
+        -- Card or caught-up summary, and animates its entrance using lively, varied
+        -- transitions that automatically fall back to a gentle no-motion fade when
+        -- reduced motion is preferred. Every completed card in the scroll-back trail
+        -- displays its revealed back (auto-revealing cards marked Already know from
+        -- the front), highlights the exact chosen button, disables all card-completion
+        -- buttons so past answers cannot be re-submitted, and keeps study and
+        -- reference aids active: manual Pronunciation Clip replay (without scroll-back
+        -- autoplay), full Lemma Profile and cross-Lemma Glimpse links, and for
+        -- signed-in Learners viewing or editing Personal Notes (synchronizing changes
+        -- across matching Lemma entries in the current stream). Whenever the active
+        -- Study Card or "All caught up for today" summary scrolls out of view, a
+        -- bottom-of-screen popover appears with a concise, non-spoiling action label
+        -- that smoothly scrolls back and hands off focus on click. Reaching "All
+        -- caught up for today" pops the caught-up summary into view below completed
+        -- cards, and clicking "Study extra new cards" or "Review ahead" seamlessly
+        -- appends newly unlocked cards below. Mid-session changes (switching recall
+        -- direction, updating study settings, or restoring a Known Lemma) preserve
+        -- completed cards above and update only the active unanswered card or
+        -- caught-up summary at the bottom. Top-level navigation, recall direction,
+        -- Known Lemmas, settings triggers, and the persistent signed-out notice (when
+        -- signed out) remain reachable during long sessions without scrolling back to
+        -- the top, while the detailed progress breakdown and milestone forecast sit
+        -- above the stream and scroll away naturally during active review.
 }
 
 rule ReviewStudyCard {
@@ -892,16 +929,21 @@ surface LearnerLemmaStudy {
     @guarantee SignedInStudyAndReferenceFlow
         -- Signed-in Learners study recognition (PL -> EN), production (EN -> PL),
         -- or both directions of active Lemma Profiles in FSRS-6 priority order
-        -- with same-day sibling burying in both mode, configurable daily new-card
-        -- limits resetting on their local calendar day, an "All caught up for
-        -- today" completion state with explicit extra-new and review-ahead
-        -- batches, a compact progress breakdown and rolling-pace milestone
+        -- within a continuous downward Study Stream with varied entrance
+        -- transitions (and reduced-motion fade fallback), chronological locked
+        -- scroll-back history with active reference and Personal Note aids, a
+        -- non-spoiling bottom jump-to-current popover, reachable top-level
+        -- controls, same-day sibling burying in both mode, configurable daily
+        -- new-card limits resetting on their local calendar day, an "All caught
+        -- up for today" completion state with explicit extra-new and review-ahead
+        -- batches, an above-stream progress breakdown and rolling-pace milestone
         -- forecast, Known Lemma controls, private PersonalNotes on revealed card
         -- backs, Pronunciation Clips, and contextual Lemma Profiles or Glimpses.
-        -- Signed-out Learners get an interactive local Study preview with a
-        -- persistent sign-in notice, sign-in prompts for Personal Notes and
-        -- advanced FSRS-6 settings, and conservative non-destructive migration
-        -- into their Account upon magic-link sign-in.
+        -- Signed-out Learners get the same scrollable Study Stream in an
+        -- interactive local Study preview with a persistent reachable sign-in
+        -- notice, sign-in prompts for Personal Notes and advanced FSRS-6 settings,
+        -- and conservative non-destructive migration into their Account upon
+        -- magic-link sign-in.
 }
 
 -- Repository conventions

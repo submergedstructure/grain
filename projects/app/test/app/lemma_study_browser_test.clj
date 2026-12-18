@@ -8,8 +8,8 @@
             [app.lemma-service.interface :as lemmas]
             [app.user-service.interface :as users]
             [app.web-api.core :as app])
-  (:import [com.microsoft.playwright Playwright]
-           [com.microsoft.playwright.options AriaRole]
+  (:import [com.microsoft.playwright Browser$NewContextOptions Playwright]
+           [com.microsoft.playwright.options AriaRole ReducedMotion]
            [java.net URI]
            [java.net.http HttpClient HttpClient$Redirect HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
            [java.nio.file Files]
@@ -617,6 +617,237 @@
                   (is (< (Math/abs (- (double (.evaluate page "() => window.scrollY")) (double scroll-before))) 40.0))))
 
               (is (empty? @errors))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest scrollable-study-stream-transitions-history-and-jump-popover-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "lemma-study-stream-" (make-array FileAttribute 0)))
+        mail (LinkedBlockingQueue.)
+        settings (config/load-env
+                  {:env "dev"
+                   :nrepl-port nil
+                   :webserver/http-host "127.0.0.1"
+                   :webserver/http-port 0
+                   :event-store-conn/type :sqlite
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
+                   :email/sender (recording-sender mail)})]
+    (try
+      (let [system (app/start settings)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (let [prov (users/provision! ctx "stream-learner@example.org")
+                learner-id (-> prov :command-result/events first :user-id)]
+            (is (nil? (:cognitect.anomalies/category prov)))
+            (is (some? learner-id))
+
+            (with-open [playwright (Playwright/create)
+                        browser (.launch (.chromium playwright))]
+
+              (testing "signed-in Study Stream advances with varied transitions, locked scroll-back aids, synced Personal Notes, jump popover, and mid-session continuity"
+                (with-open [context (.newContext browser)
+                            page (.newPage context)]
+                  (let [errors (atom [])]
+                    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                    (.setDefaultTimeout page 15000)
+                    (.addInitScript context stub-audio-js)
+
+                    (http-post-form origin "/auth/magic-link" "email-address=stream-learner%40example.org")
+                    (let [message (.poll mail 30 TimeUnit/SECONDS)
+                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                      (is (some? verify-path))
+                      (.navigate page (str origin verify-path))
+                      (.waitFor (.locator page "a[href='/study']"))
+                      (.click (.locator page "a[href='/study']"))
+                      (.waitFor (.locator page "#study-card"))
+                      (.waitForFunction page "() => !!window.__lemmaStudyStream && !!window.__lemmaAudioControllerInitialized"))
+
+                    (is (= 0 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+                    (is (not (.isVisible (.locator page "#study-jump-popover"))))
+                    (is (true? (.evaluate page "() => { const f = document.querySelector('#study-progress-forecast'); const s = document.querySelector('#study-stream'); return Boolean(f && s && (f.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)); }")))
+                    (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                    (.waitForFunction page "() => window.__playedClips.length === 1")
+
+                    (let [pauses-before (.evaluate page "() => window.__pausedClips")]
+                      (.click (.locator page "#reveal-answer-btn"))
+                      (.waitFor (.locator page "#study-card-back"))
+                      (.click (.locator page "#rate-again"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+                      (is (> (.evaluate page "() => window.__pausedClips") pauses-before))
+                      (.waitForFunction page "() => window.__playedClips.length === 2"))
+
+                    (let [t1 (.getAttribute (.locator page "#study-card") "data-stream-transition")]
+                      (is (contains? #{"rise-pop" "tilt-left" "scale-snap" "tilt-right" "glide-up"} t1))
+                      (is (= "again" (.getAttribute (.locator page "#study-stream-history [data-history-index='1']") "data-completed-action")))
+                      (is (= "true" (.getAttribute (.locator page "#study-stream-history [data-history-index='1'] button[data-completion-action='again']") "data-chosen-action")))
+                      (is (true? (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-history-index=\"1\"] button[data-completion-action]')).every(b => b.disabled)")))
+
+                      (.click (.locator page "#mark-known-btn"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+                      (.waitForFunction page "() => window.__playedClips.length === 3")
+
+                      (let [t2 (.getAttribute (.locator page "#study-card") "data-stream-transition")]
+                        (is (contains? #{"rise-pop" "tilt-left" "scale-snap" "tilt-right" "glide-up"} t2))
+                        (is (not= t1 t2))
+                        (is (= "known" (.getAttribute (.locator page "#study-stream-history [data-history-index='2']") "data-completed-action")))
+                        (is (.isVisible (.locator page "#study-stream-history [data-history-index='2'] [data-history-card-back='true']")))
+                        (is (= "true" (.getAttribute (.locator page "#study-stream-history [data-history-index='2'] button[data-completion-action='known']") "data-chosen-action")))
+                        (is (true? (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-history-index=\"2\"] button[data-completion-action]')).every(b => b.disabled)")))
+
+                        (.click (.locator page "#reveal-answer-btn"))
+                        (.waitFor (.locator page "#study-card-back"))
+                        (.click (.locator page "#rate-good"))
+                        (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'mieć' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 3")
+                        (.waitForFunction page "() => window.__playedClips.length === 4")
+
+                        (let [t3 (.getAttribute (.locator page "#study-card") "data-stream-transition")]
+                          (is (contains? #{"rise-pop" "tilt-left" "scale-snap" "tilt-right" "glide-up"} t3))
+                          (is (not= t2 t3)))))
+
+                    (let [clips-before-scroll (.evaluate page "() => window.__playedClips.length")]
+                      (.evaluate page "() => window.scrollTo(0, 0)")
+                      (.waitFor (.locator page "#study-jump-popover"))
+                      (is (= "card" (.getAttribute (.locator page "#study-jump-popover") "data-target-kind")))
+                      (let [jump-label (.textContent (.locator page "#study-jump-label"))]
+                        (is (str/includes? jump-label "current card"))
+                        (is (not (str/includes? jump-label "mieć")))
+                        (is (not (str/includes? jump-label "have"))))
+                      (is (true? (.evaluate page "() => { const r = document.querySelector('#study-sticky-chrome').getBoundingClientRect(); return r.top >= -1 && r.top <= 10; }")))
+                      (.waitForTimeout page 150)
+                      (is (= clips-before-scroll (.evaluate page "() => window.__playedClips.length")))
+
+                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-lemma-audio-play]"))
+                      (.waitForFunction page (str "() => window.__playedClips.length === " (inc clips-before-scroll)))
+                      (is (str/includes? (last (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio"))
+
+                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-open-profile='true']"))
+                      (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
+                      (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'full' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'być'")
+                      (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+
+                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-connections='true'] button[data-lemma-glance-trigger='mieć']"))
+                      (.waitFor (.locator page "#lemma-glance-dialog dialog:modal"))
+                      (.waitForFunction page "() => document.querySelector('#lemma-glance-panel')?.dataset.glanceMode === 'glance' && document.querySelector('#lemma-glance-panel')?.dataset.lemmaSlug === 'mieć'")
+                      (.click (.locator page "#lemma-glance-dialog button[data-sb-close='close']"))
+                      (.waitForFunction page "() => !document.querySelector('#lemma-glance-dialog dialog:modal')")
+
+                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-action='edit']"))
+                      (.waitFor (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-input='true']"))
+                      (is (str/includes? (.textContent (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-visibility-notice='true']"))
+                                         "only on the back of Study Cards"))
+                      (.fill (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-input='true']") "Stream note for być")
+                      (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-save='true']"))
+                      (.waitFor (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-text='true']"))
+                      (is (= "Stream note for być" (.textContent (.locator page "#study-stream-history [data-history-index='1'] [data-history-note-text='true']"))))
+                      (.waitForFunction page "() => true"))
+
+                    (.click (.locator page "#study-jump-current-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-jump-popover')?.hidden === true")
+                    (is (> (.evaluate page "() => window.scrollY") 200))
+                    (is (true? (.evaluate page "() => { const r = document.querySelector('#study-sticky-chrome').getBoundingClientRect(); return r.top >= -1 && r.top <= 4; }")))
+                    (is (= "study-card" (.evaluate page "() => document.activeElement?.id")))
+                    (is (= "Stream note for być" (lemmas/personal-note ctx learner-id "być")))
+
+                    (.click (.locator page "#open-known-lemmas-btn"))
+                    (.waitFor (.locator page "#known-lemmas-modal dialog:modal"))
+                    (.click (.locator page "button[data-restore-known-lemma='w']"))
+                    (.waitForFunction page "() => document.querySelector('#count-known')?.textContent === 'Known: 0'")
+                    (.click (.locator page "#known-lemmas-modal button[data-sb-close='close']"))
+                    (.waitForFunction page "() => !document.querySelector('#known-lemmas-modal dialog:modal')")
+                    (is (= "w" (.textContent (.locator page "#study-card-headword"))))
+                    (is (= 3 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+
+                    (.click (.locator page "#open-settings-btn"))
+                    (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                    (.selectOption (.locator page "#settings-recall-direction") "en-to-pl")
+                    (.click (.locator page "#save-settings-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl' && document.querySelector('#study-card')?.dataset.lemmaSlug === 'być'")
+                    (is (= 3 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (= "Stream note for być" (.textContent (.locator page "#study-personal-note-text"))))
+                    (.click (.locator page "#edit-personal-note-btn"))
+                    (.waitFor (.locator page "#personal-note-input"))
+                    (.fill (.locator page "#personal-note-input") "Synced across stream")
+                    (.click (.locator page "#save-personal-note-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-personal-note-text')?.textContent === 'Synced across stream'")
+                    (.waitForFunction page "() => document.querySelector('#study-stream-history [data-history-index=\"1\"] [data-history-note-text=\"true\"]')?.textContent === 'Synced across stream'")
+
+                    (.click (.locator page "#rate-easy"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 4")
+                    (is (= ["być" "w" "nie" "być"]
+                           (vec (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-study-history-card]')).map(el => el.dataset.lemmaSlug)"))))
+
+                    (.click (.locator page "#open-settings-btn"))
+                    (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                    (.fill (.locator page "#settings-daily-new-limit") "1")
+                    (.click (.locator page "#save-settings-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-empty')?.dataset.caughtUp === 'true'")
+                    (is (= 4 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+
+                    (.evaluate page "() => window.scrollTo(0, 0)")
+                    (.waitFor (.locator page "#study-jump-popover"))
+                    (is (= "caught-up" (.getAttribute (.locator page "#study-jump-popover") "data-target-kind")))
+                    (is (str/includes? (.textContent (.locator page "#study-jump-label")) "caught-up"))
+                    (.click (.locator page "#study-jump-current-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-jump-popover')?.hidden === true")
+
+                    (.click (.locator page "#study-extra-new-btn"))
+                    (.waitFor (.locator page "#study-card"))
+                    (is (= 4 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+                    (is (contains? #{"rise-pop" "tilt-left" "scale-snap" "tilt-right" "glide-up"}
+                                   (.getAttribute (.locator page "#study-card") "data-stream-transition")))
+
+                    (.reload page)
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!window.__lemmaStudyStream")
+                    (is (= 0 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+                    (is (empty? @errors)))))
+
+              (testing "signed-out Study Preview shares Study Stream parity and honors prefers-reduced-motion fade fallback"
+                (with-open [context (.newContext browser (.setReducedMotion (Browser$NewContextOptions.) ReducedMotion/REDUCE))
+                            page (.newPage context)]
+                  (let [errors (atom [])]
+                    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                    (.setDefaultTimeout page 15000)
+                    (.addInitScript context stub-audio-js)
+
+                    (.navigate page (str origin "/study"))
+                    (.waitFor (.locator page "#study-preview-notice"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!window.__lemmaStudyPreview && !!window.__lemmaStudyStream && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (.click (.locator page "#rate-good"))
+                    (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+                    (is (= "reduced-fade" (.getAttribute (.locator page "#study-card") "data-stream-transition")))
+
+                    (.click (.locator page "#mark-known-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+                    (is (= "reduced-fade" (.getAttribute (.locator page "#study-card") "data-stream-transition")))
+                    (is (.isVisible (.locator page "#study-stream-history [data-history-index='2'] [data-history-card-back='true']")))
+                    (is (= "true" (.getAttribute (.locator page "#study-stream-history [data-history-index='2'] button[data-completion-action='known']") "data-chosen-action")))
+                    (is (= 0 (.count (.locator page "#study-stream-history [data-history-note-input]"))))
+
+                    (.evaluate page "() => window.scrollTo(0, 0)")
+                    (.waitFor (.locator page "#study-jump-popover"))
+                    (is (.isVisible (.locator page "#study-preview-notice")))
+                    (is (true? (.evaluate page "() => { const r = document.querySelector('#study-preview-notice').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }")))
+
+                    (.selectOption (.locator page "#preview-recall-direction") "en-to-pl")
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl'")
+                    (is (= 2 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+
+                    (.click (.locator page "#study-jump-current-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-jump-popover')?.hidden === true")
+                    (is (empty? @errors)))))))
           (finally (app/stop system))))
       (finally
         (doseq [file (reverse (file-seq dir))]

@@ -199,7 +199,7 @@
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
 
     :lemma/study-page
-    {:description "Live Datastar Polish Lemma FSRS-6 Study page with daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, contextual Lemma Glimpse, interactive signed-out preview, and conservative sign-in migration."
+    {:description "Live Datastar Polish Lemma FSRS-6 scrollable Study Stream page with varied card transitions, locked scroll-back history, jump-to-current popover, daily pacing, study-ahead controls, rolling milestone forecast, recognition and production cards, Personal Notes, contextual Lemma Glimpse, interactive signed-out preview, and conservative sign-in migration."
      :schema s/study-page-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}}
 
@@ -230,7 +230,7 @@
                      :name "ContextualLemmaLookup"}]}
 
     :lemma/study-screen
-    {:description "Catalogue-backed Polish Lemma FSRS-6 Study screen with interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
+    {:description "Catalogue-backed Polish Lemma FSRS-6 scrollable Study Stream screen with varied card entrance transitions, chronological locked scroll-back history, non-spoiling jump-to-current popover, reachable top controls, interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, above-stream rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and contextual Lemma Glimpse."
      :queries #{:lemma/study-page}
      :commands #{:lemma/review-study-card
                  :lemma/set-known-lemma
