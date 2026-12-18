@@ -111,7 +111,7 @@
                   (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-toggle') && window.__lemmaAudioControllerInitialized")
                   (is (= "być" (.textContent (.locator page "#study-card-headword"))))
                   (is (= "Rank #1" (.textContent (.locator page "#study-card-rank"))))
-                  (is (= "New: 26" (.textContent (.locator page "#count-new"))))
+                  (is (= "New: 30" (.textContent (.locator page "#count-new"))))
                   (.waitForFunction page "() => window.__playedClips.length === 1")
                   (is (str/includes? (first (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio"))))
 
@@ -139,7 +139,7 @@
               (testing "rating Good advances to rank #2 with front autoplay, and keyboard shortcuts reveal and rate Easy"
                 (.click (.locator page "#rate-good"))
                 (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
-                (is (= "New: 25" (.textContent (.locator page "#count-new"))))
+                (is (= "New: 29" (.textContent (.locator page "#count-new"))))
                 (is (.isVisible (.locator page "#reveal-answer-btn")))
                 (.waitForFunction page "() => window.__playedClips.length === 3")
 
@@ -147,7 +147,7 @@
                 (.waitFor (.locator page "#study-card-back"))
                 (.press (.keyboard page) "4")
                 (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
-                (is (= "New: 24" (.textContent (.locator page "#count-new")))))
+                (is (= "New: 28" (.textContent (.locator page "#count-new")))))
 
               (testing "Known Lemma marking excludes Lemma from queue and Known Lemmas modal restores it"
                 (.click (.locator page "#mark-known-btn"))
@@ -834,6 +834,126 @@
 
                     (.click (.locator page "#study-jump-current-btn"))
                     (.waitForFunction page "() => document.querySelector('#study-jump-popover')?.hidden === true")
+                    (is (empty? @errors)))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest study-cards-inflection-display-and-context-preserving-overlay
+  (let [dir (.toFile (Files/createTempDirectory "lemma-study-inflection-test-" (make-array FileAttribute 0)))
+        sent (LinkedBlockingQueue.)
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :email/sender (recording-sender sent)
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
+    (try
+      (let [system (app/start opts)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            origin (str "http://127.0.0.1:" port)]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (users/provision! ctx "inflect-study@example.org")
+
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))]
+            (testing "signed-out Study Preview surfaces inflection on PL->EN fronts, hides it on EN->PL fronts, and preserves active & Study Stream state across overlay lookups"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (.navigate page (str origin "/study"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide && !!window.__lemmaStudyStream")
+
+                  (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                  (is (.isVisible (.locator page "#study-card [data-morphology-role='study-front'] a[data-inflection-class='verb-irregular-byc']")))
+                  (is (str/includes? (.textContent (.locator page "#study-card [data-principal-parts='true']"))
+                                     "jestem, jesteś"))
+                  (is (str/includes? (.textContent (.locator page "#study-card [data-inflection-note='true']"))
+                                     "będę, będziesz"))
+                  (is (not (.isVisible (.locator page "#study-card-back"))))
+
+                  (.click (.locator page "#study-card [data-morphology-role='study-front'] a[data-inflection-class='verb-irregular-byc']"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+                  (is (= "verbs" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
+                  (is (= "verb-irregular-byc" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
+                  (is (= "/inflections?tab=verbs&class=verb-irregular-byc"
+                         (.getAttribute (.locator page "#inflection-overlay-expand-link") "href")))
+
+                  (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
+                  (is (not (.isVisible (.locator page "#study-card-back"))))
+
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (is (not (str/includes? (.textContent (.locator page "#study-card-grammar")) "będę, będziesz")))
+
+                  (.click (.locator page "#rate-good"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+                  (is (= 0 (.count (.locator page "#study-card [data-lemma-morphology='true']"))))
+
+                  (.click (.locator page "#study-stream-history [data-history-index='1'] a[data-inflection-class='verb-irregular-byc']"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+                  (is (= "verb-irregular-byc" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
+                  (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
+                  (is (= "w" (.textContent (.locator page "#study-card-headword"))))
+                  (is (= 1 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+
+                  (.selectOption (.locator page "#preview-recall-direction") "en-to-pl")
+                  (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl' && document.querySelector('#study-card')?.dataset.lemmaSlug === 'być'")
+                  (is (= 0 (.count (.locator page "#study-card [data-morphology-role='study-front']"))))
+                  (is (not (.isVisible (.locator page "#study-card-back"))))
+                  (is (not (str/includes? (.textContent (.locator page "#study-card-production-prompt")) "jestem")))
+
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (is (.isVisible (.locator page "#study-card-back [data-morphology-role='study-back'] a[data-inflection-class='verb-irregular-byc']")))
+                  (is (str/includes? (.textContent (.locator page "#study-card-back [data-principal-parts='true']"))
+                                     "jestem, jesteś"))
+                  (is (not (str/includes? (.textContent (.locator page "#study-card-grammar")) "będę, będziesz")))
+                  (is (empty? @errors)))))
+
+            (testing "signed-in Study preserves unsaved Personal Note drafts when opening and closing the Inflection Guide overlay"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (http-post-form origin "/auth/magic-link" "email-address=inflect-study%40example.org")
+                  (let [message (.poll sent 30 TimeUnit/SECONDS)
+                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                    (is (some? verify-path))
+                    (.navigate page (str origin verify-path))
+                    (.waitFor (.locator page "a[href='/study']"))
+                    (.click (.locator page "a[href='/study']"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide")
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (.click (.locator page "#add-personal-note-btn"))
+                    (.waitFor (.locator page "#personal-note-input"))
+                    (.fill (.locator page "#personal-note-input") "Unsaved draft note about być")
+
+                    (.click (.locator page "#study-card a[data-inflection-class='verb-irregular-byc']"))
+                    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+                    (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
+                    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
+
+                    (is (.isVisible (.locator page "#personal-note-form")))
+                    (is (= "Unsaved draft note about być" (.inputValue (.locator page "#personal-note-input"))))
                     (is (empty? @errors)))))))
           (finally (app/stop system))))
       (finally

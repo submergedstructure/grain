@@ -35,6 +35,7 @@
 (def learner-study-settings reads/learner-study-settings)
 (def study-pacing reads/study-pacing)
 (def study-queue queries/study-queue)
+(def inflection-guide queries/inflection-guide)
 (def audio-routes reads/audio-routes)
 (def pronunciation-clip-response reads/pronunciation-clip-response)
 
@@ -46,3 +47,9 @@
 (def pronunciation-clip-path logic/pronunciation-clip-path)
 (def production-prompt logic/production-prompt)
 (def lemma-study-status logic/lemma-study-status)
+(def inflection-tabs logic/inflection-tabs)
+(def inflection-class-catalog logic/inflection-class-catalog)
+(def inflection-guide-href logic/inflection-guide-href)
+(def resolve-inflection-guide-request logic/resolve-inflection-guide-request)
+(def resolve-profile-inflections logic/resolve-profile-inflections)
+(def inflection-validation-errors logic/inflection-validation-errors)

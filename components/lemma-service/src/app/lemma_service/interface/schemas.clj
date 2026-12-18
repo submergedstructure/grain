@@ -46,6 +46,66 @@
    [:patterns [:vector {:min 1 :max 2} :lemma/usage-pattern]]
    [:register {:optional true} [:maybe :lemma/non-empty-string]]])
 
+(def inflection-tab
+  "Canonical tab identifier in the five-tab Polish Inflection Guide."
+  [:enum :nouns :adjectives :pronouns :numerals :verbs])
+
+(def inflection-class-id
+  "Canonical Polish Inflection Class target identifier or unlinked :invariable marker."
+  [:enum
+   :noun-masc-personal
+   :noun-masc-personal-a
+   :noun-masc-animate
+   :noun-masc-inanimate
+   :noun-fem-a
+   :noun-fem-i
+   :noun-fem-consonant
+   :noun-neut-o-e
+   :noun-neut-e-nasal
+   :noun-neut-um
+   :noun-plural-only
+   :adj-hard
+   :adj-velar
+   :adj-soft
+   :pron-personal
+   :pron-personal-ja-ty
+   :pron-personal-on-ona-ono
+   :pron-personal-pl
+   :pron-reflexive
+   :pron-possessive
+   :pron-demonstrative
+   :pron-interrogative-relative
+   :pron-indefinite-negative
+   :num-jeden
+   :num-dwa
+   :num-trzy-cztery
+   :num-piec-plus
+   :num-sto-plus
+   :verb-conj-1
+   :verb-conj-2
+   :verb-conj-3-am
+   :verb-conj-3-em
+   :verb-irregular-byc
+   :verb-irregular-jesc
+   :verb-irregular-wiedziec
+   :verb-irregular-dac
+   :verb-irregular-isc
+   :invariable])
+
+(def inflection-class-entry
+  "One Inflection Class assignment for an inflecting Lemma (optionally scoped to a Core Sense POS)."
+  [:map
+   [:class :lemma/inflection-class-id]
+   [:pos {:optional true} [:maybe :lemma/learner-pos]]])
+
+(def verb-principal-parts
+  "Diagnostic conjugated forms shown for a Polish verb Lemma."
+  [:map
+   [:non-past-1sg :lemma/non-empty-string]
+   [:non-past-2sg :lemma/non-empty-string]
+   [:past-3sg-masc {:optional true} [:maybe :lemma/non-empty-string]]
+   [:imperative-2sg {:optional true} [:maybe :lemma/non-empty-string]]])
+
 (def grammar-essentials
   "POS-tailored Polish grammar essentials for A1-B2 learners."
   [:map
@@ -55,7 +115,10 @@
    [:government {:optional true} [:maybe :lemma/non-empty-string]]
    [:noun-gender {:optional true} [:maybe :lemma/noun-gender]]
    [:number-note {:optional true} [:maybe :lemma/non-empty-string]]
-   [:structural-note {:optional true} [:maybe :lemma/non-empty-string]]])
+   [:structural-note {:optional true} [:maybe :lemma/non-empty-string]]
+   [:inflection-classes {:optional true} [:maybe [:vector :lemma/inflection-class-entry]]]
+   [:principal-parts {:optional true} [:maybe :lemma/verb-principal-parts]]
+   [:inflection-note {:optional true} [:maybe :lemma/non-empty-string]]])
 
 (def surface-form
   "Frequent inflected or variant Surface Form paired with corpus frequency and plain-English label."
@@ -139,6 +202,12 @@
   [:map
    [:slug :lemma/non-empty-string]
    [:return-to {:optional true} [:maybe :string]]])
+
+(def inflection-guide-query
+  "Inputs for the public five-tab Polish Inflection Guide data query and Datastar page."
+  [:map
+   [:tab {:optional true} [:maybe :string]]
+   [:class {:optional true} [:maybe :string]]])
 
 ;; --- Polish Lemma Spaced Repetition Schemas ---
 
@@ -396,6 +465,10 @@
    :lemma/connection-kind connection-kind
    :lemma/usage-pattern usage-pattern
    :lemma/sense sense
+   :lemma/inflection-tab inflection-tab
+   :lemma/inflection-class-id inflection-class-id
+   :lemma/inflection-class-entry inflection-class-entry
+   :lemma/verb-principal-parts verb-principal-parts
    :lemma/grammar-essentials grammar-essentials
    :lemma/surface-form surface-form
    :lemma/connection lemma-connection
@@ -407,6 +480,8 @@
    :lemma/profile profile-query
    :lemma/catalogue-page catalogue-page-query
    :lemma/profile-page profile-page-query
+   :lemma/inflection-guide inflection-guide-query
+   :lemma/inflection-guide-page inflection-guide-query
    :lemma/study-direction study-direction
    :lemma/recall-direction-mode recall-direction-mode
    :lemma/timezone-id timezone-id

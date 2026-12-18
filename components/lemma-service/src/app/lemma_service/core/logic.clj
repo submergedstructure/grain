@@ -427,19 +427,276 @@
          :matched-forms (vec matched-forms)
          :profile profile}))))
 
+;; --- Polish Inflection Guide Taxonomy & Validation ---
+
+(def inflection-tabs
+  "Ordered five-tab metadata for the public Polish Inflection Guide."
+  [{:id :nouns
+    :slug "nouns"
+    :index 0
+    :label "Nouns"
+    :summary "Declension tables by Polish grammatical gender and major stem endings."}
+   {:id :adjectives
+    :slug "adjectives"
+    :index 1
+    :label "Adjectives"
+    :summary "Unified 7-case declension across hard (-y), velar (-ki/-gi), and soft (-i) stems — also followed by ordinal numerals and adjectival nouns."}
+   {:id :pronouns
+    :slug "pronouns"
+    :index 2
+    :label "Pronouns"
+    :summary "Declension sub-tables by pronoun family, including short enclitic forms and n- forms after prepositions."}
+   {:id :numerals
+    :slug "numerals"
+    :index 3
+    :label "Numerals"
+    :summary "Cardinal numeral declension and noun-case agreement patterns (ordinals follow Adjectives)."}
+   {:id :verbs
+    :slug "verbs"
+    :index 4
+    :label "Verbs"
+    :summary "Classical three-conjugation Non-past patterns, shared Past, Imperative, Compound Future & Conditional reference sections, and core irregular verbs."}])
+
+(def ^:private inflection-tab-by-id
+  (into {} (map (juxt :id identity)) inflection-tabs))
+
+(def ^:private inflection-tab-by-slug
+  (into {} (map (juxt :slug identity)) inflection-tabs))
+
+(def inflection-class-catalog
+  "Canonical Polish Inflection Class definitions linking Lemmas to highlighted sections of the Inflection Guide."
+  [{:id :noun-masc-personal :tab :nouns :label "Masc. personal (standard)" :short-label "Masc. personal" :linkable? true}
+   {:id :noun-masc-personal-a :tab :nouns :label "Masc. personal (-a)" :short-label "Masc. pers. -a" :linkable? true}
+   {:id :noun-masc-animate :tab :nouns :label "Masc. animate" :short-label "Masc. animate" :linkable? true}
+   {:id :noun-masc-inanimate :tab :nouns :label "Masc. inanimate" :short-label "Masc. inanimate" :linkable? true}
+   {:id :noun-fem-a :tab :nouns :label "Fem. (-a)" :short-label "Fem. -a" :linkable? true}
+   {:id :noun-fem-i :tab :nouns :label "Fem. (-i)" :short-label "Fem. -i" :linkable? true}
+   {:id :noun-fem-consonant :tab :nouns :label "Fem. (consonant)" :short-label "Fem. cons." :linkable? true}
+   {:id :noun-neut-o-e :tab :nouns :label "Neut. (-o / -e)" :short-label "Neut. -o/-e" :linkable? true}
+   {:id :noun-neut-e-nasal :tab :nouns :label "Neut. (-ę)" :short-label "Neut. -ę" :linkable? true}
+   {:id :noun-neut-um :tab :nouns :label "Neut. (-um)" :short-label "Neut. -um" :linkable? true}
+   {:id :noun-plural-only :tab :nouns :label "Plural-only (plurale tantum)" :short-label "Plural-only" :linkable? true}
+   {:id :adj-hard :tab :adjectives :label "Adj. hard stem (-y)" :short-label "Adj. hard (-y)" :linkable? true}
+   {:id :adj-velar :tab :adjectives :label "Adj. velar stem (-ki / -gi)" :short-label "Adj. velar (-ki/-gi)" :linkable? true}
+   {:id :adj-soft :tab :adjectives :label "Adj. soft stem (-i)" :short-label "Adj. soft (-i)" :linkable? true}
+   {:id :pron-personal :tab :pronouns :label "Pronoun: personal" :short-label "Pron. personal" :linkable? true}
+   {:id :pron-personal-ja-ty :tab :pronouns :label "Pronoun: personal (ja / ty)" :short-label "Pron. ja/ty" :linkable? true}
+   {:id :pron-personal-on-ona-ono :tab :pronouns :label "Pronoun: personal (on / ona / ono)" :short-label "Pron. on/ona/ono" :linkable? true}
+   {:id :pron-personal-pl :tab :pronouns :label "Pronoun: personal (my / wy / oni / one)" :short-label "Pron. my/wy/oni" :linkable? true}
+   {:id :pron-reflexive :tab :pronouns :label "Pronoun: reflexive (się / siebie)" :short-label "Pron. reflexive" :linkable? true}
+   {:id :pron-possessive :tab :pronouns :label "Pronoun: possessive" :short-label "Pron. possessive" :linkable? true}
+   {:id :pron-demonstrative :tab :pronouns :label "Pronoun: demonstrative" :short-label "Pron. demonstrative" :linkable? true}
+   {:id :pron-interrogative-relative :tab :pronouns :label "Pronoun: interrogative / relative" :short-label "Pron. interrog./rel." :linkable? true}
+   {:id :pron-indefinite-negative :tab :pronouns :label "Pronoun: indefinite / negative" :short-label "Pron. indef./neg." :linkable? true}
+   {:id :num-jeden :tab :numerals :label "Numeral: jeden (1)" :short-label "Num. jeden" :linkable? true}
+   {:id :num-dwa :tab :numerals :label "Numeral: dwa / oba (2)" :short-label "Num. dwa" :linkable? true}
+   {:id :num-trzy-cztery :tab :numerals :label "Numeral: trzy / cztery (3–4)" :short-label "Num. trzy/cztery" :linkable? true}
+   {:id :num-piec-plus :tab :numerals :label "Numeral: pięć+ (5+)" :short-label "Num. pięć+" :linkable? true}
+   {:id :num-sto-plus :tab :numerals :label "Numeral: sto / hundreds & thousands" :short-label "Num. sto+" :linkable? true}
+   {:id :verb-conj-1 :tab :verbs :label "Verb Conj. I (-ę / -esz)" :short-label "Verb Conj. I" :linkable? true}
+   {:id :verb-conj-2 :tab :verbs :label "Verb Conj. II (-ę / -isz, -ysz)" :short-label "Verb Conj. II" :linkable? true}
+   {:id :verb-conj-3-am :tab :verbs :label "Verb Conj. III (-am / -asz)" :short-label "Verb Conj. III (-am)" :linkable? true}
+   {:id :verb-conj-3-em :tab :verbs :label "Verb Conj. III (-em / -esz)" :short-label "Verb Conj. III (-em)" :linkable? true}
+   {:id :verb-irregular-byc :tab :verbs :label "Verb irregular: być" :short-label "Irreg. być" :linkable? true}
+   {:id :verb-irregular-jesc :tab :verbs :label "Verb irregular: jeść" :short-label "Irreg. jeść" :linkable? true}
+   {:id :verb-irregular-wiedziec :tab :verbs :label "Verb irregular: wiedzieć" :short-label "Irreg. wiedzieć" :linkable? true}
+   {:id :verb-irregular-dac :tab :verbs :label "Verb irregular: dać" :short-label "Irreg. dać" :linkable? true}
+   {:id :verb-irregular-isc :tab :verbs :label "Verb irregular: iść" :short-label "Irreg. iść" :linkable? true}
+   {:id :invariable :tab nil :label "Invariable" :short-label "Invariable" :linkable? false}])
+
+(def inflection-class-by-id
+  "Lookup map from Inflection Class keyword to its canonical metadata."
+  (into {} (map (juxt :id identity)) inflection-class-catalog))
+
+(def ^:private inflection-class-by-key
+  (into {} (map (fn [entry] [(name (:id entry)) entry])) inflection-class-catalog))
+
+(def ^:private inflecting-pos-set
+  #{:noun :adjective :pronoun :numeral :verb})
+
+(def ^:private invariable-eligible-pos-set
+  #{:noun :adjective})
+
+(defn inflection-guide-href
+  "Build a direct shareable URL for the Polish Inflection Guide, optionally targeting a tab and highlighted class."
+  ([] "/inflections")
+  ([tab] (inflection-guide-href tab nil))
+  ([tab class-id]
+   (let [class-meta (when class-id
+                      (or (get inflection-class-by-id class-id)
+                          (get inflection-class-by-key (name class-id))))
+         linkable-class (when (:linkable? class-meta) class-meta)
+         tab-meta (or (when linkable-class (get inflection-tab-by-id (:tab linkable-class)))
+                      (when tab (or (get inflection-tab-by-id tab)
+                                    (get inflection-tab-by-slug (name tab)))))
+         params (cond-> []
+                  tab-meta (conj (str "tab=" (encode-query-value (:slug tab-meta))))
+                  linkable-class (conj (str "class=" (encode-query-value (name (:id linkable-class))))))]
+     (if (seq params)
+       (str "/inflections?" (str/join "&" params))
+       "/inflections"))))
+
+(defn resolve-inflection-guide-request
+  "Normalize optional raw :tab and :class query params into valid Inflection Guide state with graceful degradation."
+  [{:keys [tab class]}]
+  (let [raw-tab (when (string? tab) (str/trim tab))
+        raw-class (when (string? class) (str/trim class))
+        tab-lookup (when (seq raw-tab)
+                     (get inflection-tab-by-slug (str/lower-case raw-tab)))
+        class-lookup (when (seq raw-class)
+                       (let [found (get inflection-class-by-key (str/lower-case raw-class))]
+                         (when (:linkable? found) found)))
+        unknown-tab? (and (seq raw-tab) (nil? tab-lookup))
+        unknown-class? (and (seq raw-class) (nil? class-lookup))
+        resolved-tab-meta (or (when class-lookup (get inflection-tab-by-id (:tab class-lookup)))
+                              tab-lookup
+                              (first inflection-tabs))
+        notice (cond
+                 (and unknown-class? unknown-tab?)
+                 (str "Inflection tab \"" raw-tab "\" and class \"" raw-class
+                      "\" were not found — showing the full guide.")
+
+                 unknown-class?
+                 (str "Inflection class \"" raw-class
+                      "\" was not found — showing the full guide.")
+
+                 unknown-tab?
+                 (str "Inflection tab \"" raw-tab
+                      "\" was not found — showing Nouns.")
+
+                 :else nil)]
+    (cond-> {:active-tab (:id resolved-tab-meta)
+             :active-tab-slug (:slug resolved-tab-meta)
+             :active-tab-index (:index resolved-tab-meta)
+             :tabs inflection-tabs
+             :classes (filterv :linkable? inflection-class-catalog)}
+      class-lookup (assoc :highlight-class (:id class-lookup)
+                          :highlight-class-key (name (:id class-lookup))
+                          :highlight-meta class-lookup)
+      notice (assoc :notice notice))))
+
+(defn format-principal-parts
+  "Format verb Principal Parts into structured display tokens (always 1st+2nd sg non-past, optional past and imperative)."
+  [{:keys [non-past-1sg non-past-2sg past-3sg-masc imperative-2sg] :as pp}]
+  (when (and pp (seq non-past-1sg) (seq non-past-2sg))
+    (let [non-past (str non-past-1sg ", " non-past-2sg)
+          parts (cond-> [non-past]
+                  (seq past-3sg-masc) (conj (str "past " past-3sg-masc))
+                  (seq imperative-2sg) (conj (str "imp. " imperative-2sg)))]
+      {:non-past-1sg non-past-1sg
+       :non-past-2sg non-past-2sg
+       :past-3sg-masc past-3sg-masc
+       :imperative-2sg imperative-2sg
+       :text (str/join " · " parts)})))
+
+(defn resolve-profile-inflections
+  "Resolve a Lemma Profile's Inflection Classes, verb Principal Parts, and Inflection Note for presentation."
+  [profile]
+  (let [grammar (:grammar profile)
+        raw-classes (vec (or (:inflection-classes grammar) []))
+        multi? (> (count raw-classes) 1)
+        resolved-classes
+        (vec
+         (keep (fn [{:keys [class pos]}]
+                 (when-let [meta (get inflection-class-by-id class)]
+                   (let [tab (:tab meta)
+                         linkable? (boolean (:linkable? meta))]
+                     (cond-> {:class class
+                              :class-key (name class)
+                              :pos pos
+                              :show-pos? (boolean (and multi? pos))
+                              :label (:label meta)
+                              :short-label (:short-label meta)
+                              :linkable? linkable?}
+                       tab (assoc :tab tab
+                                  :tab-key (name tab)
+                                  :tab-index (:index (get inflection-tab-by-id tab)))
+                       linkable? (assoc :href (inflection-guide-href tab class))))))
+               raw-classes))
+        principal-parts (format-principal-parts (:principal-parts grammar))
+        inflection-note (when (seq (:inflection-note grammar))
+                          (:inflection-note grammar))]
+    {:classes resolved-classes
+     :principal-parts principal-parts
+     :inflection-note inflection-note
+     :has-inflection? (boolean (or (seq resolved-classes)
+                                   principal-parts
+                                   inflection-note))}))
+
+(defn inflection-validation-errors
+  "Return a vector of validation error maps for invalid Inflection Class assignments or verb Principal Parts on a Lemma Profile."
+  [{:keys [slug senses extended-senses grammar]}]
+  (let [entries (vec (or (:inflection-classes grammar) []))
+        core-pos-set (into #{} (map :pos) senses)
+        all-pos-set (into core-pos-set (map :pos) extended-senses)
+        class-errors
+        (vec
+         (mapcat
+          (fn [{:keys [class pos]}]
+            (let [meta (get inflection-class-by-id class)]
+              (cond
+                (nil? meta)
+                [{:slug slug
+                  :class class
+                  :reason "Unknown Inflection Class target."}]
+
+                (and pos (not (contains? inflecting-pos-set pos)))
+                [{:slug slug
+                  :class class
+                  :pos pos
+                  :reason "Inflection Class POS must be an inflecting part of speech."}]
+
+                (and (= :invariable class)
+                     (if pos
+                       (not (contains? invariable-eligible-pos-set pos))
+                       (not (some invariable-eligible-pos-set core-pos-set))))
+                [{:slug slug
+                  :class class
+                  :pos pos
+                  :reason "Invariable classification is only permitted for indeclinable nouns and adjectives."}]
+
+                :else [])))
+          entries))
+        duplicate-pos-errors
+        (->> entries
+             (keep :pos)
+             frequencies
+             (keep (fn [[pos n]]
+                     (when (> n 1)
+                       {:slug slug
+                        :pos pos
+                        :reason "Duplicate Inflection Class entry for the same part of speech."})))
+             vec)
+        duplicate-unscoped-errors
+        (let [unscoped (filterv #(nil? (:pos %)) entries)]
+          (if (> (count unscoped) 1)
+            [{:slug slug
+              :reason "Multiple Inflection Class entries require distinct :pos qualifiers."}]
+            []))
+        pp-errors
+        (if (and (some? (:principal-parts grammar))
+                 (not (contains? all-pos-set :verb))
+                 (nil? (:verb-aspect grammar)))
+          [{:slug slug
+            :reason "Verb Principal Parts require a verb Lemma Profile."}]
+          [])]
+    (vec (concat class-errors duplicate-pos-errors duplicate-unscoped-errors pp-errors))))
+
 (defn glanceable-entry
   "Project a full Lemma Profile into its compact glanceable summary for browse and search lists."
   ([profile] (glanceable-entry profile nil nil))
   ([profile match-reason matched-forms]
-   (attach-pronunciation-clip
-    (cond-> {:slug (:slug profile)
-             :lemma (:lemma profile)
-             :rank (:rank profile)
-             :summary (:summary profile)
-             :primary-pos (some-> profile :senses first :pos)
-             :top-forms (vec (take 4 (map :form (:surface-forms profile))))}
-      match-reason (assoc :match-reason match-reason)
-      (seq matched-forms) (assoc :matched-forms (vec (distinct matched-forms)))))))
+   (let [inflection-classes (:classes (resolve-profile-inflections profile))]
+     (attach-pronunciation-clip
+      (cond-> {:slug (:slug profile)
+               :lemma (:lemma profile)
+               :rank (:rank profile)
+               :summary (:summary profile)
+               :primary-pos (some-> profile :senses first :pos)
+               :top-forms (vec (take 4 (map :form (:surface-forms profile))))}
+        (seq inflection-classes) (assoc :inflection-classes inflection-classes)
+        match-reason (assoc :match-reason match-reason)
+        (seq matched-forms) (assoc :matched-forms (vec (distinct matched-forms))))))))
 
 (defn- matched-search-entries
   "Match and rank active Lemma Profiles for a learner lookup query."
@@ -685,7 +942,8 @@
             :target-lemma target-lemma
             :missing-target-slug target-slug}))
         self-links (vec (mapcat self-referential-connections entries))
-        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links))]
+        inflection-errors (vec (mapcat inflection-validation-errors entries))
+        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links inflection-errors))]
     {:valid? (empty? errors)
      :count (count entries)
      :errors errors}))

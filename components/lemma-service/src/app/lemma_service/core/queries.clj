@@ -63,6 +63,26 @@
     {:query/result data
      :datastar/hiccup (ui/hiccup (views/profile-page view-data) opts)}))
 
+(defquery :lemma inflection-guide
+  {:authorized? (constantly true)
+   :grain.event-model/reads #{}}
+  "Return the structured five-tab Polish Inflection Guide catalog and resolved tab/highlight selection."
+  [{:keys [query]}]
+  {:query/result (logic/resolve-inflection-guide-request query)})
+
+(defquery :lemma inflection-guide-page
+  {:authorized? (constantly true)
+   :datastar/path "/inflections"
+   :datastar/title "Polish Inflection Guide"
+   :grain.event-model/reads #{}}
+  "Render the public five-tab Polish Inflection Guide page with shareable tab and Inflection Class deep links."
+  [{:keys [query query-registry auth-claims]}]
+  (let [resolved (logic/resolve-inflection-guide-request query)
+        view-data (assoc resolved :auth-claims auth-claims)
+        opts (cond-> {} query-registry (assoc :query-registry query-registry))]
+    {:query/result resolved
+     :datastar/hiccup (ui/hiccup (views/inflection-guide-page view-data) opts)}))
+
 ;; --- Spaced Repetition Study Queries ---
 
 (defn- load-study-data
@@ -109,5 +129,15 @@
    (qp/process-query
     (assoc ctx :query (assoc params
                              :query/name :lemma/study-queue
+                             :query/id (random-uuid)
+                             :query/timestamp (time/now))))))
+
+(defn inflection-guide
+  "Execute the :lemma/inflection-guide query through the Grain query processor."
+  ([ctx] (inflection-guide ctx {}))
+  ([ctx params]
+   (qp/process-query
+    (assoc ctx :query (assoc params
+                             :query/name :lemma/inflection-guide
                              :query/id (random-uuid)
                              :query/timestamp (time/now))))))

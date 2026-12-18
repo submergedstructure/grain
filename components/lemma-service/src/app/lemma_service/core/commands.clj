@@ -13,11 +13,20 @@
   "Publish or refresh a validated Polish Lemma Profile in the learner catalogue."
   [{:keys [command] :as ctx}]
   (let [payload (logic/clean-profile-payload command)
-        self-links (logic/self-referential-connections payload)]
-    (if (seq self-links)
+        self-links (logic/self-referential-connections payload)
+        inflection-errors (logic/inflection-validation-errors payload)]
+    (cond
+      (seq self-links)
       {:cognitect.anomalies/category :cognitect.anomalies/incorrect
        :cognitect.anomalies/message "Cross-Lemma connections cannot reference the Lemma Profile itself."
        :lemma/self-connections self-links}
+
+      (seq inflection-errors)
+      {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+       :cognitect.anomalies/message "Lemma Profile inflection metadata is invalid."
+       :lemma/inflection-errors inflection-errors}
+
+      :else
       (let [existing (reads/profile-record ctx (:slug payload))]
         (assoc (logic/transition existing :lemma/profile-published payload)
                :command/result {:slug (:slug payload) :lemma (:lemma payload)})))))

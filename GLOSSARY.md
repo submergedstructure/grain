@@ -74,3 +74,26 @@ _Avoid_: Suspended card, archived card, ignored word
 A private **Learner**-authored mnemonic or reminder attached to a **Lemma** for
 their own study.
 _Avoid_: Card note, comment, annotation
+
+**Inflection Guide**:
+A tabbed Polish grammar reference presenting shared declension tables and verb
+conjugation tables, with linkable sections that highlight the matching pattern
+for a **Lemma**.
+_Avoid_: Declension page, grammar sheet, paradigm table
+
+**Inflection Class**:
+The Polish declension or conjugation pattern assigned to an inflecting
+**Lemma** (or to one of its inflecting parts of speech), linking directly to
+the matching highlighted section of the **Inflection Guide**.
+_Avoid_: Declension type, ending group, grammar tag
+
+**Inflection Note**:
+A concise, plain-English remark describing a **Lemma**'s specific inflectional
+quirks (such as fleeting vowels, stem shifts, irregular forms, or plural-only
+behaviour) without revealing its English meaning.
+_Avoid_: Declension comment, ending remark, grammar caveat
+
+**Principal Parts**:
+The small set of diagnostic conjugated forms a **Learner** needs to remember
+for a Polish verb **Lemma** in order to produce the rest of its paradigm.
+_Avoid_: Verb forms, key forms, conjugation stems

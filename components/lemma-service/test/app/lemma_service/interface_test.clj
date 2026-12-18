@@ -95,10 +95,24 @@
         verdict (lemmas/validate-catalogue-entries entries)
         by-slug (into {} (map (juxt :slug identity)) entries)
         noun-genders (set (keep #(get-in % [:grammar :noun-gender]) entries))]
-    (is (= 26 (count entries)))
+    (is (= 30 (count entries)))
     (is (:valid? verdict) (pr-str (:errors verdict)))
     (is (= #{:masculine-personal :masculine-animate :masculine-inanimate :feminine :neuter}
            noun-genders))
+    (testing "representative catalogue spans all five Inflection Guide tabs, irregulars, multi-POS, reflexive verbs, and invariable words"
+      (let [resolved-all (mapv lemmas/resolve-profile-inflections entries)
+            covered-tabs (into #{} (comp (mapcat :classes) (keep :tab)) resolved-all)]
+        (is (= #{:nouns :adjectives :pronouns :numerals :verbs} covered-tabs))
+        (is (= [:verb-irregular-byc] (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "być"))))))
+        (is (= "boję się" (get-in (get by-slug "bać") [:grammar :principal-parts :non-past-1sg])))
+        (is (= "boisz się" (get-in (get by-slug "bać") [:grammar :principal-parts :non-past-2sg])))
+        (is (= "bój się" (get-in (get by-slug "bać") [:grammar :principal-parts :imperative-2sg])))
+        (is (= [:num-jeden :adj-hard] (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "jeden"))))))
+        (is (= [:adj-velar :adj-velar] (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "polski"))))))
+        (is (= [:invariable] (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "kakao"))))))
+        (is (empty? (:classes (lemmas/resolve-profile-inflections (get by-slug "w")))))
+        (is (empty? (:classes (lemmas/resolve-profile-inflections (get by-slug "nie")))))
+        (is (empty? (:classes (lemmas/resolve-profile-inflections (get by-slug "jak")))))))
     (is (every? #(m/validate s/profile-payload %) entries))
     (is (every? (fn [{:keys [slug lemma connections]}]
                   (every? (fn [{:keys [target-slug target-lemma]}]
@@ -235,17 +249,17 @@
   (with-context
     (fn [ctx]
       (let [first-load (lemmas/ensure-seed-catalogue! ctx lemmas/representative-catalogue-resource)]
-        (is (= 26 (:published first-load)))
+        (is (= 30 (:published first-load)))
         (is (= 0 (:retired first-load)))
-        (is (= 26 (count (lemmas/active-slugs ctx)))))
+        (is (= 30 (count (lemmas/active-slugs ctx)))))
 
       (let [second-seed (lemmas/ensure-seed-catalogue! ctx lemmas/representative-catalogue-resource)]
         (is (= 0 (:published second-seed)))
-        (is (= 26 (:total second-seed))))
+        (is (= 30 (:total second-seed))))
 
       (let [refresh (lemmas/import-catalogue! ctx [(sample-profile {:slug "dom" :lemma "dom" :rank 1})])]
         (is (= 1 (:published refresh)))
-        (is (= 26 (:retired refresh)))
+        (is (= 30 (:retired refresh)))
         (is (= ["dom"] (lemmas/active-slugs ctx)))))))
 
 ;; --- Learner Browse and Search Ranking ---
@@ -258,7 +272,7 @@
       (testing "browse orders active lemmas by ascending everyday frequency rank with pagination"
         (let [page1 (:query/result (run-query ctx :lemma/browse {:page 1 :limit 5}))
               page2 (:query/result (run-query ctx :lemma/browse {:page 2 :limit 5}))]
-          (is (= 26 (:total page1)))
+          (is (= 30 (:total page1)))
           (is (= 6 (:total-pages page1)))
           (is (= ["być" "w" "nie" "mieć" "na"] (mapv :lemma (:entries page1))))
           (is (= ["ten" "on" "jak" "ty" "mój"] (mapv :lemma (:entries page2))))))
@@ -637,9 +651,10 @@
         (is (= "bać się" (:lemma (lemmas/profile ctx "bać"))))
         (let [upgrade (lemmas/load-live-catalogue! ctx)]
           (is (= 1000 (:published upgrade)))
-          (is (= 2 (:retired upgrade)))
+          (is (= 3 (:retired upgrade)))
           (is (nil? (lemmas/profile ctx "żółty")))
           (is (nil? (lemmas/profile ctx "aktualny")))
+          (is (nil? (lemmas/profile ctx "kakao")))
           (is (= "bać się" (:lemma (lemmas/profile ctx "bać")))))))))
 
 ;; --- Pronunciation Clips & Reflexive Ranking ---
@@ -1870,3 +1885,122 @@
             (is (not (str/includes? html "study-history-glance-dispatch-btn")))
             (is (not (str/includes? html "lemma-glance-dialog")))
             (is (not (str/includes? html ":button#study-history-note-dispatch-btn")))))))))
+
+;; --- Polish Inflection Guide & Linked Lemma Classifications ---
+
+(deftest polish-inflection-guide-and-classifications
+  (with-context
+    (fn [ctx]
+      (testing "public :lemma/inflection-guide query resolves five tabs, deep links, and graceful degradation"
+        (let [default-res (:query/result (lemmas/inflection-guide ctx {}))
+              verbs-res (:query/result (lemmas/inflection-guide ctx {:tab "verbs"}))
+              class-only-res (:query/result (lemmas/inflection-guide ctx {:class "verb-conj-1"}))
+              unknown-class-res (:query/result (lemmas/inflection-guide ctx {:tab "nouns" :class "no-such-class"}))
+              unknown-both-res (:query/result (lemmas/inflection-guide ctx {:tab "bogus" :class "broken"}))]
+          (is (= [:nouns :adjectives :pronouns :numerals :verbs]
+                 (mapv :id (:tabs default-res))))
+          (is (= :nouns (:active-tab default-res)))
+          (is (nil? (:highlight-class default-res)))
+          (is (nil? (:notice default-res)))
+          (is (= :verbs (:active-tab verbs-res)))
+          (is (= 4 (:active-tab-index verbs-res)))
+          (is (= :verbs (:active-tab class-only-res)))
+          (is (= :verb-conj-1 (:highlight-class class-only-res)))
+          (is (= "Verb Conj. I (-ę / -esz)" (get-in class-only-res [:highlight-meta :label])))
+          (is (= :nouns (:active-tab unknown-class-res)))
+          (is (nil? (:highlight-class unknown-class-res)))
+          (is (str/includes? (:notice unknown-class-res) "no-such-class"))
+          (is (= :nouns (:active-tab unknown-both-res)))
+          (is (nil? (:highlight-class unknown-both-res)))
+          (is (str/includes? (:notice unknown-both-res) "bogus"))))
+
+      (testing "standalone /inflections page renders all five tabs, shareable deep links, and graceful notice"
+        (let [page-res (run-query ctx :lemma/inflection-guide-page {:tab "verbs" :class "verb-conj-3-em"})
+              html (pr-str (:datastar/hiccup page-res))
+              bad-res (run-query ctx :lemma/inflection-guide-page {:tab "unknown" :class "broken-target"})
+              bad-html (pr-str (:datastar/hiccup bad-res))]
+          (is (str/includes? html "Polish Inflection Guide"))
+          (is (str/includes? html "inflection-guide.js"))
+          (is (str/includes? html ":sb-tabs.inflection-tabs"))
+          (is (str/includes? html ":data-inflection-highlight-class \"verb-conj-3-em\""))
+          (is (str/includes? html "verb-irregular-byc"))
+          (is (str/includes? html "verb-irregular-isc"))
+          (is (str/includes? html "noun-neut-um"))
+          (is (str/includes? html "adj-velar"))
+          (is (str/includes? html "pron-reflexive"))
+          (is (str/includes? html "num-piec-plus"))
+          (is (str/includes? bad-html ":aside#inflection-guide-notice.inflect-notice"))
+          (is (str/includes? bad-html "broken-target"))))
+
+      (testing "operator publish and catalogue validation reject broken Inflection Class targets and invalid invariable POS"
+        (let [bad-target (sample-profile {:slug "bad-target"
+                                          :lemma "badtarget"
+                                          :grammar {:noun-gender :masculine-inanimate
+                                                    :inflection-classes [{:class :does-not-exist}]}})
+              bad-invariable (sample-profile {:slug "bad-inv"
+                                              :lemma "badinv"
+                                              :senses [{:pos :preposition
+                                                        :gloss "through"
+                                                        :when-to-use "Preposition example."
+                                                        :patterns [{:polish "przez las" :english "through the forest"}]}]
+                                              :grammar {:inflection-classes [{:class :invariable}]}})
+              bad-dup-pos (sample-profile {:slug "bad-dup"
+                                           :lemma "baddup"
+                                           :grammar {:noun-gender :masculine-inanimate
+                                                     :inflection-classes [{:pos :noun :class :noun-masc-inanimate}
+                                                                          {:pos :noun :class :noun-neut-o-e}]}})
+              bad-pp-noun (sample-profile {:slug "bad-pp"
+                                           :lemma "badpp"
+                                           :grammar {:noun-gender :masculine-inanimate
+                                                     :principal-parts {:non-past-1sg "x" :non-past-2sg "y"}}})]
+          (is (some? (:cognitect.anomalies/category (lemmas/publish-profile! ctx bad-target))))
+          (is (not (:valid? (lemmas/validate-catalogue-entries [bad-target]))))
+          (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx bad-invariable))))
+          (is (not (:valid? (lemmas/validate-catalogue-entries [bad-invariable]))))
+          (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx bad-dup-pos))))
+          (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx bad-pp-noun))))))
+
+      (testing "unclassified Lemma Profiles omit inflection display cleanly without error, while updates flow immediately into Reference and Study"
+        (let [unclassified (sample-profile {:slug "dom" :lemma "dom" :rank 1
+                                            :grammar {:noun-gender :masculine-inanimate}})
+              user-id (random-uuid)
+              signed-in-ctx (learner-ctx ctx user-id "inflect@example.org" 1765972800000)]
+          (is (nil? (:cognitect.anomalies/category (lemmas/publish-profile! ctx unclassified))))
+          (let [browse-entry (first (:entries (lemmas/browse ctx {:page 1 :limit 10})))
+                prof-html (pr-str (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "dom"})))
+                study-html (pr-str (:datastar/hiccup (run-query signed-in-ctx :lemma/study-page {:now-ms 1765972800000})))]
+            (is (nil? (:inflection-classes browse-entry)))
+            (is (not (str/includes? prof-html ":data-lemma-morphology \"true\"")))
+            (is (not (str/includes? study-html ":data-lemma-morphology \"true\""))))
+
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/publish-profile!
+                      ctx
+                      (assoc unclassified
+                             :grammar {:noun-gender :masculine-inanimate
+                                       :inflection-classes [{:class :noun-masc-inanimate}]
+                                       :inflection-note "Regular masc inanimate with locative sg w domu."})))))
+          (let [browse-entry (first (:entries (lemmas/browse ctx {:page 1 :limit 10})))
+                prof-html (pr-str (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "dom"})))
+                study-pl-html (pr-str (:datastar/hiccup (run-query signed-in-ctx :lemma/study-page {:now-ms 1765972800000})))
+                preview-pl-html (pr-str (:datastar/hiccup (run-query ctx :lemma/study-page {:now-ms 1765972800000})))
+                prod-prompt (lemmas/production-prompt (lemmas/profile ctx "dom"))]
+            (is (= [:noun-masc-inanimate] (mapv :class (:inflection-classes browse-entry))))
+            (is (= "/inflections?tab=nouns&class=noun-masc-inanimate"
+                   (:href (first (:inflection-classes browse-entry)))))
+            (is (str/includes? prof-html "noun-masc-inanimate"))
+            (is (str/includes? prof-html "Regular masc inanimate with locative sg w domu."))
+            (is (str/includes? study-pl-html ":data-morphology-role \"study-front\""))
+            (is (str/includes? study-pl-html "noun-masc-inanimate"))
+            (is (str/includes? preview-pl-html ":data-morphology-role \"study-front\""))
+            (is (str/includes? preview-pl-html "noun-masc-inanimate"))
+            (is (nil? (:inflection-classes prod-prompt)))
+            (is (nil? (:principal-parts prod-prompt)))
+            (is (nil? (:inflection-note prod-prompt))))
+
+          (lemmas/update-study-settings! signed-in-ctx {:request-retention 0.9
+                                                        :maximum-interval 36500
+                                                        :recall-direction :en-to-pl})
+          (let [study-en-html (pr-str (:datastar/hiccup (run-query signed-in-ctx :lemma/study-page {:now-ms 1765972800000})))]
+            (is (not (str/includes? study-en-html ":data-morphology-role \"study-front\"")))
+            (is (str/includes? study-en-html ":data-morphology-role \"study-back\""))))))))

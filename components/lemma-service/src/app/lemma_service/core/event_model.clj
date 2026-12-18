@@ -183,6 +183,16 @@
      :schema s/profile-page-query
      :reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
 
+    :lemma/inflection-guide
+    {:description "Return structured Polish Inflection Guide tabs, class targets, and resolved tab/highlight selection."
+     :schema s/inflection-guide-query
+     :reads #{}}
+
+    :lemma/inflection-guide-page
+    {:description "Render the public five-tab Polish Inflection Guide page with shareable tab and highlighted Inflection Class deep links."
+     :schema s/inflection-guide-query
+     :reads #{}}
+
     :lemma/study-queue
     {:description "Prioritized FSRS-6 Study Queue, daily pacing, study-ahead status, progress breakdown, rolling milestone forecast, Known Lemmas, Personal Notes, and settings for the signed-in account."
      :schema s/study-queue-query
@@ -203,13 +213,21 @@
                      :name "LearnerLemmaReference"}]}
 
     :lemma/profile-screen
-    {:description "Full Polish Lemma Profile reference screen with Pronunciation Clip playback, autoplay control, and signed-in per-direction study status, Known Lemma toggle, and private Personal Note editor."
+    {:description "Full Polish Lemma Profile reference screen with Pronunciation Clip playback, autoplay control, linked Inflection Class overlay lookup, and signed-in per-direction study status, Known Lemma toggle, and private Personal Note editor."
      :queries #{:lemma/profile-page}
      :commands #{:lemma/set-known-lemma
                  :lemma/set-personal-note}
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerLemmaReference"}]}
+
+    :lemma/inflection-guide-screen
+    {:description "Public five-tab Polish Inflection Guide screen covering Nouns, Adjectives, Pronouns, Numerals, and Verbs with shareable tab and Inflection Class deep links."
+     :queries #{:lemma/inflection-guide-page}
+     :commands #{}
+     :grain/allium [{:spec "app.allium"
+                     :kind :surface
+                     :name "LearnerInflectionGuide"}]}
 
     :lemma/study-screen
     {:description "Catalogue-backed Polish Lemma FSRS-6 scrollable Study Stream screen with varied card entrance transitions, chronological locked scroll-back history, non-spoiling jump-to-current popover, reachable top controls, interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, above-stream rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and direct Lemma Profile links."
@@ -245,6 +263,11 @@
              {:from [:read-model :lemma/personal-notes] :to [:query :lemma/profile-page]}
              {:from [:read-model :lemma/study-settings] :to [:query :lemma/profile-page]}
              {:from [:query :lemma/profile-page] :to [:screen :lemma/profile-screen]}]}
+
+    :lemma/inflection-guide-reference
+    {:description "Learners browse the public five-tab Polish Inflection Guide directly or through shareable tab and Inflection Class links."
+     :steps [{:from nil :to [:query :lemma/inflection-guide-page]}
+             {:from [:query :lemma/inflection-guide-page] :to [:screen :lemma/inflection-guide-screen]}]}
 
     :lemma/study-lifecycle
     {:description "Learners preview Study locally when signed out, conservatively migrate preview progress on sign-in, and review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."

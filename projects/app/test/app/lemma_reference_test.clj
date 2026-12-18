@@ -88,6 +88,11 @@
               [prof-status prof-body] (http-get (str base-url "/lemmas/" (encode-segment "wziąć")))
               [asset-status asset-body] (http-get (str base-url "/assets/starbase-details-944a4431231b.js"))
               [toggle-status toggle-body] (http-get (str base-url "/assets/starbase-toggle-3ac44fbb4e28.js"))
+              [tabs-status tabs-body] (http-get (str base-url "/assets/starbase-tabs-5732213a5751.js"))
+              [inflect-js-status inflect-js-body] (http-get (str base-url "/assets/inflection-guide.js"))
+              [inflect-page-status inflect-page-body] (http-get (str base-url "/inflections"))
+              [inflect-deep-status inflect-deep-body] (http-get (str base-url "/inflections?tab=verbs&class=verb-conj-1"))
+              [inflect-bad-status inflect-bad-body] (http-get (str base-url "/inflections?tab=bogus&class=missing"))
               [audio-js-status audio-js-body] (http-get (str base-url "/assets/lemma-audio.js"))
               [scroll-js-status scroll-js-body] (http-get (str base-url "/assets/reference-scroll.js"))
               [legacy-page-status legacy-page-body] (http-get (str base-url "/reference?page=3"))
@@ -109,6 +114,16 @@
           (is (str/includes? asset-body "sb-details"))
           (is (= 200 toggle-status))
           (is (str/includes? toggle-body "sb-toggle"))
+          (is (= 200 tabs-status))
+          (is (str/includes? tabs-body "sb-tabs"))
+          (is (= 200 inflect-js-status))
+          (is (str/includes? inflect-js-body "starbase-tabs-5732213a5751.js"))
+          (is (= 200 inflect-page-status))
+          (is (str/includes? inflect-page-body "Polish Inflection Guide"))
+          (is (= 200 inflect-deep-status))
+          (is (str/includes? inflect-deep-body "/inflections/__stream"))
+          (is (= 200 inflect-bad-status))
+          (is (str/includes? inflect-bad-body "Polish Inflection Guide"))
           (is (= 200 audio-js-status))
           (is (str/includes? audio-js-body "lemma.pronunciation.autoplay"))
           (is (= 200 scroll-js-status))
@@ -683,3 +698,88 @@
             (with-open [browser (.launch engine)
                         page (.newPage browser)]
               (is (empty? (exercise-infinite-scroll-journey page base-url entries))))))))))
+
+;; --- Polish Inflection Guide and Overlay Browser Journey ---
+
+(defn- exercise-inflection-guide-and-reference-journey [page base-url]
+  (let [errors (atom [])]
+    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+    (.setDefaultTimeout page 15000)
+
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-results"))
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide")
+
+    (is (= "/inflections" (.getAttribute (.locator page "a[data-nav-link='inflections']") "href")))
+    (is (= 1 (.count (.locator page "[data-lemma-slug='być'] a[data-inflection-class-link='true'][data-inflection-class='verb-irregular-byc']"))))
+    (is (= 2 (.count (.locator page "[data-lemma-slug='jeden'] a[data-inflection-class-link='true']"))))
+    (is (= 2 (.count (.locator page "[data-lemma-slug='polski'] a[data-inflection-class-link='true'][data-inflection-class='adj-velar']"))))
+    (is (= 1 (.count (.locator page "[data-lemma-slug='kakao'] span[data-inflection-invariable='true']"))))
+    (is (= 0 (.count (.locator page "[data-lemma-slug='kakao'] a[data-inflection-class-link='true']"))))
+    (is (= 0 (.count (.locator page "[data-lemma-slug='w'] [data-inflection-class-link], [data-lemma-slug='w'] [data-inflection-invariable]"))))
+    (is (= 0 (.count (.locator page "[data-lemma-slug='jak'] [data-inflection-class-link], [data-lemma-slug='jak'] [data-inflection-invariable]"))))
+
+    (.scrollIntoViewIfNeeded (.locator page "[data-lemma-slug='pies']"))
+    (let [scroll-before (.evaluate page "() => window.scrollY")]
+      (.click (.locator page "[data-lemma-slug='pies'] a[data-inflection-class-link='true']"))
+      (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+      (is (= "nouns" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
+      (is (= "noun-masc-animate" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
+      (is (= "true" (.getAttribute (.locator page "#inflection-guide-modal [data-inflection-section='noun-masc-animate']") "data-inflection-highlighted")))
+      (is (= "/inflections?tab=nouns&class=noun-masc-animate"
+             (.getAttribute (.locator page "#inflection-overlay-expand-link") "href")))
+
+      (.click (.locator page "#inflection-guide-modal [data-inflection-clear-highlight]"))
+      (.waitForFunction page "() => !document.getElementById('inflection-guide-modal')?.hasAttribute('data-active-highlight')")
+      (is (= "/inflections?tab=nouns"
+             (.getAttribute (.locator page "#inflection-overlay-expand-link") "href")))
+
+      (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
+      (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
+      (is (< (Math/abs (- (double (.evaluate page "() => window.scrollY")) (double scroll-before))) 40)))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "bać")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='bać']"))
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide")
+    (is (str/includes? (.textContent (.locator page "[data-lemma-morphology='true'] [data-principal-parts='true']"))
+                       "boję się, boisz się"))
+    (is (str/includes? (.textContent (.locator page "[data-lemma-morphology='true'] [data-principal-parts='true']"))
+                       "imp. bój się"))
+    (is (str/includes? (.textContent (.locator page "[data-lemma-morphology='true'] [data-inflection-note='true']"))
+                       "boj-/bo-"))
+    (is (not (str/includes? (.textContent (.locator page "#lemma-grammar")) "boj-/bo-")))
+
+    (.click (.locator page "[data-lemma-morphology='true'] a[data-inflection-class-link='true']"))
+    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+    (is (= "verbs" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
+    (is (= "verb-conj-2" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
+    (.click (.locator page "#inflection-overlay-expand-link"))
+    (.waitFor (.locator page "#inflection-guide-standalone"))
+    (.waitForFunction page "() => document.getElementById('inflection-guide-standalone')?.dataset.activeHighlight === 'verb-conj-2'")
+    (is (str/includes? (.url page) "/inflections?tab=verbs&class=verb-conj-2"))
+    (is (= "true" (.getAttribute (.locator page "#inflection-guide-standalone [data-inflection-section='verb-conj-2']") "data-inflection-highlighted")))
+
+    (.click (.locator page "#inflection-guide-standalone [data-inflection-clear-highlight]"))
+    (.waitForFunction page "() => !document.getElementById('inflection-guide-standalone')?.hasAttribute('data-active-highlight')")
+    (is (str/ends-with? (.url page) "/inflections?tab=verbs"))
+
+    (.evaluate page "() => { const t = document.getElementById('inflection-guide-tabs'); t.shadowRoot.getElementById('tab-1').click(); }")
+    (.waitForFunction page "() => window.location.search === '?tab=adjectives'")
+    (is (.isVisible (.locator page "[data-inflection-tab-panel='adjectives']")))
+
+    (.navigate page (str base-url "/inflections?tab=unknown&class=not-a-class"))
+    (.waitFor (.locator page "#inflection-guide-standalone"))
+    (.waitFor (.locator page "#inflection-guide-notice"))
+    (is (str/includes? (.textContent (.locator page "#inflection-guide-notice")) "not-a-class"))
+    (is (= "nouns" (.getAttribute (.locator page "#inflection-guide-standalone") "data-inflection-active-tab")))
+    @errors))
+
+(deftest inflection-guide-and-reference-overlay-journey
+  (with-running-app
+    (fn [{:keys [base-url]}]
+      (with-open [playwright (Playwright/create)]
+        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
+          (testing (.name engine)
+            (with-open [browser (.launch engine)
+                        page (.newPage browser)]
+              (is (empty? (exercise-inflection-guide-and-reference-journey page base-url))))))))))

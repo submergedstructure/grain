@@ -126,7 +126,66 @@
    "sb-toggle.lemma-autoplay-toggle { "
    "--sb-brand: #9b2226; --sb-brand-light: #9b2226; --sb-border-strong: #c8c3b6; "
    "--sb-toggle-knob: #ffffff; --sb-notch: 0; font-size: 0.84rem; color: #5a606c; }"
-   "sb-toggle.lemma-autoplay-toggle::part(label) { font-weight: 500; color: #5a606c; }"))
+   "sb-toggle.lemma-autoplay-toggle::part(label) { font-weight: 500; color: #5a606c; }"
+   "sb-modal.inflection-modal { "
+   "--sb-surface-raised: #ffffff; --sb-border: #e4e1d8; --sb-text-1: #1d1f23; "
+   "--sb-text-2: #5a606c; --sb-surface-overlay: rgb(29 31 35 / 0.45); "
+   "--sb-brand: #9b2226; --sb-radius: 0.75rem; }"
+   "sb-modal.inflection-modal::part(panel) { inline-size: min(58rem, 100vw - 2rem); max-block-size: 88vh; }"
+   "sb-modal.inflection-modal::part(body) { max-block-size: 72vh; overflow-y: auto; color: #1d1f23; }"
+   "sb-tabs.inflection-tabs { "
+   "--sb-surface-inset: #f1efe8; --sb-border: #e4e1d8; --sb-text-1: #1d1f23; "
+   "--sb-text-2: #5a606c; --sb-brand-light: #9b2226; --sb-bg: #ffffff; "
+   "--sb-control-radius: 0.45rem; --sb-focus-ring: 0 0 0 2px #faf9f6, 0 0 0 4px #9b2226; }"
+   ".inflection-class-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.14rem 0.6rem; "
+   "border-radius: 999px; font-size: 0.79rem; font-weight: 600; text-decoration: none; "
+   "background: #fdf2f2; color: #9b2226; border: 1px solid #ecc6c7; transition: background-color 120ms ease, border-color 120ms ease; }"
+   ".inflection-class-badge:hover { background: #fbe3e4; border-color: #9b2226; }"
+   ".inflection-class-badge:focus-visible { outline: 2px solid #9b2226; outline-offset: 2px; }"
+   ".inflection-class-badge-compact { font-size: 0.76rem; padding: 0.1rem 0.52rem; }"
+   ".inflection-invariable-badge { border: 1px solid #dfd9cc; }"
+   ".lemma-morphology-strip { margin-top: 0.5rem; padding: 0.6rem 0.8rem; border-radius: 0.55rem; "
+   "background: #faf9f6; border: 1px solid #e4e1d8; display: flex; flex-direction: column; gap: 0.35rem; }"
+   ".inflection-meta-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
+   ".inflection-principal-parts { font-size: 0.92rem; color: #1d1f23; font-weight: 600; }"
+   ".inflection-principal-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: #5a606c; font-weight: 600; margin-right: 0.3rem; }"
+   ".inflection-note { margin: 0; font-size: 0.88rem; color: #5a606c; line-height: 1.45; }"
+   ".inflect-highlight-banner { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; "
+   "margin: 0 0 0.85rem; padding: 0.6rem 0.85rem; border-radius: 0.55rem; background: #fdf2f2; border: 1px solid #e6b3b5; }"
+   ".inflect-highlight-banner[hidden] { display: none; }"
+   ".inflect-highlight-banner-copy { margin: 0; font-size: 0.9rem; color: #6e1518; font-weight: 600; }"
+   ".inflect-notice { margin: 0 0 0.9rem; padding: 0.65rem 0.85rem; border-radius: 0.55rem; "
+   "background: #fff8eb; border: 1px solid #e6b85c; color: #1d1f23; font-size: 0.9rem; }"
+   ".inflect-notice[hidden] { display: none; }"
+   ".inflect-tab-intro { margin: 0 0 0.75rem; color: #5a606c; font-size: 0.92rem; }"
+   ".inflect-helper-box { margin: 0 0 0.9rem; padding: 0.7rem 0.9rem; border-radius: 0.55rem; "
+   "background: #faf9f6; border: 1px solid #e4e1d8; font-size: 0.88rem; color: #1d1f23; }"
+   ".inflect-helper-box strong { color: #1d1f23; }"
+   ".inflect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 0.85rem; }"
+   ".inflect-stack { display: flex; flex-direction: column; gap: 0.85rem; }"
+   ".inflect-card { background: #ffffff; border: 1px solid #e4e1d8; border-radius: 0.65rem; padding: 0.85rem 0.95rem; "
+   "transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease; }"
+   ".inflect-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem; }"
+   ".inflect-card h3 { margin: 0; font-size: 0.98rem; color: #1d1f23; }"
+   ".inflect-exemplar { font-size: 0.82rem; color: #5a606c; font-weight: 500; }"
+   ".inflect-card[data-inflection-highlighted='true'], tr[data-inflection-highlighted='true'], tbody[data-inflection-highlighted='true'] { "
+   "background: #fff6f6; }"
+   ".inflect-card[data-inflection-highlighted='true'] { border: 2px solid #9b2226; box-shadow: 0 0 0 3px rgb(155 34 38 / 0.14); }"
+   "tr[data-inflection-highlighted='true'] td, tr[data-inflection-highlighted='true'] th, "
+   "tbody[data-inflection-highlighted='true'] td, tbody[data-inflection-highlighted='true'] th { "
+   "background: #fff3f3; border-color: #e6b3b5; }"
+   ".inflect-stem-chip[data-adj-stem-highlighted='true'] { background: #fdf2f2; color: #9b2226; border-radius: 0.25rem; padding: 0.05rem 0.25rem; font-weight: 700; }"
+   ".inflect-table-wrap { overflow-x: auto; }"
+   ".inflect-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }"
+   ".inflect-table th, .inflect-table td { text-align: left; padding: 0.32rem 0.45rem; border-bottom: 1px solid #edeae2; vertical-align: top; }"
+   ".inflect-table th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: #5a606c; font-weight: 600; }"
+   ".inflect-table tr:last-child td, .inflect-table tr:last-child th { border-bottom: none; }"
+   ".inflect-case { font-weight: 600; color: #5a606c; white-space: nowrap; }"
+   ".inflect-end { font-weight: 700; color: #9b2226; }"
+   ".inflect-card-note { margin: 0.45rem 0 0; font-size: 0.82rem; color: #5a606c; line-height: 1.42; }"
+   ".inflect-sub-card { margin-top: 0.65rem; padding: 0.65rem 0.75rem; border-radius: 0.55rem; background: #faf9f6; border: 1px solid #e4e1d8; }"
+   ".inflect-sub-card[data-inflection-highlighted='true'] { border: 2px solid #9b2226; background: #fff6f6; box-shadow: 0 0 0 3px rgb(155 34 38 / 0.12); }"
+   ".inflect-overlay-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; }"))
 
 (def ^:private page-css
   (str
@@ -345,7 +404,12 @@
      (cond-> {:href (ui/href :lemma/catalogue-page {})
               :data-nav-link "reference"}
        (= :reference active) (assoc :aria-current "page"))
-     "Lemma Reference"]]
+     "Lemma Reference"]
+    [:a.app-nav-link
+     (cond-> {:href (ui/href :lemma/inflection-guide-page {})
+              :data-nav-link "inflections"}
+       (= :inflections active) (assoc :aria-current "page"))
+     "Inflection Guide"]]
    [:div.app-auth-controls
     (if-let [email (:email auth-claims)]
       (list
@@ -368,6 +432,745 @@
   [:span {:hidden true
           :aria-hidden "true"
           :data-init "window.__lemmaReferenceScrollInitialized || import('/assets/reference-scroll.js')"}])
+
+(defn- inflection-guide-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaInflectionGuideInitialized || import('/assets/inflection-guide.js')"}])
+
+;; --- Polish Inflection Badges & Five-Tab Guide ---
+
+(defn- inflection-class-badge
+  ([entry] (inflection-class-badge entry {}))
+  ([{:keys [class-key pos show-pos? label short-label tab-key tab-index linkable? href]}
+    {:keys [compact?]}]
+   (let [base-text (if compact? short-label label)
+         display-text (if (and show-pos? pos)
+                        (str (pos-label pos) ": " base-text)
+                        base-text)]
+     (if linkable?
+       [:a
+        {:href href
+         :class (if compact?
+                  "inflection-class-badge inflection-class-badge-compact"
+                  "inflection-class-badge")
+         :data-inflection-class-link "true"
+         :data-inflection-class class-key
+         :data-inflection-tab tab-key
+         :data-inflection-tab-index (str tab-index)
+         :data-inflection-label label
+         :title (str "Open Inflection Guide: " label)}
+        display-text]
+       [:span
+        {:class (if compact?
+                  "lemma-pill lemma-pill-muted inflection-invariable-badge inflection-class-badge-compact"
+                  "lemma-pill lemma-pill-muted inflection-invariable-badge")
+         :data-inflection-invariable "true"
+         :data-inflection-class class-key}
+        display-text]))))
+
+(defn- row-inflection-badges [inflection-classes]
+  (when (seq inflection-classes)
+    (for [entry inflection-classes]
+      (inflection-class-badge entry {:compact? true}))))
+
+(defn- lemma-morphology-strip [profile {:keys [surface-role]}]
+  (let [{:keys [classes principal-parts inflection-note has-inflection?]}
+        (logic/resolve-profile-inflections profile)]
+    (when has-inflection?
+      [:div.lemma-morphology-strip
+       {:data-lemma-morphology "true"
+        :data-morphology-role (name (or surface-role :profile))}
+       (when (or (seq classes) principal-parts)
+         [:div.inflection-meta-row
+          (for [entry classes]
+            (inflection-class-badge entry {}))
+          (when principal-parts
+            [:span.inflection-principal-parts {:data-principal-parts "true"}
+             [:span.inflection-principal-label "Principal parts:"]
+             (:text principal-parts)])])
+       (when inflection-note
+         [:p.inflection-note {:data-inflection-note "true"}
+          inflection-note])])))
+
+(defn- inflect-form [stem ending]
+  [:span stem (when (seq ending) [:strong.inflect-end ending])])
+
+(defn- noun-subtype-card [{:keys [class-key title exemplar note rows]}]
+  [:article.inflect-card
+   {:data-inflection-section class-key
+    :data-inflection-label title}
+   [:div.inflect-card-head
+    [:h3 title]
+    [:span.inflect-exemplar (str "e.g. " exemplar)]]
+   [:div.inflect-table-wrap
+    [:table.inflect-table
+     [:thead
+      [:tr
+       [:th "Case"]
+       [:th "Singular"]
+       [:th "Plural"]]]
+     [:tbody
+      (for [[case-label sg pl] rows]
+        [:tr
+         [:th.inflect-case {:scope "row"} case-label]
+         [:td sg]
+         [:td pl]])]]]
+   (when (seq note)
+     [:p.inflect-card-note note])])
+
+(defn- nouns-tab-panel []
+  [:div {:slot "nouns" :data-inflection-tab-panel "nouns"}
+   [:p.inflect-tab-intro
+    "Polish nouns decline across 7 cases according to grammatical gender and stem ending. Bolded endings sit on familiar everyday exemplars."]
+   [:div.inflect-helper-box
+    [:strong "Common stem alternations: "]
+    "ó ↔ o (stół → stołu), ą ↔ ę (mąż → męża), fleeting e (pies → psa, okno → okien), and palatalizations before -e/-i (k→c, g→dz, ch→sz, t→ci, d→dzi, ł→l, r→rz)."]
+   [:div.inflect-grid
+    (noun-subtype-card
+     {:class-key "noun-masc-personal"
+      :title "Masc. personal (standard)"
+      :exemplar "student, pan, brat"
+      :note "Acc sg = Gen sg (-a); Acc pl = Gen pl (-ów/-i/-y). Nom pl softens hard stems (-i/-y) or takes -owie (panowie)."
+      :rows [["Nom" (inflect-form "student" "") (inflect-form "studen" "ci")]
+             ["Gen" (inflect-form "student" "a") (inflect-form "student" "ów")]
+             ["Dat" (inflect-form "student" "owi") (inflect-form "student" "om")]
+             ["Acc" (inflect-form "student" "a") (inflect-form "student" "ów")]
+             ["Instr" (inflect-form "student" "em") (inflect-form "student" "ami")]
+             ["Loc" (inflect-form "studen" "cie") (inflect-form "student" "ach")]
+             ["Voc" (inflect-form "studen" "cie") (inflect-form "studen" "ci")]]})
+    (noun-subtype-card
+     {:class-key "noun-masc-personal-a"
+      :title "Masc. personal (-a)"
+      :exemplar "kolega, mężczyzna, dentysta"
+      :note "Singular follows feminine -a endings while adjectives remain masculine; plural switches to masculine personal (koledzy, mężczyźni)."
+      :rows [["Nom" (inflect-form "koleg" "a") (inflect-form "koledz" "y")]
+             ["Gen" (inflect-form "koleg" "i") (inflect-form "koleg" "ów")]
+             ["Dat" (inflect-form "koledz" "e") (inflect-form "koleg" "om")]
+             ["Acc" (inflect-form "koleg" "ę") (inflect-form "koleg" "ów")]
+             ["Instr" (inflect-form "koleg" "ą") (inflect-form "koleg" "ami")]
+             ["Loc" (inflect-form "koledz" "e") (inflect-form "koleg" "ach")]
+             ["Voc" (inflect-form "koleg" "o") (inflect-form "koledz" "y")]]})
+    (noun-subtype-card
+     {:class-key "noun-masc-animate"
+      :title "Masc. animate"
+      :exemplar "kot, pies"
+      :note "Acc sg = Gen sg (-a), while plural is non-masculine-personal so Acc pl = Nom pl (-y/-i/-e). Fleeting e drops in oblique forms (pies → psa)."
+      :rows [["Nom" (inflect-form "kot" "") (inflect-form "kot" "y")]
+             ["Gen" (inflect-form "kot" "a") (inflect-form "kot" "ów")]
+             ["Dat" (inflect-form "kot" "u") (inflect-form "kot" "om")]
+             ["Acc" (inflect-form "kot" "a") (inflect-form "kot" "y")]
+             ["Instr" (inflect-form "kot" "em") (inflect-form "kot" "ami")]
+             ["Loc" (inflect-form "ko" "cie") (inflect-form "kot" "ach")]
+             ["Voc" (inflect-form "ko" "cie") (inflect-form "kot" "y")]]})
+    (noun-subtype-card
+     {:class-key "noun-masc-inanimate"
+      :title "Masc. inanimate"
+      :exemplar "dom, stół, czas"
+      :note "Acc = Nom in both sg and pl. Gen sg takes -u (abstracts, substances, many places) or -a (tools, fruits, body parts); Loc sg takes -e (softening stem: na stole) or -u (velars/soft stems: w domu)."
+      :rows [["Nom" (inflect-form "dom" "") (inflect-form "dom" "y")]
+             ["Gen" (inflect-form "dom" "u") (inflect-form "dom" "ów")]
+             ["Dat" (inflect-form "dom" "owi") (inflect-form "dom" "om")]
+             ["Acc" (inflect-form "dom" "") (inflect-form "dom" "y")]
+             ["Instr" (inflect-form "dom" "em") (inflect-form "dom" "ami")]
+             ["Loc" (inflect-form "dom" "u") (inflect-form "dom" "ach")]
+             ["Voc" (inflect-form "dom" "u") (inflect-form "dom" "y")]]})
+    (noun-subtype-card
+     {:class-key "noun-fem-a"
+      :title "Fem. (-a)"
+      :exemplar "kobieta, muzyka, książka"
+      :note "Velar stems k/g take -i in Gen sg (muzyki) and soften k→c, g→dz in Dat/Loc sg (muzyce). Gen pl is usually zero-ending (kobiet, książek)."
+      :rows [["Nom" (inflect-form "kobiet" "a") (inflect-form "kobiet" "y")]
+             ["Gen" (inflect-form "kobiet" "y") (inflect-form "kobiet" "")]
+             ["Dat" (inflect-form "kobie" "cie") (inflect-form "kobiet" "om")]
+             ["Acc" (inflect-form "kobiet" "ę") (inflect-form "kobiet" "y")]
+             ["Instr" (inflect-form "kobiet" "ą") (inflect-form "kobiet" "ami")]
+             ["Loc" (inflect-form "kobie" "cie") (inflect-form "kobiet" "ach")]
+             ["Voc" (inflect-form "kobiet" "o") (inflect-form "kobiet" "y")]]})
+    (noun-subtype-card
+     {:class-key "noun-fem-i"
+      :title "Fem. (-i)"
+      :exemplar "pani, gospodyni"
+      :note "Unique feminine pattern where Acc sg ends in -ą (panią) while Nom, Gen, Dat, Loc, and Voc sg share -i."
+      :rows [["Nom" (inflect-form "pan" "i") (inflect-form "pani" "e")]
+             ["Gen" (inflect-form "pan" "i") (inflect-form "pań" "")]
+             ["Dat" (inflect-form "pan" "i") (inflect-form "pani" "om")]
+             ["Acc" (inflect-form "pani" "ą") (inflect-form "pani" "e")]
+             ["Instr" (inflect-form "pani" "ą") (inflect-form "pani" "ami")]
+             ["Loc" (inflect-form "pan" "i") (inflect-form "pani" "ach")]
+             ["Voc" (inflect-form "pan" "i") (inflect-form "pani" "e")]]})
+    (noun-subtype-card
+     {:class-key "noun-fem-consonant"
+      :title "Fem. (consonant)"
+      :exemplar "noc, rzecz, miłość"
+      :note "Ends in a soft or historically soft consonant; Acc sg = Nom sg, and Gen/Dat/Loc/Voc sg share -y or -i."
+      :rows [["Nom" (inflect-form "noc" "") (inflect-form "noc" "e")]
+             ["Gen" (inflect-form "noc" "y") (inflect-form "noc" "y")]
+             ["Dat" (inflect-form "noc" "y") (inflect-form "noc" "om")]
+             ["Acc" (inflect-form "noc" "") (inflect-form "noc" "e")]
+             ["Instr" (inflect-form "noc" "ą") (inflect-form "noc" "ami")]
+             ["Loc" (inflect-form "noc" "y") (inflect-form "noc" "ach")]
+             ["Voc" (inflect-form "noc" "y") (inflect-form "noc" "e")]]})
+    (noun-subtype-card
+     {:class-key "noun-neut-o-e"
+      :title "Neut. (-o / -e)"
+      :exemplar "okno, morze, mieszkanie"
+      :note "Acc = Nom in both sg and pl; Nom/Acc pl ends in -a. Gen pl is usually zero-ending, inserting fleeting e to break clusters (okno → okien)."
+      :rows [["Nom/Acc" (inflect-form "okn" "o") (inflect-form "okn" "a")]
+             ["Gen" (inflect-form "okn" "a") (inflect-form "okien" "")]
+             ["Dat" (inflect-form "okn" "u") (inflect-form "okn" "om")]
+             ["Instr" (inflect-form "okn" "em") (inflect-form "okn" "ami")]
+             ["Loc" (inflect-form "okni" "e") (inflect-form "okn" "ach")]
+             ["Voc" (inflect-form "okn" "o") (inflect-form "okn" "a")]]})
+    (noun-subtype-card
+     {:class-key "noun-neut-e-nasal"
+      :title "Neut. (-ę)"
+      :exemplar "imię, zwierzę"
+      :note "Expands the stem with -en- (imię → imienia / imiona) or -ęt- (zwierzę → zwierzęcia / zwierzęta, gen pl zwierząt)."
+      :rows [["Nom/Acc" (inflect-form "imi" "ę") (inflect-form "imion" "a")]
+             ["Gen" (inflect-form "imieni" "a") (inflect-form "imion" "")]
+             ["Dat" (inflect-form "imieni" "u") (inflect-form "imion" "om")]
+             ["Instr" (inflect-form "imieni" "em") (inflect-form "imion" "ami")]
+             ["Loc" (inflect-form "imieni" "u") (inflect-form "imion" "ach")]
+             ["Voc" (inflect-form "imi" "ę") (inflect-form "imion" "a")]]})
+    (noun-subtype-card
+     {:class-key "noun-neut-um"
+      :title "Neut. (-um)"
+      :exemplar "muzeum, centrum"
+      :note "Invariable across all singular cases while modifying adjectives still decline (w nowym centrum); plural declines regularly (centra, centrów)."
+      :rows [["Nom/Acc" (inflect-form "muze" "um") (inflect-form "muze" "a")]
+             ["Gen" (inflect-form "muze" "um") (inflect-form "muze" "ów")]
+             ["Dat" (inflect-form "muze" "um") (inflect-form "muze" "om")]
+             ["Instr" (inflect-form "muze" "um") (inflect-form "muze" "ami")]
+             ["Loc" (inflect-form "muze" "um") (inflect-form "muze" "ach")]
+             ["Voc" (inflect-form "muze" "um") (inflect-form "muze" "a")]]})
+    (noun-subtype-card
+     {:class-key "noun-plural-only"
+      :title "Plural-only (plurale tantum)"
+      :exemplar "drzwi, okulary, spodnie"
+      :note "No singular form; always pairs with plural verbs (drzwi są) and non-masculine-personal plural adjectives (otwarte drzwi). Count with collective numerals (dwoje drzwi)."
+      :rows [["Nom/Acc" "—" (inflect-form "drzw" "i")]
+             ["Gen" "—" (inflect-form "drzw" "i")]
+             ["Dat" "—" (inflect-form "drzwi" "om")]
+             ["Instr" "—" (inflect-form "drzwi" "ami")]
+             ["Loc" "—" (inflect-form "drzwi" "ach")]
+             ["Voc" "—" (inflect-form "drzw" "i")]]})]
+   [:div.inflect-helper-box {:style "margin-top: 0.9rem; margin-bottom: 0;"}
+    [:strong "Adjectival nouns "]
+    "(such as " [:em "polski"] " 'Polish language', " [:em "znajomy"] " 'acquaintance', " [:em "złoty"] " 'zloty') decline identically to adjectives. "
+    [:a.lemma-connection-link
+     {:href (logic/inflection-guide-href :adjectives)
+      :data-inflection-switch-tab "adjectives"}
+     "Jump to Adjectives tab →"]]])
+
+(defn- adj-cell [hard velar soft]
+  [:span
+   [:span.inflect-stem-chip {:data-adj-stem "hard"} hard]
+   " · "
+   [:span.inflect-stem-chip {:data-adj-stem "velar"} velar]
+   " · "
+   [:span.inflect-stem-chip {:data-adj-stem "soft"} soft]])
+
+(defn- adjectives-tab-panel []
+  [:div {:slot "adjectives" :data-inflection-tab-panel "adjectives"}
+   [:p.inflect-tab-intro
+    "One unified 7-case paradigm governs Polish adjectives, ordinal numerals (pierwszy, drugi, trzeci), and adjectival nouns (polski, znajomy). Stems differ only in -y vs -i spelling and masculine personal plural softening."]
+   [:div.inflect-grid {:style "margin-bottom: 0.9rem;"}
+    [:article.inflect-card {:data-inflection-section "adj-hard" :data-inflection-label "Adj. hard stem (-y)"}
+     [:div.inflect-card-head
+      [:h3 "Hard stem (-y)"]
+      [:span.inflect-exemplar "e.g. nowy, żółty, pierwszy"]]
+     [:p.inflect-card-note "Takes -y/-ym/-ych; softens stem in masc personal plural (t→ci, d→dzi, ł→li, r→rzy, s→si, n→ni: żółty → żółci, nowy → nowi)."]]
+    [:article.inflect-card {:data-inflection-section "adj-velar" :data-inflection-label "Adj. velar stem (-ki / -gi)"}
+     [:div.inflect-card-head
+      [:h3 "Velar stem (-ki / -gi)"]
+      [:span.inflect-exemplar "e.g. polski, długi, drugi"]]
+     [:p.inflect-card-note "Spells -i/-im/-ich/-ie after k/g (polski, polskie, polskiego); shifts k→c, g→dz in masc personal plural (polscy, drodzy)."]]
+    [:article.inflect-card {:data-inflection-section "adj-soft" :data-inflection-label "Adj. soft stem (-i)"}
+     [:div.inflect-card-head
+      [:h3 "Soft stem (-i)"]
+      [:span.inflect-exemplar "e.g. tani, ostatni, trzeci"]]
+     [:p.inflect-card-note "Keeps soft i before every ending (tani, tania, tanie, taniego, tanim); masc personal plural stays -i (tani, ostatni)."]]]
+   [:article.inflect-card
+    [:div.inflect-card-head
+     [:h3 "Unified 7-case adjective declension"]
+     [:span.inflect-exemplar "Hard (nowy) · Velar (polski) · Soft (tani)"]]
+    [:div.inflect-table-wrap
+     [:table.inflect-table
+      [:thead
+       [:tr
+        [:th "Case"]
+        [:th "Masc sg"]
+        [:th "Fem sg"]
+        [:th "Neut sg"]
+        [:th "Masc pers pl"]
+        [:th "Other pl"]]]
+      [:tbody
+       [:tr
+        [:th.inflect-case {:scope "row"} "Nom"]
+        [:td (adj-cell (inflect-form "now" "y") (inflect-form "polsk" "i") (inflect-form "tan" "i"))]
+        [:td (adj-cell (inflect-form "now" "a") (inflect-form "polsk" "a") (inflect-form "tani" "a"))]
+        [:td (adj-cell (inflect-form "now" "e") (inflect-form "polski" "e") (inflect-form "tani" "e"))]
+        [:td (adj-cell (inflect-form "now" "i") (inflect-form "polsc" "y") (inflect-form "tan" "i"))]
+        [:td (adj-cell (inflect-form "now" "e") (inflect-form "polski" "e") (inflect-form "tani" "e"))]]
+       [:tr
+        [:th.inflect-case {:scope "row"} "Gen"]
+        [:td (adj-cell (inflect-form "now" "ego") (inflect-form "polski" "ego") (inflect-form "tani" "ego"))]
+        [:td (adj-cell (inflect-form "now" "ej") (inflect-form "polski" "ej") (inflect-form "tani" "ej"))]
+        [:td (adj-cell (inflect-form "now" "ego") (inflect-form "polski" "ego") (inflect-form "tani" "ego"))]
+        [:td (adj-cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]
+        [:td (adj-cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]]
+       [:tr
+        [:th.inflect-case {:scope "row"} "Dat"]
+        [:td (adj-cell (inflect-form "now" "emu") (inflect-form "polski" "emu") (inflect-form "tani" "emu"))]
+        [:td (adj-cell (inflect-form "now" "ej") (inflect-form "polski" "ej") (inflect-form "tani" "ej"))]
+        [:td (adj-cell (inflect-form "now" "emu") (inflect-form "polski" "emu") (inflect-form "tani" "emu"))]
+        [:td (adj-cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
+        [:td (adj-cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]]
+       [:tr
+        [:th.inflect-case {:scope "row"} "Acc"]
+        [:td "Anim = Gen · Inan = Nom"]
+        [:td (adj-cell (inflect-form "now" "ą") (inflect-form "polsk" "ą") (inflect-form "tani" "ą"))]
+        [:td "= Nom"]
+        [:td "= Gen"]
+        [:td "= Nom"]]
+       [:tr
+        [:th.inflect-case {:scope "row"} "Instr"]
+        [:td (adj-cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
+        [:td (adj-cell (inflect-form "now" "ą") (inflect-form "polsk" "ą") (inflect-form "tani" "ą"))]
+        [:td (adj-cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
+        [:td (adj-cell (inflect-form "now" "ymi") (inflect-form "polsk" "imi") (inflect-form "tan" "imi"))]
+        [:td (adj-cell (inflect-form "now" "ymi") (inflect-form "polsk" "imi") (inflect-form "tan" "imi"))]]
+       [:tr
+        [:th.inflect-case {:scope "row"} "Loc"]
+        [:td (adj-cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
+        [:td (adj-cell (inflect-form "now" "ej") (inflect-form "polski" "ej") (inflect-form "tani" "ej"))]
+        [:td (adj-cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
+        [:td (adj-cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]
+        [:td (adj-cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]]
+       [:tr
+        [:th.inflect-case {:scope "row"} "Voc"]
+        [:td "= Nom"]
+        [:td "= Nom"]
+        [:td "= Nom"]
+        [:td "= Nom"]
+        [:td "= Nom"]]]]]]])
+
+(defn- pronouns-tab-panel []
+  [:div {:slot "pronouns" :data-inflection-tab-panel "pronouns"}
+   [:p.inflect-tab-intro
+    "Polish pronouns split into six practical families. Watch for short mid-sentence enclitic forms (go, mu, ci, cię) and n- forms after prepositions (bez niego, z nią)."]
+   [:div.inflect-stack
+    [:article.inflect-card {:data-inflection-section "pron-personal" :data-inflection-label "Pronoun: personal"}
+     [:div.inflect-card-head
+      [:h3 "Personal pronouns"]
+      [:span.inflect-exemplar "ja, ty, on/ona/ono, my, wy, oni/one"]]
+     [:div.inflect-table-wrap
+      [:table.inflect-table
+       [:thead
+        [:tr
+         [:th "Nom"]
+         [:th "Gen"]
+         [:th "Dat"]
+         [:th "Acc"]
+         [:th "Instr"]
+         [:th "Loc"]]]
+       [:tbody {:data-inflection-section "pron-personal-ja-ty" :data-inflection-label "Pronoun: personal (ja / ty)"}
+        [:tr
+         [:th.inflect-case {:scope "row"} "ja"]
+         [:td "mnie"]
+         [:td "mnie / " [:strong.inflect-end "mi"]]
+         [:td "mnie"]
+         [:td "mn" [:strong.inflect-end "ą"]]
+         [:td "mnie"]]
+        [:tr
+         [:th.inflect-case {:scope "row"} "ty"]
+         [:td "ciebie / " [:strong.inflect-end "cię"]]
+         [:td "tobie / " [:strong.inflect-end "ci"]]
+         [:td "ciebie / " [:strong.inflect-end "cię"]]
+         [:td "tob" [:strong.inflect-end "ą"]]
+         [:td "tobie"]]]
+       [:tbody {:data-inflection-section "pron-personal-on-ona-ono" :data-inflection-label "Pronoun: personal (on / ona / ono)"}
+        [:tr
+         [:th.inflect-case {:scope "row"} "on"]
+         [:td "jego / " [:strong.inflect-end "go"] " / " [:strong.inflect-end "niego"]]
+         [:td "jemu / " [:strong.inflect-end "mu"] " / " [:strong.inflect-end "niemu"]]
+         [:td "jego / " [:strong.inflect-end "go"] " / " [:strong.inflect-end "niego"]]
+         [:td [:strong.inflect-end "nim"]]
+         [:td [:strong.inflect-end "nim"]]]
+        [:tr
+         [:th.inflect-case {:scope "row"} "ona"]
+         [:td "jej / " [:strong.inflect-end "niej"]]
+         [:td "jej / " [:strong.inflect-end "niej"]]
+         [:td "ją / " [:strong.inflect-end "nią"]]
+         [:td [:strong.inflect-end "nią"]]
+         [:td [:strong.inflect-end "niej"]]]
+        [:tr
+         [:th.inflect-case {:scope "row"} "ono"]
+         [:td "jego / " [:strong.inflect-end "go"] " / " [:strong.inflect-end "niego"]]
+         [:td "jemu / " [:strong.inflect-end "mu"] " / " [:strong.inflect-end "niemu"]]
+         [:td "je / " [:strong.inflect-end "nie"]]
+         [:td [:strong.inflect-end "nim"]]
+         [:td [:strong.inflect-end "nim"]]]]
+       [:tbody {:data-inflection-section "pron-personal-pl" :data-inflection-label "Pronoun: personal (my / wy / oni / one)"}
+        [:tr
+         [:th.inflect-case {:scope "row"} "my"]
+         [:td "nas"]
+         [:td "nam"]
+         [:td "nas"]
+         [:td "nami"]
+         [:td "nas"]]
+        [:tr
+         [:th.inflect-case {:scope "row"} "wy"]
+         [:td "was"]
+         [:td "wam"]
+         [:td "was"]
+         [:td "wami"]
+         [:td "was"]]
+        [:tr
+         [:th.inflect-case {:scope "row"} "oni / one"]
+         [:td "ich / " [:strong.inflect-end "nich"]]
+         [:td "im / " [:strong.inflect-end "nim"]]
+         [:td "ich (m.p.) · je / " [:strong.inflect-end "nich / nie"]]
+         [:td [:strong.inflect-end "nimi"]]
+         [:td [:strong.inflect-end "nich"]]]]]]
+     [:p.inflect-card-note
+      "Short forms (mi, ci, cię, go, mu) appear unstressed mid-sentence; long forms begin sentences or add contrast; n- forms follow prepositions (dla niego, o niej, z nimi)."]]
+
+    [:div.inflect-grid
+     [:article.inflect-card {:data-inflection-section "pron-reflexive" :data-inflection-label "Pronoun: reflexive (się / siebie)"}
+      [:div.inflect-card-head
+       [:h3 "Reflexive (się / siebie)"]
+       [:span.inflect-exemplar "all persons & numbers"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "— (never subject)"]]
+        [:tr [:th.inflect-case {:scope "row"} "Gen / Acc"] [:td "siebie / " [:strong.inflect-end "się"]]]
+        [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "sobi" [:strong.inflect-end "e"]]]
+        [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "sob" [:strong.inflect-end "ą"]]]
+        [:tr [:th.inflect-case {:scope "row"} "Loc"] [:td "sobi" [:strong.inflect-end "e"]]]]]
+      [:p.inflect-card-note "Use siebie after prepositions or for emphasis (dla siebie); się never starts a sentence."]]
+
+     [:article.inflect-card {:data-inflection-section "pron-possessive" :data-inflection-label "Pronoun: possessive"}
+      [:div.inflect-card-head
+       [:h3 "Possessive pronouns"]
+       [:span.inflect-exemplar "mój, twój, swój, nasz, wasz"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "Nom sg"] [:td (inflect-form "mój" "") " · " (inflect-form "moj" "a") " · " (inflect-form "moj" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} "Nom pl"] [:td (inflect-form "mo" "i") " (m.p.) · " (inflect-form "moj" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} "Gen sg"] [:td (inflect-form "moj" "ego") " (m/n) · " (inflect-form "moj" "ej") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} "Instr/Loc sg"] [:td (inflect-form "mo" "im") " (m/n) · " (inflect-form "moj" "ą / ej") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} "Gen/Loc pl"] [:td (inflect-form "mo" "ich") " · Dat " (inflect-form "mo" "im")]]]]
+      [:p.inflect-card-note "mój/twój/swój shift ó → o in inflected forms; jego, jej, ich are invariable. Use swój when the owner is the sentence subject."]]
+
+     [:article.inflect-card {:data-inflection-section "pron-demonstrative" :data-inflection-label "Pronoun: demonstrative"}
+      [:div.inflect-card-head
+       [:h3 "Demonstrative pronouns"]
+       [:span.inflect-exemplar "ten, tamten, taki"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "Nom sg"] [:td (inflect-form "t" "en") " · " (inflect-form "t" "a") " · " (inflect-form "t" "o")]]
+        [:tr [:th.inflect-case {:scope "row"} "Nom pl"] [:td [:strong.inflect-end "ci"] " (m.p.) · " (inflect-form "t" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} "Gen sg"] [:td (inflect-form "t" "ego") " (m/n) · " (inflect-form "t" "ej") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} "Acc sg (f)"] [:td (inflect-form "t" "ę") " (formal) · Instr " (inflect-form "t" "ą")]]
+        [:tr [:th.inflect-case {:scope "row"} "Instr/Loc sg"] [:td (inflect-form "t" "ym") " (m/n) · Pl Gen/Loc " (inflect-form "t" "ych")]]]]
+      [:p.inflect-card-note "Follows adjective endings except masc nom ten, neut to, fem acc tę, and masc personal pl ci."]]
+
+     [:article.inflect-card {:data-inflection-section "pron-interrogative-relative" :data-inflection-label "Pronoun: interrogative / relative"}
+      [:div.inflect-card-head
+       [:h3 "Interrogative & relative"]
+       [:span.inflect-exemplar "kto, co, który, jaki, czyj"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "kto"] [:td "kto · " (inflect-form "k" "ogo") " · " (inflect-form "k" "omu") " · " (inflect-form "k" "im")]]
+        [:tr [:th.inflect-case {:scope "row"} "co"] [:td "co · " (inflect-form "cz" "ego") " · " (inflect-form "cz" "emu") " · " (inflect-form "cz" "ym")]]
+        [:tr [:th.inflect-case {:scope "row"} "który / jaki"] [:td "Decline like Adjectives (hard / velar)"]]]]
+      [:p.inflect-card-note "kto takes masculine singular verbs (Kto przyszedł?); co takes neuter singular (Co się stało?)."]]
+
+     [:article.inflect-card {:data-inflection-section "pron-indefinite-negative" :data-inflection-label "Pronoun: indefinite / negative"}
+      [:div.inflect-card-head
+       [:h3 "Indefinite & negative"]
+       [:span.inflect-exemplar "ktoś, coś, nikt, nic, wszystko, żaden"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "ktoś / coś"] [:td (inflect-form "kogo" "ś") ", " (inflect-form "komu" "ś") " · " (inflect-form "czego" "ś") ", " (inflect-form "czym" "ś")]]
+        [:tr [:th.inflect-case {:scope "row"} "nikt / nic"] [:td "ni" (inflect-form "k" "ogo") ", ni" (inflect-form "k" "im") " · ni" (inflect-form "cz" "ego") ", ni" (inflect-form "cz" "ym")]]
+        [:tr [:th.inflect-case {:scope "row"} "wszystko / żaden"] [:td "wszystk" [:strong.inflect-end "o"] " / wszysc" [:strong.inflect-end "y"] " · żad" [:strong.inflect-end "en/na/ne"]]]]]
+      [:p.inflect-card-note "Negative pronouns require double negation with nie before the verb (Nikogo nie widzę, Nic nie wiem)."]]]]])
+
+(defn- numerals-tab-panel []
+  [:div {:slot "numerals" :data-inflection-tab-panel "numerals"}
+   [:p.inflect-tab-intro
+    "Polish cardinal numerals govern different noun cases by number group: 1 agrees as singular, 2–4 take nominative plural, and 5+ govern genitive plural with a 3rd-person singular neuter verb."]
+   [:div.inflect-grid
+    [:article.inflect-card {:data-inflection-section "num-jeden" :data-inflection-label "Numeral: jeden (1)"}
+     [:div.inflect-card-head
+      [:h3 "jeden (1)"]
+      [:span.inflect-exemplar "jeden bilet, jedna kawa, jedno okno"]]
+     [:table.inflect-table
+      [:tbody
+       [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "jeden (m) · jedn" [:strong.inflect-end "a"] " (f) · jedn" [:strong.inflect-end "o"] " (n)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Gen"] [:td "jedn" [:strong.inflect-end "ego"] " (m/n) · jedn" [:strong.inflect-end "ej"] " (f)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "jedn" [:strong.inflect-end "emu"] " (m/n) · jedn" [:strong.inflect-end "ej"] " (f)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Acc"] [:td "jeden / jednego · jedn" [:strong.inflect-end "ą"] " (f) · jedn" [:strong.inflect-end "o"]]]
+       [:tr [:th.inflect-case {:scope "row"} "Instr / Loc"] [:td "jedn" [:strong.inflect-end "ym"] " (m/n) · jedn" [:strong.inflect-end "ą / ej"] " (f)"]]]]
+     [:p.inflect-card-note "Fleeting e drops in all oblique forms; plural jedni / jedne is used with plural-only nouns (jedne drzwi)."]]
+
+    [:article.inflect-card {:data-inflection-section "num-dwa" :data-inflection-label "Numeral: dwa / oba (2)"}
+     [:div.inflect-card-head
+      [:h3 "dwa / oba (2)"]
+      [:span.inflect-exemplar "dwa domy, dwie kawy, dwaj/dwóch braci"]]
+     [:table.inflect-table
+      [:tbody
+       [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "dw" [:strong.inflect-end "a"] " (m/n) · dwi" [:strong.inflect-end "e"] " (f) · dw" [:strong.inflect-end "aj / óch"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Gen / Loc"] [:td "dw" [:strong.inflect-end "óch"] " (dwu)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "dw" [:strong.inflect-end "óm"] " (dwu)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Acc"] [:td "dw" [:strong.inflect-end "a"] " / dwi" [:strong.inflect-end "e"] " · dw" [:strong.inflect-end "óch"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "dw" [:strong.inflect-end "oma"] " · dwi" [:strong.inflect-end "ema"] " (f)"]]]]
+     [:p.inflect-card-note "Pairs with nominative plural nouns (dwa domy, dwie książki); dwaj + Nom pl + plural verb, or dwóch + Gen pl + 3rd sg neuter verb."]]
+
+    [:article.inflect-card {:data-inflection-section "num-trzy-cztery" :data-inflection-label "Numeral: trzy / cztery (3–4)"}
+     [:div.inflect-card-head
+      [:h3 "trzy / cztery (3–4)"]
+      [:span.inflect-exemplar "trzy dni, cztery osoby"]]
+     [:table.inflect-table
+      [:tbody
+       [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "trzy / cztery · trz" [:strong.inflect-end "ej / ech"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Gen / Loc"] [:td "trz" [:strong.inflect-end "ech"] " · czter" [:strong.inflect-end "ech"]]]
+       [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "trz" [:strong.inflect-end "em"] " · czter" [:strong.inflect-end "em"]]]
+       [:tr [:th.inflect-case {:scope "row"} "Acc"] [:td "trzy / cztery · trz" [:strong.inflect-end "ech"] " / czter" [:strong.inflect-end "ech"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "trz" [:strong.inflect-end "ema"] " · czter" [:strong.inflect-end "ema"]]]]]
+     [:p.inflect-card-note "Same agreement rule as dwa: nominative plural for non-masc-personal; trzej/czterej or trzech/czterech for masc personal."]]
+
+    [:article.inflect-card {:data-inflection-section "num-piec-plus" :data-inflection-label "Numeral: pięć+ (5+)"}
+     [:div.inflect-card-head
+      [:h3 "pięć+ (5 and up)"]
+      [:span.inflect-exemplar "pięć, sześć, dziesięć, dwadzieścia"]]
+     [:table.inflect-table
+      [:tbody
+       [:tr [:th.inflect-case {:scope "row"} "Nom / Acc"] [:td "pięć · pięci" [:strong.inflect-end "u"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} "Gen / Dat / Loc"] [:td "pięci" [:strong.inflect-end "u"]]]
+       [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "pięci" [:strong.inflect-end "oma"] " / pięci" [:strong.inflect-end "u"]]]]]
+     [:p.inflect-card-note "Numbers 5–21 and compounds ending in 5–9/0 ALWAYS take genitive plural nouns and 3rd sg neuter verbs (Pięć osób przyszło)."]]
+
+    [:article.inflect-card {:data-inflection-section "num-sto-plus" :data-inflection-label "Numeral: sto / hundreds & thousands"}
+     [:div.inflect-card-head
+      [:h3 "sto / hundreds & thousands"]
+      [:span.inflect-exemplar "sto, dwieście, pięćset, tysiąc"]]
+     [:table.inflect-table
+      [:tbody
+       [:tr [:th.inflect-case {:scope "row"} "100"] [:td "st" [:strong.inflect-end "o"] " · st" [:strong.inflect-end "u"] " (obl.) · st" [:strong.inflect-end "oma"] " (instr)"]]
+       [:tr [:th.inflect-case {:scope "row"} "200–900"] [:td "dwieście (dwust" [:strong.inflect-end "u"] "), trzysta (trzyst" [:strong.inflect-end "u"] "), pięćset (pięciuset)"]]
+       [:tr [:th.inflect-case {:scope "row"} "1,000"] [:td "tysiąc · tysiąc" [:strong.inflect-end "a"] " · tysiąc" [:strong.inflect-end "e"] " · tysięc" [:strong.inflect-end "y"]]]]]
+     [:p.inflect-card-note "sto and hundreds take genitive plural nouns; tysiąc and milion decline like regular masculine inanimate nouns."]]]
+   [:div.inflect-helper-box {:style "margin-top: 0.9rem; margin-bottom: 0;"}
+    [:strong "Ordinal numerals "]
+    "(" [:em "pierwszy, drugi, trzeci, czwarty…"] ") decline like standard adjectives. "
+    [:a.lemma-connection-link
+     {:href (logic/inflection-guide-href :adjectives)
+      :data-inflection-switch-tab "adjectives"}
+     "Jump to Adjectives tab →"]]])
+
+(defn- verbs-tab-panel []
+  [:div {:slot "verbs" :data-inflection-tab-panel "verbs"}
+   [:p.inflect-tab-intro
+    "Polish verbs follow three classical Non-past conjugations (Present tense for imperfective verbs, Simple Future for perfective verbs), plus shared Past, Imperative, Compound Future, and Conditional rules."]
+   [:div.inflect-stack
+    [:div.inflect-grid
+     [:article.inflect-card {:data-inflection-section "verb-conj-1" :data-inflection-label "Verb Conj. I (-ę / -esz)"}
+      [:div.inflect-card-head
+       [:h3 "Conjugation I (-ę / -esz)"]
+       [:span.inflect-exemplar "e.g. pisać, brać, pracować"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "ja"] [:td (inflect-form "pisz" "ę") " · " (inflect-form "bior" "ę")]]
+        [:tr [:th.inflect-case {:scope "row"} "ty"] [:td (inflect-form "pisz" "esz") " · " (inflect-form "bierz" "esz")]]
+        [:tr [:th.inflect-case {:scope "row"} "on/ona/ono"] [:td (inflect-form "pisz" "e") " · " (inflect-form "bierz" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "pisz" "emy") " · " (inflect-form "bierz" "emy")]]
+        [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "pisz" "ecie") " · " (inflect-form "bierz" "ecie")]]
+        [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "pisz" "ą") " · " (inflect-form "bior" "ą")]]]]
+      [:p.inflect-card-note "Includes -ować → -uję verbs (pracować → pracuję). 1st sg & 3rd pl share the hard stem (biorę/biorą), while 2nd/3rd sg & 1st/2nd pl soften (bierzesz)."]]
+
+     [:article.inflect-card {:data-inflection-section "verb-conj-2" :data-inflection-label "Verb Conj. II (-ę / -isz, -ysz)"}
+      [:div.inflect-card-head
+       [:h3 "Conjugation II (-ę / -isz, -ysz)"]
+       [:span.inflect-exemplar "e.g. mówić, robić, uczyć"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "ja"] [:td (inflect-form "mówi" "ę") " · " (inflect-form "ucz" "ę")]]
+        [:tr [:th.inflect-case {:scope "row"} "ty"] [:td (inflect-form "mów" "isz") " · " (inflect-form "ucz" "ysz")]]
+        [:tr [:th.inflect-case {:scope "row"} "on/ona/ono"] [:td (inflect-form "mów" "i") " · " (inflect-form "ucz" "y")]]
+        [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "mów" "imy") " · " (inflect-form "ucz" "ymy")]]
+        [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "mów" "icie") " · " (inflect-form "ucz" "ycie")]]
+        [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "mówi" "ą") " · " (inflect-form "ucz" "ą")]]]]
+      [:p.inflect-card-note "Use -i- after soft consonants and -y- after cz, sz, ż, rz, dż. Consonant shifts can appear in 1st sg & 3rd pl (prosić → proszę / prosisz; widzieć → widzę / widzisz)."]]
+
+     [:article.inflect-card {:data-inflection-section "verb-conj-3-am" :data-inflection-label "Verb Conj. III (-am / -asz)"}
+      [:div.inflect-card-head
+       [:h3 "Conjugation III (-am / -asz)"]
+       [:span.inflect-exemplar "e.g. czytać, mieć, znać"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "ja"] [:td (inflect-form "czyt" "am")]]
+        [:tr [:th.inflect-case {:scope "row"} "ty"] [:td (inflect-form "czyt" "asz")]]
+        [:tr [:th.inflect-case {:scope "row"} "on/ona/ono"] [:td (inflect-form "czyt" "a")]]
+        [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "czyt" "amy")]]
+        [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "czyt" "acie")]]
+        [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "czyt" "ają")]]]]
+      [:p.inflect-card-note "Most regular Polish conjugation — no stem alternations across non-past forms."]
+      [:div.inflect-sub-card {:data-inflection-section "verb-conj-3-em" :data-inflection-label "Verb Conj. III (-em / -esz)"}
+       [:div.inflect-card-head
+        [:h3 "Subtype inside III: -em / -esz"]
+        [:span.inflect-exemplar "e.g. rozumieć, umieć"]]
+       [:table.inflect-table
+        [:tbody
+         [:tr [:th.inflect-case {:scope "row"} "sg"] [:td (inflect-form "rozumi" "em") " · " (inflect-form "rozumi" "esz") " · " (inflect-form "rozumi" "e")]]
+         [:tr [:th.inflect-case {:scope "row"} "pl"] [:td (inflect-form "rozumi" "emy") " · " (inflect-form "rozumi" "ecie") " · " (inflect-form "rozumi" "eją")]]]]
+       [:p.inflect-card-note "3rd pl ends in -eją (rozumieją, umieją), distinguishing regular Conj. III -em verbs from irregular wiedzieć (wiedzą) and jeść (jedzą)."]]]]
+
+    [:div.inflect-grid
+     [:article.inflect-card
+      [:div.inflect-card-head
+       [:h3 "Shared Past tense"]
+       [:span.inflect-exemplar "all conjugations"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "ja"] [:td (inflect-form "czyta" "łem") " (m) · " (inflect-form "czyta" "łam") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} "ty"] [:td (inflect-form "czyta" "łeś") " (m) · " (inflect-form "czyta" "łaś") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} "on/ona/ono"] [:td (inflect-form "czyta" "ł") " · " (inflect-form "czyta" "ła") " · " (inflect-form "czyta" "ło")]]
+        [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "czyta" "liśmy") " (m.p.) · " (inflect-form "czyta" "łyśmy")]]
+        [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "czyta" "liście") " (m.p.) · " (inflect-form "czyta" "łyście")]]
+        [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "czyta" "li") " (m.p.) · " (inflect-form "czyta" "ły")]]]]
+      [:p.inflect-card-note "Drop -ć from the infinitive and add -ł-/-l-. Watch e → a before ł (miał / mieli) and ó → o (mógł / mogła)."]]
+
+     [:article.inflect-card
+      [:div.inflect-card-head
+       [:h3 "Shared Imperative"]
+       [:span.inflect-exemplar "2nd sg · 1st pl · 2nd pl"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "Conj. I / II"] [:td "3rd pl stem: " (inflect-form "pisz" "") ", " (inflect-form "mów" "") ", " (inflect-form "rób" "") " (o → ó)"]]
+        [:tr [:th.inflect-case {:scope "row"} "Conj. III"] [:td "Stem + -j: " (inflect-form "czyt" "aj") ", " (inflect-form "zn" "aj")]]
+        [:tr [:th.inflect-case {:scope "row"} "Clusters"] [:td "Stem + -ij/-yj: " (inflect-form "zamkn" "ij") ", " (inflect-form "zaczn" "ij")]]
+        [:tr [:th.inflect-case {:scope "row"} "Plural"] [:td "Add " [:strong.inflect-end "-my"] " (let's) or " [:strong.inflect-end "-cie"] " (you pl): czytajmy, czytajcie"]]]]
+      [:p.inflect-card-note "For polite 3rd-person commands, use niech + non-past (Niech pan usiądzie)."]]
+
+     [:article.inflect-card
+      [:div.inflect-card-head
+       [:h3 "Compound Future & Conditional"]
+       [:span.inflect-exemplar "imperfective future · movable by"]]
+      [:table.inflect-table
+       [:tbody
+        [:tr [:th.inflect-case {:scope "row"} "Future (impf.)"] [:td "będę / będziesz / będzie / będziemy / będziecie / będą + infinitive or past -ł form (" [:em "będę czytać / będę czytał(a)"] ")"]]
+        [:tr [:th.inflect-case {:scope "row"} "Conditional"] [:td "Past stem + " [:strong.inflect-end "-bym / -byś / -by / -byśmy / -byście / -by"] " (" [:em "chciałbym, chciałabym, chcielibyśmy"] ")"]]]]
+      [:p.inflect-card-note "Perfective verbs form Simple Future directly via Non-past endings (zrobię = I will do). Conditional particles can move before the verb (Gdybym wiedział…)."]]]
+
+    [:div
+     [:h3 {:style "margin: 0.25rem 0 0.55rem; font-size: 1rem; color: #1d1f23;"} "Core Irregular Verbs"]
+     [:div.inflect-grid
+      [:article.inflect-card {:data-inflection-section "verb-irregular-byc" :data-inflection-label "Verb irregular: być"}
+       [:div.inflect-card-head [:h3 "być"] [:span.inflect-exemplar "to be"]]
+       [:table.inflect-table
+        [:tbody
+         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "jest" [:strong.inflect-end "em"] ", jest" [:strong.inflect-end "eś"] ", jest · jest" [:strong.inflect-end "eśmy"] ", jest" [:strong.inflect-end "eście"] ", " [:strong.inflect-end "są"]]]
+         [:tr [:th.inflect-case {:scope "row"} "Future"] [:td "będ" [:strong.inflect-end "ę"] ", będzi" [:strong.inflect-end "esz"] ", będzi" [:strong.inflect-end "e"] " · będ" [:strong.inflect-end "ą"]]]
+         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "był, była, byli · Imp " [:strong.inflect-end "bądź"]]]]]]
+
+      [:article.inflect-card {:data-inflection-section "verb-irregular-jesc" :data-inflection-label "Verb irregular: jeść"}
+       [:div.inflect-card-head [:h3 "jeść"] [:span.inflect-exemplar "to eat"]]
+       [:table.inflect-table
+        [:tbody
+         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "j" [:strong.inflect-end "em"] ", j" [:strong.inflect-end "esz"] ", j" [:strong.inflect-end "e"] " · j" [:strong.inflect-end "emy"] ", j" [:strong.inflect-end "ecie"] ", je" [:strong.inflect-end "dzą"]]]
+         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "jadł, jadła, jedli · Imp " [:strong.inflect-end "jedz"]]]]]]
+
+      [:article.inflect-card {:data-inflection-section "verb-irregular-wiedziec" :data-inflection-label "Verb irregular: wiedzieć"}
+       [:div.inflect-card-head [:h3 "wiedzieć"] [:span.inflect-exemplar "to know (a fact)"]]
+       [:table.inflect-table
+        [:tbody
+         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "wi" [:strong.inflect-end "em"] ", wi" [:strong.inflect-end "esz"] ", wi" [:strong.inflect-end "e"] " · wi" [:strong.inflect-end "emy"] ", wi" [:strong.inflect-end "ecie"] ", wie" [:strong.inflect-end "dzą"]]]
+         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "wiedział, wiedziała, wiedzieli · Imp " [:strong.inflect-end "wiedz"]]]]]]
+
+      [:article.inflect-card {:data-inflection-section "verb-irregular-dac" :data-inflection-label "Verb irregular: dać"}
+       [:div.inflect-card-head [:h3 "dać"] [:span.inflect-exemplar "to give (pf.)"]]
+       [:table.inflect-table
+        [:tbody
+         [:tr [:th.inflect-case {:scope "row"} "Future"] [:td "d" [:strong.inflect-end "am"] ", d" [:strong.inflect-end "asz"] ", d" [:strong.inflect-end "a"] " · d" [:strong.inflect-end "amy"] ", d" [:strong.inflect-end "acie"] ", da" [:strong.inflect-end "dzą"]]]
+         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "dał, dała, dali · Imp " [:strong.inflect-end "daj"]]]]]]
+
+      [:article.inflect-card {:data-inflection-section "verb-irregular-isc" :data-inflection-label "Verb irregular: iść"}
+       [:div.inflect-card-head [:h3 "iść"] [:span.inflect-exemplar "to go (on foot)"]]
+       [:table.inflect-table
+        [:tbody
+         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "id" [:strong.inflect-end "ę"] ", idzi" [:strong.inflect-end "esz"] ", idzi" [:strong.inflect-end "e"] " · idzi" [:strong.inflect-end "emy"] ", idzi" [:strong.inflect-end "ecie"] ", id" [:strong.inflect-end "ą"]]]
+         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "szedł, szła, szło, szli, szły · Imp " [:strong.inflect-end "idź"]]]]]]]]]])
+
+(defn- inflection-guide-tabs [{:keys [mode active-tab-index highlight-meta]}]
+  (let [tabs-id (if (= :overlay mode) "inflection-overlay-tabs" "inflection-guide-tabs")
+        has-highlight? (some? highlight-meta)]
+    [:div
+     [:div.inflect-highlight-banner
+      {:data-inflection-highlight-banner "true"
+       :hidden (not has-highlight?)}
+      [:p.inflect-highlight-banner-copy
+       "Highlighted pattern: "
+       [:span {:data-inflection-highlight-label "true"}
+        (or (:label highlight-meta) "")]]
+      [:button.lemma-btn.lemma-btn-sm
+       {:type "button"
+        :data-inflection-clear-highlight "true"}
+       "Clear highlight"]]
+     [:sb-tabs.inflection-tabs
+      {:id tabs-id
+       :labels "[\"Nouns\",\"Adjectives\",\"Pronouns\",\"Numerals\",\"Verbs\"]"
+       :selected (str (or active-tab-index 0))
+       :aria-label "Polish Inflection Guide tabs"
+       :data-inflection-tabs (name mode)
+       :data-preserve-attr "selected"}
+      (nouns-tab-panel)
+      (adjectives-tab-panel)
+      (pronouns-tab-panel)
+      (numerals-tab-panel)
+      (verbs-tab-panel)]]))
+
+(defn- inflection-guide-modal []
+  [:sb-modal#inflection-guide-modal.inflection-modal
+   {:heading "Polish Inflection Guide"
+    :close-label "Close Inflection Guide"
+    :data-ignore-morph "true"
+    :data-active-tab "nouns"}
+   [:div.inflect-overlay-toolbar
+    [:span.lemma-cue {:style "margin: 0;"}
+     "Switch tabs or close to return exactly where you left off."]
+    [:a#inflection-overlay-expand-link.lemma-btn.lemma-btn-sm
+     {:href (logic/inflection-guide-href)
+      :data-inflection-expand-link "true"}
+     "Open full guide ↗"]]
+   (inflection-guide-tabs {:mode :overlay :active-tab-index 0 :highlight-meta nil})
+   [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
+
+(defn inflection-guide-page
+  "Render the public five-tab Polish Inflection Guide page with shareable tab and class deep links."
+  [{:keys [active-tab-slug active-tab-index highlight-class-key highlight-meta notice auth-claims]}]
+  [:main#app.lemma-shell
+   [:style page-css]
+   (inflection-guide-loader)
+   (top-nav-bar {:active :inflections :auth-claims auth-claims})
+   [:div#inflection-guide-standalone
+    (cond-> {:data-inflection-active-tab (or active-tab-slug "nouns")}
+      (seq highlight-class-key)
+      (assoc :data-inflection-highlight-class highlight-class-key
+             :data-inflection-highlight-label (:label highlight-meta)))
+    [:header.lemma-header
+     [:h1 "Polish Inflection Guide"]
+     [:p.lemma-subtitle
+      "Shared Polish declension and verb conjugation tables with bolded endings on everyday exemplars and concise stem-alternation notes."]]
+    (when (seq notice)
+      [:aside#inflection-guide-notice.inflect-notice {:role "status"} notice])
+    (inflection-guide-tabs {:mode :standalone
+                            :active-tab-index (or active-tab-index 0)
+                            :highlight-meta highlight-meta})]
+   (page-footer)])
 
 (defn- play-clip-button
   ([entry] (play-clip-button entry {}))
@@ -630,6 +1433,7 @@
       [:p {:id "lemma-glanceable-summary"
            :class "lemma-summary"}
        (:summary profile)]
+      (lemma-morphology-strip profile {:surface-role :profile})
       (when (:learner-study profile)
         (profile-study-bar profile))]
 
@@ -705,7 +1509,7 @@
                   (get match-reason-labels match-reason "Match"))]
       [:span.lemma-pill.lemma-pill-match label])))
 
-(defn- lemma-card [{:keys [slug lemma rank summary primary-pos top-forms study-status known?] :as entry} return-to]
+(defn- lemma-card [{:keys [slug lemma rank summary primary-pos top-forms inflection-classes study-status known?] :as entry} return-to]
   [:li.lemma-card {:id (str "lemma-row-" (logic/slug-dom-id slug))
                    :data-lemma-slug slug}
    [:div.lemma-card-head
@@ -715,6 +1519,7 @@
     (play-clip-button entry {:compact? true})
     (when primary-pos
       [:span.lemma-pill (pos-label primary-pos)])
+    (row-inflection-badges inflection-classes)
     (study-status-badge study-status)
     (match-badge entry)
     (when study-status
@@ -787,6 +1592,7 @@
        [:style page-css]
        (audio-loader)
        (reference-scroll-loader)
+       (inflection-guide-loader)
        (top-nav-bar {:active :reference :auth-claims auth-claims})
        [:header.lemma-header
         [:h1 "Polish Lemma Reference"]
@@ -832,6 +1638,7 @@
                 (str "No lemma, surface form, or English gloss in this catalogue matched \"" search-text "\". Try another spelling or browse the ranked list.")
                 "The Polish lemma catalogue is currently empty.")]])
        (infinite-scroll-footer data)
+       (inflection-guide-modal)
        (page-footer)])))
 
 ;; --- Full Lemma Profile View ---
@@ -844,6 +1651,7 @@
                         [:style page-css]
                         (audio-loader)
                         (reference-scroll-loader)
+                        (inflection-guide-loader)
                         (top-nav-bar {:active :reference :auth-claims auth-claims})
                         [:nav.lemma-nav-row {:aria-label "Lemma navigation"}
                          (when (seq return-to)
@@ -864,6 +1672,7 @@
                              "Browse Polish lemmas"]]]
                           (profile-article-body profile {:return-to return-to
                                                          :note-signals note-signals}))
+                        (inflection-guide-modal)
                         (page-footer)])]
     (if (:learner-study profile)
       (ui/with-signals [profile-editing-note {:init false}
@@ -1148,11 +1957,13 @@
              (autoplay-toggle)])]
          (if production?
            (production-prompt-body production-prompt)
-           [:div.lemma-headword-row
-            [:h2#study-card-headword.study-card-headword (:lemma profile)]
-            [:div.lemma-audio-controls
-             (play-clip-button profile)
-             (autoplay-toggle)]])
+           (list
+            [:div.lemma-headword-row
+             [:h2#study-card-headword.study-card-headword (:lemma profile)]
+             [:div.lemma-audio-controls
+              (play-clip-button profile)
+              (autoplay-toggle)]]
+            (lemma-morphology-strip profile {:surface-role :study-front})))
          [:div.study-card-front-actions {:bind/show (ui/js "!" revealed)}
           [:button#reveal-answer-btn.lemma-btn.lemma-btn-primary
            {:type "button"
@@ -1169,7 +1980,8 @@
              [:div.lemma-headword-row
               [:h2#study-card-headword.study-card-headword (:lemma profile)]
               [:div.lemma-audio-controls
-               (play-clip-button profile)]]])
+               (play-clip-button profile)]]
+             (lemma-morphology-strip profile {:surface-role :study-back})])
           [:div.study-back-block
            [:h3.study-back-heading "Everyday core senses"]
            (sense-groups-content sense-groups)]
@@ -1582,6 +2394,7 @@
        (study-shortcuts-loader)
        (study-preview-loader)
        (study-stream-loader)
+       (inflection-guide-loader)
        [:div#study-sticky-chrome.study-sticky-chrome
         (top-nav-bar {:active :study :auth-claims nil})
         [:div.study-sticky-controls
@@ -1644,6 +2457,7 @@
        (study-jump-popover)
        (known-lemmas-dialog known-lemmas true)
        (preview-settings-dialog)
+       (inflection-guide-modal)
        (page-footer)])))
 
 (defn study-page
@@ -1671,6 +2485,7 @@
            (study-shortcuts-loader)
            (study-preview-loader)
            (study-stream-loader)
+           (inflection-guide-loader)
            [:div#study-sticky-chrome.study-sticky-chrome
             (top-nav-bar {:active :study :auth-claims {:email email}})
             [:div.study-sticky-controls
@@ -1732,4 +2547,5 @@
            (study-jump-popover)
            (known-lemmas-dialog known-lemmas false)
            (study-settings-dialog data card-signals)
+           (inflection-guide-modal)
            (page-footer)])))))
