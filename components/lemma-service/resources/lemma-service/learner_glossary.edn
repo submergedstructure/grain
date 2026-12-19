@@ -1,0 +1,889 @@
+[{:slug "lemma"
+  :title "Lemma (dictionary headword)"
+  :category :parts-of-speech-and-meaning
+  :polish-name "hasło / forma podstawowa"
+  :aliases ["lemma" "headword" "dictionary form" "base form" "hasło"]
+  :prose-patterns []
+  :lead "The canonical dictionary form that represents a whole family of inflected Polish word forms — infinitive for verbs, nominative singular for nouns, masculine nominative singular for adjectives."
+  :examples ["być is the lemma behind jestem, jest, był, and będę."
+             "bać się is an inherently reflexive verb lemma whose surface forms include boję się and bał się."]
+  :related-glossary ["surface-form" "frequency-rank" "core-sense" "infinitive"]
+  :inflection-links []}
+
+ {:slug "surface-form"
+  :title "Surface form"
+  :category :parts-of-speech-and-meaning
+  :polish-name "forma wyrazowa"
+  :aliases ["surface form" "surface forms" "inflected form" "common forms" "word form"]
+  :prose-patterns ["surface form" "surface forms"]
+  :lead "A concrete spelled form of a Polish lemma as it actually appears in real sentences after applying case, gender, number, person, or tense endings."
+  :examples ["For the lemma być, top everyday surface forms include jest, są, jestem, był, and będzie."
+             "Searching any surface form like weź or poszedł in Lemma Reference jumps straight to its parent lemma."]
+  :related-glossary ["lemma" "grammatical-case" "inflection-class" "principal-parts"]
+  :inflection-links []}
+
+ {:slug "core-sense"
+  :title "Core sense & extended sense"
+  :category :parts-of-speech-and-meaning
+  :polish-name "znaczenie podstawowe i rozszerzone"
+  :aliases ["core sense" "core senses" "extended sense" "extended senses" "sense" "everyday meanings"]
+  :prose-patterns ["core sense" "core senses" "extended sense" "extended senses"]
+  :lead "Each distinct everyday meaning and part of speech of a lemma is a Core Sense shown by default on Study Cards and browse rows; less common, formal, literary, or specialized meanings sit under Extended Senses."
+  :examples ["In Lemma Reference, browse rows and Study Cards focus on Core Senses so rare meanings do not clutter early recall."
+             "On a full Lemma Profile, any Extended Senses appear inside a collapsible disclosure below the everyday meanings."]
+  :related-glossary ["lemma" "register" "study-card"]
+  :inflection-links []}
+
+ {:slug "verb"
+  :title "Verb"
+  :category :parts-of-speech-and-meaning
+  :polish-name "czasownik"
+  :aliases ["verb" "v." "czasownik"]
+  :prose-patterns []
+  :lead "An action, state, or process word. Polish verbs come in imperfective/perfective aspect pairs and conjugate for person, number, tense, mood, and (in past tense) gender."
+  :examples ["czytać (to read, imperfective) → czytam, czytasz, czytał."
+             "zrobić (to do/make, perfective) → zrobię, zrobisz, zrobił."]
+  :related-glossary ["verb-aspect" "inflection-class" "principal-parts" "infinitive"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "noun"
+  :title "Noun"
+  :category :parts-of-speech-and-meaning
+  :polish-name "rzeczownik"
+  :aliases ["noun" "n." "rzeczownik"]
+  :prose-patterns []
+  :lead "A person, place, thing, or idea. Every Polish noun has a fixed grammatical gender and declines across seven cases in singular and plural."
+  :examples ["dom (house — masculine inanimate), kobieta (woman — feminine), okno (window — neuter)."
+             "drzwi (door — plural-only noun with no singular form)."]
+  :related-glossary ["grammatical-gender" "grammatical-case" "singular-plural" "plural-only"]
+  :inflection-links [{:tab :nouns :class nil :label "Nouns tab in Inflection Guide"}]}
+
+ {:slug "adjective"
+  :title "Adjective"
+  :category :parts-of-speech-and-meaning
+  :polish-name "przymiotnik"
+  :aliases ["adjective" "adj." "adjectival noun" "przymiotnik"]
+  :prose-patterns ["adjectival noun" "adjectival nouns"]
+  :lead "A describing word that must match the gender, number, and case of the noun it modifies. Ordinal numerals and adjectival nouns (like polski or znajomy) use the exact same endings."
+  :examples ["nowy dom (new house, masc. sg), nowa kawa (new coffee, fem. sg), nowe okno (new window, neut. sg)."
+             "w nowym domu (in a new house — both adjective and noun take locative singular)."]
+  :related-glossary ["grammatical-gender" "grammatical-case" "comparative-superlative" "palatalization"]
+  :inflection-links [{:tab :adjectives :class nil :label "Adjectives tab in Inflection Guide"}]}
+
+ {:slug "adverb"
+  :title "Adverb"
+  :category :parts-of-speech-and-meaning
+  :polish-name "przysłówek"
+  :aliases ["adverb" "adv." "przysłówek"]
+  :prose-patterns []
+  :lead "Describes how, when, where, or to what degree something happens. Polish adverbs do not decline for case or gender, though many form comparative and superlative degrees."
+  :examples ["szybko (quickly), bardzo (very), tutaj (here), często (often)."
+             "dobrze → lepiej → najlepiej (well → better → best)."]
+  :related-glossary ["adjective" "comparative-superlative" "invariable"]
+  :inflection-links []}
+
+ {:slug "preposition"
+  :title "Preposition"
+  :category :parts-of-speech-and-meaning
+  :polish-name "przyimek"
+  :aliases ["preposition" "prep." "przyimek"]
+  :prose-patterns []
+  :lead "A small linking word (like w, na, do, z, bez) placed before a noun or pronoun that forces that noun phrase into a specific grammatical case."
+  :examples ["bez cukru (without sugar — bez always governs genitive)."
+             "z bratem (with my brother — instrumental) vs z domu (from home — genitive)."]
+  :related-glossary ["case-government" "grammatical-case" "invariable"]
+  :inflection-links []}
+
+ {:slug "pronoun"
+  :title "Pronoun"
+  :category :parts-of-speech-and-meaning
+  :polish-name "zaimek"
+  :aliases ["pronoun" "pron." "personal pronoun" "possessive" "demonstrative" "interrogative" "relative" "indefinite" "negative pronoun" "enclitic" "zaimek"]
+  :prose-patterns ["personal pronoun" "personal pronouns" "possessive pronoun" "possessive pronouns" "demonstrative pronoun" "demonstrative pronouns" "interrogative pronoun" "relative pronoun" "indefinite pronoun" "negative pronoun" "negative pronouns" "enclitic"]
+  :lead "Replaces or points to a noun (ja, ten, mój, kto, ktoś, nikt, się). Polish pronouns decline for case and often distinguish short unstressed mid-sentence forms (enclitics like go, mu, ci) from stressed or post-prepositional n- forms (niego, nią)."
+  :examples ["Widzę go (I see him — short unstressed enclitic) vs Czekam na niego (I'm waiting for him — n- form after preposition)."
+             "Nikogo nie widzę (I don't see anyone — negative pronoun with double negation)."]
+  :related-glossary ["reflexive" "double-negation" "grammatical-case"]
+  :inflection-links [{:tab :pronouns :class nil :label "Pronouns tab in Inflection Guide"}
+                     {:tab :pronouns :class :pron-personal :label "Personal pronouns table"}]}
+
+ {:slug "conjunction"
+  :title "Conjunction"
+  :category :parts-of-speech-and-meaning
+  :polish-name "spójnik"
+  :aliases ["conjunction" "conj." "spójnik"]
+  :prose-patterns []
+  :lead "Joins words, phrases, or clauses (i, a, ale, że, bo, żeby). Conjunctions are invariable, though Polish distinguishes additive i from contrastive a and requires a comma before subordinate conjunctions like że."
+  :examples ["Ja piję kawę, a ona pije herbatę. — I drink coffee, whereas she drinks tea."
+             "Wiem, że masz rację. — I know that you are right."]
+  :related-glossary ["particle" "invariable" "conditional"]
+  :inflection-links []}
+
+ {:slug "particle"
+  :title "Particle"
+  :category :parts-of-speech-and-meaning
+  :polish-name "partykuła"
+  :aliases ["particle" "part." "partykuła"]
+  :prose-patterns []
+  :lead "A short invariable word that adds negation, question force, emphasis, politeness, or modality to a sentence without declining (nie, czy, już, chyba, niech, by)."
+  :examples ["Czy mówisz po polsku? — Question particle czy opens a yes/no question."
+             "Niech pan usiądzie. — Particle niech forms a polite 3rd-person command."]
+  :related-glossary ["conjunction" "invariable" "conditional" "double-negation"]
+  :inflection-links []}
+
+ {:slug "numeral"
+  :title "Numeral"
+  :category :parts-of-speech-and-meaning
+  :polish-name "liczebnik"
+  :aliases ["numeral" "num." "cardinal" "ordinal" "collective numeral" "liczebnik"]
+  :prose-patterns ["cardinal numeral" "cardinal numerals" "ordinal numeral" "ordinal numerals" "collective numeral" "collective numerals"]
+  :lead "A counting or ordering word. Polish cardinal numerals govern different noun cases by number group (1 singular, 2–4 nominative plural, 5+ genitive plural), ordinals decline like adjectives, and collective numerals (dwoje, troje) count mixed-gender groups or plural-only nouns."
+  :examples ["dwa domy (two houses — nom. pl) vs pięć domów (five houses — gen. pl)."
+             "dwoje drzwi (two doors — collective numeral with a plural-only noun)."]
+  :related-glossary ["genitive" "plural-only" "adjective" "case-government"]
+  :inflection-links [{:tab :numerals :class nil :label "Numerals tab in Inflection Guide"}
+                     {:tab :numerals :class :num-piec-plus :label "5+ numeral pattern"}]}
+
+ {:slug "interjection"
+  :title "Interjection"
+  :category :parts-of-speech-and-meaning
+  :polish-name "wykrzyknik"
+  :aliases ["interjection" "interj." "wykrzyknik"]
+  :prose-patterns []
+  :lead "An invariable exclamation, greeting, or conversational reaction that stands on its own rather than taking grammatical endings."
+  :examples ["Cześć! (Hi! / Bye!), Przepraszam! (Excuse me!), Ojej! (Oh dear!)."
+             "No właśnie! (Exactly!)."]
+  :related-glossary ["particle" "fixed-expression" "invariable"]
+  :inflection-links []}
+
+ {:slug "fixed-expression"
+  :title "Fixed expression & idiom"
+  :category :parts-of-speech-and-meaning
+  :polish-name "wyrażenie / frazeologizm"
+  :aliases ["expression" "fixed expression" "fixed expressions" "idiom" "idioms" "fixed expressions & idioms" "frazeologizm"]
+  :prose-patterns ["fixed expression" "fixed expressions"]
+  :lead "A set multi-word phrase whose overall meaning or wording must be learned as a unit rather than assembled word-for-word from English."
+  :examples ["mieć rację — literally 'to have reason', idiomatically 'to be right'."
+             "nie ma sprawy — 'no problem / you're welcome'."]
+  :related-glossary ["confusable-contrast" "core-sense" "lemma"]
+  :inflection-links []}
+
+ {:slug "register"
+  :title "Register (colloquial, formal, literary…)"
+  :category :parts-of-speech-and-meaning
+  :polish-name "rejestr językowy"
+  :aliases ["register" "colloquial" "formal" "literary" "specialized" "ironic" "dated" "vulgar" "regional" "slang" "rejestr"]
+  :prose-patterns ["colloquial" "literary"]
+  :lead "Indicates the social tone or context where a meaning is natural. Neutral everyday senses omit a register tag; tags like colloquial, formal, literary, or specialized warn you when a sense fits specific situations."
+  :examples ["spoko (colloquial: 'cool / no worries') vs niniejszy (formal: 'this / present')."
+             "A sense marked formal or literary is useful to recognize while reading, even if you use a simpler word in casual speech."]
+  :related-glossary ["core-sense" "lemma"]
+  :inflection-links []}
+
+ {:slug "confusable-contrast"
+  :title "Confusable contrast"
+  :category :parts-of-speech-and-meaning
+  :polish-name "wyrazy mylone"
+  :aliases ["confusable contrast" "commonly confused with" "confusable" "false friend"]
+  :prose-patterns ["confusable contrast"]
+  :lead "A cross-lemma warning highlighting two Polish words that look similar, translate to the same English word, or are frequently mixed up by English speakers."
+  :examples ["znać (to know a person/place/language) vs wiedzieć (to know a fact)."
+             "iść (to go on foot right now) vs chodzić (to go on foot regularly) vs jechać (to go by vehicle)."]
+  :related-glossary ["aspect-partner" "fixed-expression" "lemma"]
+  :inflection-links []}
+
+ {:slug "frequency-rank"
+  :title "Frequency rank"
+  :category :parts-of-speech-and-meaning
+  :polish-name "ranga frekwencyjna"
+  :aliases ["frequency rank" "rank" "rank #" "corpus rank" "top 100" "top 500" "top 1000"]
+  :prose-patterns ["frequency rank"]
+  :lead "Shows how common a Polish lemma is in everyday usage. Rank #1 is the single most frequent word in the catalogue, and Study introduces unstarted words in ascending rank order so you learn the highest-impact vocabulary first."
+  :examples ["Rank #1 (być — to be) appears far more often than Rank #900."
+             "Milestone forecasts track your progress through Top 100, Top 500, and Top 1,000 ranked lemmas."]
+  :related-glossary ["lemma" "rolling-pace-forecast" "study-card"]
+  :inflection-links []}
+
+ {:slug "diminutive"
+  :title "Diminutive"
+  :category :parts-of-speech-and-meaning
+  :polish-name "zdrobnienie"
+  :aliases ["diminutive" "diminutives" "zdrobnienie"]
+  :prose-patterns ["diminutive" "diminutives"]
+  :lead "A derived word formed with suffixes like -ek, -ka, -ko that signals smallness, affection, politeness, or warmth — far more common in everyday Polish than in English."
+  :examples ["kawa → kawka (a nice little coffee); pies → piesek (doggy / little dog)."
+             "chwila → chwilka (just a moment)."]
+  :related-glossary ["noun" "register"]
+  :inflection-links []}
+
+ {:slug "grammatical-case"
+  :title "Grammatical case & declension"
+  :category :cases-and-gender
+  :polish-name "przypadek / deklinacja"
+  :aliases ["case" "cases" "7 cases" "declension" "oblique" "oblique case" "oblique cases" "przypadek" "deklinacja"]
+  :prose-patterns ["grammatical case" "grammatical cases" "declension" "oblique"]
+  :lead "Polish changes the endings of nouns, adjectives, pronouns, and numerals across seven cases (Nominative, Genitive, Dative, Accusative, Instrumental, Locative, Vocative) to show each word's role in the sentence. 'Oblique' refers to any case other than Nominative."
+  :examples ["pies (Nom: the dog as subject) → psa (Gen/Acc: of the dog / I see the dog) → psu (Dat: to the dog)."
+             "Declension is the full pattern of case endings for a noun, adjective, pronoun, or numeral."]
+  :related-glossary ["nominative" "genitive" "dative" "accusative" "instrumental" "locative" "vocative" "case-government"]
+  :inflection-links [{:tab :nouns :class nil :label "Nouns tab in Inflection Guide"}
+                     {:tab :adjectives :class nil :label "Adjectives tab in Inflection Guide"}]}
+
+ {:slug "nominative"
+  :title "Nominative case (Nom)"
+  :category :cases-and-gender
+  :polish-name "mianownik"
+  :aliases ["nom" "nom." "nominative" "mianownik" "subject case" "nom/acc"]
+  :prose-patterns ["nominative" "nom sg" "nom pl" "nom/acc"]
+  :lead "The default dictionary form used for the subject of a sentence (who or what is doing the action) and after 'to jest' (this is)."
+  :examples ["Kot śpi. — The cat is sleeping (kot is nominative singular)."
+             "To jest nowy dom. — This is a new house."]
+  :related-glossary ["grammatical-case" "accusative" "lemma"]
+  :inflection-links [{:tab :nouns :class nil :label "Noun declension tables"}]}
+
+ {:slug "genitive"
+  :title "Genitive case (Gen)"
+  :category :cases-and-gender
+  :polish-name "dopełniacz"
+  :aliases ["gen" "gen." "genitive" "dopełniacz"]
+  :prose-patterns ["genitive" "gen sg" "gen pl" "gen/acc" "gen/dat" "gen/loc"]
+  :lead "The workhorse case of Polish: used for possession ('of'), direct objects of negated verbs (nie mam czasu), quantities and numbers 5+, dates, and many common prepositions (do, od, z 'from', bez, dla, u)."
+  :examples ["Nie mam czasu. — I don't have time (negation triggers genitive czasu)."
+             "Idę do domu; pięć osób — after do and numbers 5+, nouns take genitive."]
+  :related-glossary ["grammatical-case" "case-government" "accusative" "numeral"]
+  :inflection-links [{:tab :nouns :class nil :label "Noun declension tables"}
+                     {:tab :numerals :class :num-piec-plus :label "5+ numeral genitive rule"}]}
+
+ {:slug "dative"
+  :title "Dative case (Dat)"
+  :category :cases-and-gender
+  :polish-name "celownik"
+  :aliases ["dat" "dat." "dative" "celownik"]
+  :prose-patterns ["dative" "dat sg" "dat pl" "dat/loc"]
+  :lead "Marks the indirect object or recipient ('to / for someone'), experiencer expressions (zimno mi — I'm cold), and a handful of verbs and prepositions (pomagać, dziękować, dzięki, przeciwko)."
+  :examples ["Pomagam bratu. — I am helping my brother (bratu is dative singular)."
+             "Podoba mi się to. — I like this (literally 'it pleases to me')."]
+  :related-glossary ["grammatical-case" "case-government" "pronoun"]
+  :inflection-links [{:tab :nouns :class nil :label "Noun declension tables"}
+                     {:tab :pronouns :class :pron-personal :label "Personal pronouns (mi/ci/mu)"}]}
+
+ {:slug "accusative"
+  :title "Accusative case (Acc)"
+  :category :cases-and-gender
+  :polish-name "biernik"
+  :aliases ["acc" "acc." "accusative" "biernik"]
+  :prose-patterns ["accusative" "acc sg" "acc pl"]
+  :lead "Marks the direct object of most positive transitive verbs ('I see X', 'I have X') and motion toward a destination with na, w, przez, or o. For masculine animate/personal singular nouns, Acc matches Gen; for inanimate and neuter nouns, Acc matches Nom."
+  :examples ["Piję czarną kawę. — I am drinking black coffee (feminine -a → -ę)."
+             "Widzę kota (masc. animate: Acc = Gen) vs Widzę dom (masc. inanimate: Acc = Nom)."]
+  :related-glossary ["grammatical-case" "genitive" "masculine-animate" "masculine-inanimate"]
+  :inflection-links [{:tab :nouns :class nil :label "Noun declension tables"}
+                     {:tab :adjectives :class nil :label "Adjective declension table"}]}
+
+ {:slug "instrumental"
+  :title "Instrumental case (Instr)"
+  :category :cases-and-gender
+  :polish-name "narzędnik"
+  :aliases ["instr" "instr." "inst." "instrumental" "narzędnik"]
+  :prose-patterns ["instrumental" "instr sg" "instr pl" "instr/loc"]
+  :lead "Used for professions/identities after być and zostać ('I am a student'), tools or means of transport ('by train'), and after z ('with'), przed, za, nad, pod, and między."
+  :examples ["Jestem studentem. — I am a student (predicate noun after być takes instrumental)."
+             "Jadę pociągiem z przyjacielem. — I'm going by train with a friend."]
+  :related-glossary ["grammatical-case" "case-government" "preposition"]
+  :inflection-links [{:tab :nouns :class nil :label "Noun declension tables"}]}
+
+ {:slug "locative"
+  :title "Locative case (Loc)"
+  :category :cases-and-gender
+  :polish-name "miejscownik"
+  :aliases ["loc" "loc." "locative" "miejscownik"]
+  :prose-patterns ["locative" "loc sg" "loc pl"]
+  :lead "Appears ONLY after prepositions — most often w (in), na (on/at), o (about), po (after/around), and przy (by/near) — to express static location or topic. Frequently triggers consonant softening before -e."
+  :examples ["Mieszkam w Polsce. — I live in Poland (Polska → w Polsce, k → c)."
+             "Rozmawiamy o pracy. — We are talking about work."]
+  :related-glossary ["grammatical-case" "palatalization" "preposition"]
+  :inflection-links [{:tab :nouns :class nil :label "Noun declension tables"}]}
+
+ {:slug "vocative"
+  :title "Vocative case (Voc)"
+  :category :cases-and-gender
+  :polish-name "wołacz"
+  :aliases ["voc" "voc." "vocative" "wołacz"]
+  :prose-patterns ["vocative" "voc sg" "voc pl"]
+  :lead "Used when directly addressing a person or animal, especially with titles (Panie, Pani), family words, and affectionate names. In the plural, Vocative always equals Nominative."
+  :examples ["Dzień dobry, panie profesorze! — Good day, Professor!"
+             "Cześć, mamo! / Chodź tu, piesku! — Hi, Mom! / Come here, puppy!"]
+  :related-glossary ["grammatical-case" "nominative"]
+  :inflection-links [{:tab :nouns :class :noun-masc-personal :label "Masc. personal noun endings"}]}
+
+ {:slug "case-government"
+  :title "Case & preposition government"
+  :category :cases-and-gender
+  :polish-name "rekcja"
+  :aliases ["case government" "government" "preposition government" "case / preposition government" "governs" "rekcja"]
+  :prose-patterns ["case government" "preposition government"]
+  :lead "The specific grammatical case (and sometimes preposition) that a Polish verb, preposition, adjective, or numeral requires on the noun phrase that follows it."
+  :examples ["szukać + genitive (Szukam kluczy — I'm looking for keys), even though English uses no preposition."
+             "czekać na + accusative (Czekam na autobus — I'm waiting for the bus)."]
+  :related-glossary ["grammatical-case" "preposition" "genitive" "dative" "instrumental"]
+  :inflection-links [{:tab :nouns :class nil :label "Nouns tab in Inflection Guide"}]}
+
+ {:slug "grammatical-gender"
+  :title "Grammatical gender"
+  :category :cases-and-gender
+  :polish-name "rodzaj gramatyczny"
+  :aliases ["gender" "grammatical gender" "rodzaj" "rodzaj gramatyczny"]
+  :prose-patterns ["grammatical gender"]
+  :lead "An inherent noun category that controls adjective endings, pronoun choices, and past-tense verb forms. Polish splits singular nouns into masculine (personal, animate, inanimate), feminine, and neuter, and plural nouns into masculine personal (virile) vs non-masculine-personal."
+  :examples ["ten nowy stół (masc. inanimate), ta nowa książka (feminine), to nowe okno (neuter)."
+             "oni czytali (group including at least one man) vs one czytały (all other groups)."]
+  :related-glossary ["masculine-personal" "masculine-animate" "masculine-inanimate" "feminine" "neuter"]
+  :inflection-links [{:tab :nouns :class nil :label "Nouns tab in Inflection Guide"}
+                     {:tab :adjectives :class nil :label "Adjectives tab in Inflection Guide"}]}
+
+ {:slug "masculine-personal"
+  :title "Masculine personal (virile)"
+  :category :cases-and-gender
+  :polish-name "rodzaj męskoosobowy"
+  :aliases ["masc." "masc" "masc. personal" "masc pers" "m.p." "masculine personal" "virile" "non-masculine-personal" "męskoosobowy"]
+  :prose-patterns ["masculine personal" "masc personal" "masc. personal" "non-masculine-personal" "virile"]
+  :lead "Masculine nouns referring to male humans (student, brat, kolega) — and in the plural, any mixed group containing at least one male person. Takes special softened plural endings, Acc = Gen in both singular and plural, and -li past-tense verbs; everything else is non-masculine-personal (-ły)."
+  :examples ["Studenci czytali książkę. — The students were reading a book (masc. personal plural)."
+             "Widzę studenta / Widzę studentów. — Accusative matches genitive in both singular and plural."]
+  :related-glossary ["grammatical-gender" "masculine-animate" "masculine-inanimate" "palatalization"]
+  :inflection-links [{:tab :nouns :class :noun-masc-personal :label "Masc. personal (standard)"}
+                     {:tab :nouns :class :noun-masc-personal-a :label "Masc. personal (-a)"}]}
+
+ {:slug "masculine-animate"
+  :title "Masculine animate"
+  :category :cases-and-gender
+  :polish-name "rodzaj męskożywotny"
+  :aliases ["masc. animate" "masculine animate" "animate" "męskożywotny"]
+  :prose-patterns ["masculine animate" "masc animate" "masc. animate"]
+  :lead "Masculine nouns for animals and certain animate-behaving words (kot, pies, koń, and culturally animate nouns like banan or papieros). In the singular Acc = Gen (-a), while in the plural they behave as non-masculine-personal (Acc = Nom)."
+  :examples ["Widzę psa (Acc sg = Gen sg: -a) vs Widzę psy (Acc pl = Nom pl)."
+             "Te psy biegały. — Uses non-masculine-personal plural te and -ły."]
+  :related-glossary ["grammatical-gender" "masculine-personal" "masculine-inanimate" "accusative"]
+  :inflection-links [{:tab :nouns :class :noun-masc-animate :label "Masc. animate table"}]}
+
+ {:slug "masculine-inanimate"
+  :title "Masculine inanimate"
+  :category :cases-and-gender
+  :polish-name "rodzaj męskorzeczowy"
+  :aliases ["masc. inanimate" "masculine inanimate" "inanimate" "męskorzeczowy"]
+  :prose-patterns ["masculine inanimate" "masc inanimate" "masc. inanimate"]
+  :lead "Masculine nouns for non-living things, places, and abstract concepts (dom, stół, czas, problem). Accusative equals Nominative in both singular and plural, and Genitive singular takes either -u or -a depending on the noun."
+  :examples ["Widzę dom (Acc sg = Nom sg) · Nie mam domu (Gen sg -u)."
+             "Widzę nowe domy (Acc pl = Nom pl)."]
+  :related-glossary ["grammatical-gender" "masculine-animate" "masculine-personal" "genitive"]
+  :inflection-links [{:tab :nouns :class :noun-masc-inanimate :label "Masc. inanimate table"}]}
+
+ {:slug "feminine"
+  :title "Feminine gender"
+  :category :cases-and-gender
+  :polish-name "rodzaj żeński"
+  :aliases ["fem" "fem." "feminine" "żeński"]
+  :prose-patterns ["feminine"]
+  :lead "Nouns typically ending in -a (kobieta, książka), a few in -i (pani), or a soft/historically soft consonant (noc, rzecz, miłość). Feminine -a nouns take -ę in Accusative singular and often have a zero-ending in Genitive plural."
+  :examples ["Czytam nową książkę. — Feminine -a noun and adjective shift to -ą / -ę in accusative."
+             "pięć kobiet, wiele książek — zero-ending in genitive plural."]
+  :related-glossary ["grammatical-gender" "accusative" "stem-alternation"]
+  :inflection-links [{:tab :nouns :class :noun-fem-a :label "Fem. (-a) table"}
+                     {:tab :nouns :class :noun-fem-consonant :label "Fem. (consonant) table"}]}
+
+ {:slug "neuter"
+  :title "Neuter gender"
+  :category :cases-and-gender
+  :polish-name "rodzaj nijaki"
+  :aliases ["neut" "neut." "neuter" "nijaki"]
+  :prose-patterns ["neuter"]
+  :lead "Nouns typically ending in -o, -e (okno, morze, mieszkanie), -ę (imię, zwierzę), or borrowed -um (muzeum, centrum). Accusative always equals Nominative, and Nominative/Accusative plural ends in -a."
+  :examples ["duże okno → duże okna (big window → big windows)."
+             "w nowym centrum — -um nouns stay invariable in singular while adjectives decline."]
+  :related-glossary ["grammatical-gender" "invariable" "fleeting-vowel"]
+  :inflection-links [{:tab :nouns :class :noun-neut-o-e :label "Neut. (-o / -e) table"}
+                     {:tab :nouns :class :noun-neut-e-nasal :label "Neut. (-ę) table"}
+                     {:tab :nouns :class :noun-neut-um :label "Neut. (-um) table"}]}
+
+ {:slug "singular-plural"
+  :title "Singular & plural (number)"
+  :category :cases-and-gender
+  :polish-name "liczba pojedyncza i mnoga"
+  :aliases ["sg" "sg." "pl" "pl." "singular" "plural" "number" "number quirks" "uncountable" "liczba"]
+  :prose-patterns ["uncountable"]
+  :lead "Distinguishes one item (singular, sg) from more than one (plural, pl). Some Polish nouns are uncountable (woda, czas) and normally stay singular, while others are plural-only (drzwi, okulary)."
+  :examples ["dom (sg: house) → domy (pl: houses)."
+             "pieniądze (money) is grammatically plural in Polish: Gdzie są pieniądze?"]
+  :related-glossary ["plural-only" "grammatical-gender" "numeral"]
+  :inflection-links [{:tab :nouns :class nil :label "Nouns tab in Inflection Guide"}]}
+
+ {:slug "plural-only"
+  :title "Plural-only (plurale tantum)"
+  :category :cases-and-gender
+  :polish-name "plurale tantum"
+  :aliases ["plural-only" "plurale tantum" "plural only"]
+  :prose-patterns ["plural-only" "plurale tantum"]
+  :lead "A noun that exists only in the plural even when referring to a single object (drzwi 'door', okulary 'glasses', spodnie 'trousers', urodziny 'birthday'). Always takes plural verbs and non-masculine-personal adjectives."
+  :examples ["Drzwi są otwarte. — The door is open (literally 'doors are open')."
+             "Count plural-only nouns with collective numerals: dwoje drzwi (two doors)."]
+  :related-glossary ["singular-plural" "numeral" "grammatical-gender"]
+  :inflection-links [{:tab :nouns :class :noun-plural-only :label "Plural-only noun table"}]}
+
+ {:slug "invariable"
+  :title "Invariable (indeclinable)"
+  :category :cases-and-gender
+  :polish-name "nieodmienny"
+  :aliases ["invariable" "indeclinable" "nieodmienny"]
+  :prose-patterns ["invariable" "indeclinable"]
+  :lead "A word whose spelling never changes for case, gender, or number. Prepositions, conjunctions, particles, and interjections are invariable, along with a few borrowed nouns and adjectives like kakao, jury, or super."
+  :examples ["Lubię ciepłe kakao / bez ciepłego kakao — kakao stays unchanged while the adjective declines."
+             "To był super dzień. — super never adds adjective endings."]
+  :related-glossary ["noun" "adjective" "particle" "preposition"]
+  :inflection-links [{:tab :nouns :class :noun-neut-um :label "Singular-invariable Neut. (-um)"}]}
+
+ {:slug "comparative-superlative"
+  :title "Comparative & superlative"
+  :category :cases-and-gender
+  :polish-name "stopień wyższy i najwyższy"
+  :aliases ["comparative" "superlative" "degrees of comparison" "stopniowanie"]
+  :prose-patterns ["comparative" "superlative"]
+  :lead "Forms for comparing ('bigger / more quickly') and expressing the highest degree ('biggest / most quickly'). Polish adds -(ej)szy for adjectives (plus naj- for superlative) or uses bardziej / najbardziej, with common irregulars like dobry → lepszy → najlepszy."
+  :examples ["nowy → nowszy → najnowszy (new → newer → newest)."
+             "dobry → lepszy → najlepszy; duży → większy → największy."]
+  :related-glossary ["adjective" "adverb" "stem-alternation"]
+  :inflection-links [{:tab :adjectives :class nil :label "Adjectives tab in Inflection Guide"}]}
+
+ {:slug "verb-aspect"
+  :title "Verb aspect"
+  :category :verbs-and-inflection
+  :polish-name "aspekt czasownika"
+  :aliases ["aspect" "verb aspect" "aspekt" "aspekt czasownika"]
+  :prose-patterns ["verb aspect"]
+  :lead "One of the core ideas of Polish grammar: almost every action comes as a pair of verbs — an imperfective verb for ongoing, repeated, or unfinished action, and a perfective verb for a single completed result."
+  :examples ["pisać (impf.: to be writing / write regularly) vs napisać (pf.: to write to completion)."
+             "Every Polish verb Lemma Profile shows its aspect and links directly to its aspect partner."]
+  :related-glossary ["imperfective" "perfective" "biaspectual" "aspect-partner"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "imperfective"
+  :title "Imperfective aspect"
+  :category :verbs-and-inflection
+  :polish-name "aspekt niedokonany"
+  :aliases ["imperfective" "impf" "impf." "imperfective verb" "aspekt niedokonany" "niedokonany" "ongoing / repeated"]
+  :prose-patterns ["imperfective"]
+  :lead "Focuses on an ongoing, repeated, habitual, or unfinished action rather than its completion. Only imperfective verbs have a true present tense and form the compound future with będę."
+  :examples ["Czytam książkę. — I am reading a book (right now, in progress)."
+             "Codziennie piję kawę. — I drink coffee every day (repeated habit)."]
+  :related-glossary ["perfective" "verb-aspect" "aspect-partner" "compound-future"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "perfective"
+  :title "Perfective aspect"
+  :category :verbs-and-inflection
+  :polish-name "aspekt dokonany"
+  :aliases ["perfective" "pf" "pf." "perfective verb" "aspekt dokonany" "dokonany" "completed single result"]
+  :prose-patterns ["perfective"]
+  :lead "Focuses on a single completed action or achieved result. Perfective verbs have no present tense: their conjugated non-past forms automatically mean simple future ('will finish doing')."
+  :examples ["Przeczytałem książkę. — I read and finished the book."
+             "Zrobię to jutro. — I will do it tomorrow (non-past endings on a perfective verb = future)."]
+  :related-glossary ["imperfective" "verb-aspect" "aspect-partner" "non-past"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "biaspectual"
+  :title "Biaspectual verb"
+  :category :verbs-and-inflection
+  :polish-name "czasownik dwuaspektowy"
+  :aliases ["biaspectual" "biaspectual verb" "dwuaspektowy"]
+  :prose-patterns ["biaspectual"]
+  :lead "A verb that can function as either imperfective or perfective depending on context (often international -ować verbs or verbs like potrafić or kazać)."
+  :examples ["aresztować can mean 'to be arresting' (imperfective) or 'to arrest and complete the arrest' (perfective) from context."]
+  :related-glossary ["verb-aspect" "imperfective" "perfective"]
+  :inflection-links [{:tab :verbs :class :verb-conj-1 :label "Conjugation I (-ować → -uję)"}]}
+
+ {:slug "aspect-partner"
+  :title "Aspect partner"
+  :category :verbs-and-inflection
+  :polish-name "para aspektowa"
+  :aliases ["aspect partner" "aspect pair" "para aspektowa"]
+  :prose-patterns ["aspect partner" "aspect pair"]
+  :lead "The matching imperfective or perfective counterpart of a Polish verb, usually formed with a prefix (robić / zrobić), a stem suffix change (dawać / dać), or a different root (brać / wziąć)."
+  :examples ["mówić (impf.) ↔ powiedzieć (pf.) — to speak / to say."
+             "pisać (impf.) ↔ napisać (pf.) — to write."]
+  :related-glossary ["verb-aspect" "imperfective" "perfective" "confusable-contrast"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "reflexive"
+  :title "Reflexive verbs & się"
+  :category :verbs-and-inflection
+  :polish-name "czasownik zwrotny / się"
+  :aliases ["reflexive" "reflexive się" "się" "siebie" "inherently reflexive" "zwrotny"]
+  :prose-patterns ["inherently reflexive" "reflexive"]
+  :lead "Uses the particle/pronoun się ('oneself / each other') with a verb. Some verbs are optionally reflexive (myć 'wash' vs myć się 'wash oneself'), while inherently reflexive verbs (bać się, śmiać się) always require się as part of the lemma."
+  :examples ["Uczę się polskiego. — I am learning Polish (literally 'teaching myself')."
+             "się floats naturally in the clause (often after the first stressed word) and never starts a sentence."]
+  :related-glossary ["pronoun" "lemma" "verb"]
+  :inflection-links [{:tab :pronouns :class :pron-reflexive :label "Reflexive (się / siebie) table"}]}
+
+ {:slug "inflection-class"
+  :title "Inflection class & conjugation"
+  :category :verbs-and-inflection
+  :polish-name "koniugacja / wzór odmiany"
+  :aliases ["inflection class" "conjugation" "conj. I" "conj. II" "conj. III" "paradigm" "koniugacja"]
+  :prose-patterns ["conjugation" "conj. i" "conj. ii" "conj. iii"]
+  :lead "The shared ending template a Polish noun, adjective, pronoun, numeral, or verb follows. Polish verbs group into three classical non-past conjugations (I: -ę/-esz, II: -ę/-isz/-ysz, III: -am/-asz or -em/-esz) plus a few high-frequency irregulars."
+  :examples ["pisać (piszę, piszesz) follows Conj. I; mówić (mówię, mówisz) follows Conj. II; czytać (czytam, czytasz) follows Conj. III."
+             "Click any crimson Inflection Class badge on a Lemma or Study Card to open that exact pattern in the Inflection Guide."]
+  :related-glossary ["principal-parts" "non-past" "grammatical-case" "stem-alternation"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}
+                     {:tab :verbs :class :verb-conj-1 :label "Conjugation I"}
+                     {:tab :verbs :class :verb-conj-2 :label "Conjugation II"}
+                     {:tab :verbs :class :verb-conj-3-am :label "Conjugation III"}]}
+
+ {:slug "principal-parts"
+  :title "Principal parts"
+  :category :verbs-and-inflection
+  :polish-name "formy podstawowe czasownika"
+  :aliases ["principal parts" "diagnostic forms"]
+  :prose-patterns ["principal parts"]
+  :lead "The compact set of key conjugated verb forms shown on verb profiles and PL → EN card fronts — always 1st sg and 2nd sg non-past, plus 3rd sg masculine past and/or 2nd sg imperative whenever they are not predictable from the infinitive."
+  :examples ["brać: biorę, bierzesz, past brał, imp. bierz — knowing biorę/bierzesz unlocks all six non-past forms."
+             "móc: mogę, możesz, past mógł — flags the ó → o shift in the past stem."]
+  :related-glossary ["inflection-class" "person-number" "non-past" "past-tense" "imperative"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "person-number"
+  :title "Verb person & number (1st/2nd/3rd sg & pl)"
+  :category :verbs-and-inflection
+  :polish-name "osoba i liczba"
+  :aliases ["1st sg" "2nd sg" "3rd sg" "1st pl" "2nd pl" "3rd pl" "person" "ja" "ty" "my" "wy" "osoba"]
+  :prose-patterns ["1st sg" "2nd sg" "3rd sg" "1st pl" "2nd pl" "3rd pl" "3rd-person" "2nd-person" "1st-person"]
+  :lead "Identifies who performs the verb: 1st sg (ja — I), 2nd sg (ty — you), 3rd sg (on/ona/ono — he/she/it), 1st pl (my — we), 2nd pl (wy — you pl), 3rd pl (oni/one — they). Because Polish verb endings mark person clearly, subject pronouns are usually dropped."
+  :examples ["Czytam (1st sg: I read) · Czytasz (2nd sg: you read) · Czytają (3rd pl: they read)."
+             "Polite pan/pani ('you' formal) takes 3rd sg verb endings: Czy mówi pan po polsku?"]
+  :related-glossary ["principal-parts" "non-past" "pronoun"]
+  :inflection-links [{:tab :verbs :class nil :label "Verb conjugation tables"}
+                     {:tab :pronouns :class :pron-personal :label "Personal pronouns"}]}
+
+ {:slug "infinitive"
+  :title "Infinitive"
+  :category :verbs-and-inflection
+  :polish-name "bezokolicznik"
+  :aliases ["infinitive" "inf." "bezokolicznik"]
+  :prose-patterns ["infinitive"]
+  :lead "The unconjugated dictionary form of a Polish verb ('to do / to be'), almost always ending in -ć (or -c for a small group like móc, biec, pomóc). Used after modal verbs like chcieć, móc, and musieć."
+  :examples ["Chcę przeczytać tę książkę. — I want to read this book (przeczytać is infinitive)."
+             "Drop -ć from the infinitive to build the regular past tense stem (czytać → czyta-ł)."]
+  :related-glossary ["verb" "lemma" "past-tense" "compound-future"]
+  :inflection-links [{:tab :verbs :class nil :label "Verbs tab in Inflection Guide"}]}
+
+ {:slug "non-past"
+  :title "Non-past tense (Present / Simple Future)"
+  :category :verbs-and-inflection
+  :polish-name "czas nieprzeszły"
+  :aliases ["non-past" "present tense" "simple future" "czas teraźniejszy" "czas przyszły prosty"]
+  :prose-patterns ["non-past" "simple future" "present tense"]
+  :lead "Polish uses one single set of personal verb endings for both Present tense (on imperfective verbs) and Simple Future (on perfective verbs), grouped into Conjugations I, II, and III."
+  :examples ["robię (imperfective non-past) = 'I am doing / I do' (present)."
+             "zrobię (perfective non-past) = 'I will do' (simple future)."]
+  :related-glossary ["imperfective" "perfective" "inflection-class" "compound-future"]
+  :inflection-links [{:tab :verbs :class nil :label "Non-past conjugations in Inflection Guide"}]}
+
+ {:slug "past-tense"
+  :title "Past tense"
+  :category :verbs-and-inflection
+  :polish-name "czas przeszły"
+  :aliases ["past tense" "past" "-ł/-l-" "czas przeszły"]
+  :prose-patterns ["past tense"]
+  :lead "Formed from the infinitive stem + -ł- (or -l- in masculine personal plural) + gender and person endings. Polish past verbs always show the speaker's or subject's gender (czytałem masc. vs czytałam fem.)."
+  :examples ["Czytałem (I read, male speaker) · Czytałam (I read, female speaker)."
+             "Oni czytali (masc. personal pl) vs One czytały (non-masc-personal pl)."]
+  :related-glossary ["infinitive" "grammatical-gender" "masculine-personal" "conditional"]
+  :inflection-links [{:tab :verbs :class nil :label "Shared Past tense in Inflection Guide"}]}
+
+ {:slug "compound-future"
+  :title "Compound future"
+  :category :verbs-and-inflection
+  :polish-name "czas przyszły złożony"
+  :aliases ["compound future" "future (impf.)" "będę" "czas przyszły złożony"]
+  :prose-patterns ["compound future"]
+  :lead "The future tense for imperfective verbs (ongoing or repeated future actions), built with future być (będę, będziesz, będzie…) plus either the infinitive or the past -ł/-l form."
+  :examples ["Będę czytać / Będę czytał(a). — I will be reading."
+             "Never combine będę with a perfective verb; perfective verbs already express future directly (przeczytam)."]
+  :related-glossary ["imperfective" "perfective" "non-past" "infinitive"]
+  :inflection-links [{:tab :verbs :class nil :label "Compound Future & Conditional"}
+                     {:tab :verbs :class :verb-irregular-byc :label "Irregular być table"}]}
+
+ {:slug "imperative"
+  :title "Imperative mood"
+  :category :verbs-and-inflection
+  :polish-name "tryb rozkazujący"
+  :aliases ["imperative" "imp" "imp." "command form" "tryb rozkazujący"]
+  :prose-patterns ["imperative"]
+  :lead "Direct commands, requests, and invitations ('Read!', 'Let's go!'). Built from the 3rd-person plural non-past stem for 2nd sg (pisz!, czytaj!), plus -my ('let's') and -cie ('you pl'). Polite commands use niech + non-past."
+  :examples ["Czytaj! (Read! sg) · Czytajmy! (Let's read!) · Czytajcie! (Read! pl)."
+             "Proszę usiąść / Niech pan usiądzie. — Polite ways to ask someone to sit down."]
+  :related-glossary ["principal-parts" "non-past" "particle"]
+  :inflection-links [{:tab :verbs :class nil :label "Shared Imperative in Inflection Guide"}]}
+
+ {:slug "conditional"
+  :title "Conditional mood (-by)"
+  :category :verbs-and-inflection
+  :polish-name "tryb przypuszczający"
+  :aliases ["conditional" "-by" "-bym" "movable by" "tryb przypuszczający"]
+  :prose-patterns ["conditional"]
+  :lead "Expresses 'would', polite requests ('I would like'), and hypothetical 'if' clauses using the past stem plus -bym / -byś / -by / -byśmy / -byście / -by. The -by ending can detach and move earlier in the clause."
+  :examples ["Chciałbym kawę. — I would like a coffee (male speaker)."
+             "Gdybym wiedział, powiedziałbym ci. — If I knew, I would tell you (-bym attaches to gdy)."]
+  :related-glossary ["past-tense" "particle" "conjunction"]
+  :inflection-links [{:tab :verbs :class nil :label "Compound Future & Conditional"}]}
+
+ {:slug "participle-passive"
+  :title "Participles & passive voice"
+  :category :verbs-and-inflection
+  :polish-name "imiesłów / strona bierna"
+  :aliases ["participle" "participles" "passive" "passive voice" "imiesłów" "strona bierna"]
+  :prose-patterns ["participle" "participles" "passive"]
+  :lead "Verb forms acting like adjectives or adverbs — such as passive participles ending in -ny/-ty (otwarty 'open', napisany 'written') used to form the passive voice (być/zostać + participle) and active participles in -ący (czytający 'reading')."
+  :examples ["Drzwi są otwarte. — The door is open (passive participle agrees like an adjective)."
+             "Książka została napisana w Polsce. — The book was written in Poland."]
+  :related-glossary ["adjective" "verb" "impersonal"]
+  :inflection-links [{:tab :adjectives :class nil :label "Adjective endings for participles"}]}
+
+ {:slug "impersonal"
+  :title "Impersonal constructions"
+  :category :verbs-and-inflection
+  :polish-name "formy bezosobowe"
+  :aliases ["impersonal" "-no/-to" "bezosobowy" "można" "trzeba"]
+  :prose-patterns ["impersonal"]
+  :lead "Sentences with no grammatical subject ('one does / people say / there isn't / it's cold'), formed with words like można, trzeba, nie ma, reflexive 3rd sg (mówi się), or past -no/-to forms (zrobiono)."
+  :examples ["Nie ma czasu. — There is no time (impersonal nie ma + genitive)."
+             "W Polsce mówi się po polsku. — In Poland, people speak Polish."]
+  :related-glossary ["reflexive" "genitive" "participle-passive"]
+  :inflection-links []}
+
+ {:slug "fleeting-vowel"
+  :title "Fleeting vowel (fleeting e)"
+  :category :verbs-and-inflection
+  :polish-name "e ruchome"
+  :aliases ["fleeting vowel" "fleeting e" "e ruchome"]
+  :prose-patterns ["fleeting vowel" "fleeting e" "fleeting -e-" "fleeting vowels"]
+  :lead "An e (occasionally ie) that disappears whenever a case ending is added — or pops in when a zero-ending would leave an awkward consonant cluster."
+  :examples ["pies → psa (dog, Nom → Gen); dzień → dnia (day); jeden → jednego (one)."
+             "okno → okien (window, Nom sg → Gen pl); książka → książek (book, Nom sg → Gen pl)."]
+  :related-glossary ["stem-alternation" "grammatical-case" "neuter"]
+  :inflection-links [{:tab :nouns :class :noun-masc-animate :label "Masc. animate (pies → psa)"}
+                     {:tab :nouns :class :noun-neut-o-e :label "Neut. -o/-e (okno → okien)"}]}
+
+ {:slug "palatalization"
+  :title "Palatalization (consonant softening)"
+  :category :verbs-and-inflection
+  :polish-name "palatalizacja / zmiękczenie"
+  :aliases ["palatalization" "palatalizations" "softening" "soften" "hard stem" "soft stem" "velar" "velar stem" "sibilant" "zmiękczenie"]
+  :prose-patterns ["palatalization" "palatalizations" "palatalize" "palatalizes" "softening" "softens" "hard stem" "hard-stem" "soft stem" "soft-stem" "velar stem" "velar stems" "velar" "sibilant"]
+  :lead "A predictable sound/spelling shift where a hard consonant softens before front endings like -e or -i (t→ci, d→dzi, k→c, g→dz, ch→sz, ł→l, r→rz). Very common in Locative singular, Masculine Personal plural, and verb conjugations."
+  :examples ["student → o studencie (t → ci in locative); Polska → w Polsce (k → c)."
+             "polski → polscy (velar stem k → c in masc. personal plural); pisać → piszę (s → sz)."]
+  :related-glossary ["stem-alternation" "locative" "masculine-personal" "adjective"]
+  :inflection-links [{:tab :nouns :class nil :label "Stem alternations in Nouns tab"}
+                     {:tab :adjectives :class :adj-velar :label "Velar stem (-ki / -gi)"}]}
+
+ {:slug "stem-alternation"
+  :title "Stem alternation"
+  :category :verbs-and-inflection
+  :polish-name "oboczność tematu"
+  :aliases ["stem alternation" "stem alternations" "stem shift" "ó ↔ o" "ą ↔ ę" "zero-ending" "zero ending" "suppletive" "oboczność"]
+  :prose-patterns ["stem alternation" "stem alternations" "zero-ending" "zero ending" "suppletive"]
+  :lead "A regular vowel or consonant change inside a word's stem as endings attach — such as ó ↔ o (stół → stołu), ą ↔ ę (mąż → męża), e → a before ł (miał / mieli), fleeting e, or a suppletive (completely different) stem like człowiek / ludzie."
+  :examples ["stół → na stole (ó → o and ł → l); mąż → męża (ą → ę)."
+             "Zero-ending means a form adds no suffix at all (kobieta → Gen pl kobiet)."]
+  :related-glossary ["fleeting-vowel" "palatalization" "inflection-class"]
+  :inflection-links [{:tab :nouns :class nil :label "Common stem alternations in Nouns tab"}]}
+
+ {:slug "penultimate-stress"
+  :title "Penultimate stress"
+  :category :verbs-and-inflection
+  :polish-name "akcent paroksytoniczny"
+  :aliases ["penultimate stress" "word stress" "stress" "akcent"]
+  :prose-patterns ["penultimate stress" "antepenultimate stress"]
+  :lead "Polish words almost always place spoken stress on the second-to-last (penultimate) syllable, shifting forward as endings make the word longer. A few exceptions (like -ika/-yka loans such as muzyka, and past/conditional forms like czytaliśmy, chciałbym) keep stress on the third-to-last syllable."
+  :examples ["te-le-FON → te-le-FO-ny → te-le-fo-NA-mi (stress stays on the second-to-last syllable)."
+             "MU-zy-ka, czy-TA-li-śmy (antepenultimate stress exceptions)."]
+  :related-glossary ["surface-form" "past-tense" "conditional"]
+  :inflection-links []}
+
+ {:slug "double-negation"
+  :title "Double negation"
+  :category :verbs-and-inflection
+  :polish-name "podwójne przeczenie"
+  :aliases ["double negation" "nie" "nikt" "nic" "nigdy" "podwójne przeczenie"]
+  :prose-patterns ["double negation"]
+  :lead "Unlike standard English, Polish REQUIRES nie before the verb whenever a negative word (nikt 'nobody', nic 'nothing', nigdy 'never', nigdzie 'nowhere', żaden 'none') appears in the sentence."
+  :examples ["Nikogo nie widzę. — I don't see anyone (literally 'Nobody not I-see')."
+             "Nigdy tam nie byłem. — I have never been there."]
+  :related-glossary ["pronoun" "particle" "genitive"]
+  :inflection-links [{:tab :pronouns :class :pron-indefinite-negative :label "Indefinite & negative pronouns"}]}
+
+ {:slug "fsrs-6"
+  :title "FSRS-6 (Spaced Repetition)"
+  :category :study-and-spaced-repetition
+  :aliases ["FSRS" "FSRS-6" "spaced repetition" "SRS" "scheduler" "21 weights" "custom weights" "custom FSRS-6 weights"]
+  :prose-patterns ["FSRS-6" "FSRS"]
+  :lead "Free Spaced Repetition Scheduler (version 6) — a modern memory model that predicts when you are about to forget each Study Card and schedules the next review right before forgetting, using 21 validated parameters (weights)."
+  :examples ["Official FSRS-6 default weights work well out of the box; advanced learners can paste custom 21-weight vectors in FSRS-6 Study Settings."
+             "Each Polish lemma and recall direction (PL → EN and EN → PL) keeps its own independent FSRS-6 schedule."]
+  :related-glossary ["desired-retention" "stability" "difficulty" "maximum-interval" "recall-ratings"]
+  :inflection-links []}
+
+ {:slug "study-card"
+  :title "Study Card & Recall Directions"
+  :category :study-and-spaced-repetition
+  :aliases ["study card" "PL → EN" "EN → PL" "Both" "Both (PL ↔ EN)" "recognition" "production" "recall direction"]
+  :prose-patterns ["recall direction" "Study Card" "Study Cards"]
+  :lead "A directional recall prompt generated automatically from a Lemma Profile. Recognition (PL → EN) tests understanding Polish in context; Production (EN → PL) tests recalling the Polish lemma from English meanings and blanked sentences; Both mode schedules both independently."
+  :examples ["PL → EN front shows the Polish lemma, inflection cues, and bolded Polish example sentences."
+             "EN → PL front shows numbered English meanings, grammar tags, and uniformly blanked ('___') example sentences without spoiling the Polish answer."]
+  :related-glossary ["sibling-burying" "recall-ratings" "card-states" "lemma"]
+  :inflection-links []}
+
+ {:slug "recall-ratings"
+  :title "Recall ratings (Again, Hard, Good, Easy)"
+  :category :study-and-spaced-repetition
+  :aliases ["again" "hard" "good" "easy" "rating" "recall rating" "lapse"]
+  :prose-patterns []
+  :lead "After revealing a Study Card back, rate how honestly you recalled it: Again (forgot — resets to a short relearning step), Hard (recalled with significant effort), Good (solid recall — the normal choice), or Easy (effortless recall — jumps to a longer interval)."
+  :examples ["Keyboard shortcuts 1, 2, 3, and 4 rate Again, Hard, Good, and Easy after revealing the answer."
+             "Preview interval labels on each button show the exact next delay FSRS-6 will schedule."]
+  :related-glossary ["fsrs-6" "card-states" "stability" "difficulty"]
+  :inflection-links []}
+
+ {:slug "card-states"
+  :title "Card states (New, Learning, Review, Relearning)"
+  :category :study-and-spaced-repetition
+  :aliases ["new" "learning" "review" "relearning" "due learning" "due review" "reps" "card state"]
+  :prose-patterns ["due learning" "due review"]
+  :lead "Tracks where a Study Card sits in its learning lifecycle: New (never reviewed yet), Learning (working through initial 1m/10m steps), Review (graduated to multi-day spaced intervals), and Relearning (lapsed after an Again rating and re-stabilizing)."
+  :examples ["Due learning and relearning cards always appear first in your Study Queue, followed by due review cards, then today's new cards."
+             "In Both mode, a lemma's summary badge shows Review only once both PL → EN and EN → PL have graduated to Review."]
+  :related-glossary ["study-card" "recall-ratings" "daily-new-limit" "known-lemma"]
+  :inflection-links []}
+
+ {:slug "desired-retention"
+  :title "Desired retention"
+  :category :study-and-spaced-repetition
+  :aliases ["desired retention" "target retention" "request retention" "85%" "90%" "95%"]
+  :prose-patterns ["desired retention" "target retention"]
+  :lead "The target probability (between 0.70 and 0.99, defaulting to 0.90 = 90%) that you still remember a card when FSRS-6 brings it back for review. Higher retention means shorter intervals and more daily reviews; lower retention means fewer reviews with slightly more forgetting."
+  :examples ["Balanced (90%) is a reliable default for most Polish learners."
+             "Relaxed (85%) lightens daily review volume; High (95%) keeps cards fresher at the cost of more frequent reviews."]
+  :related-glossary ["fsrs-6" "stability" "maximum-interval"]
+  :inflection-links []}
+
+ {:slug "stability"
+  :title "Memory stability"
+  :category :study-and-spaced-repetition
+  :aliases ["stability" "memory stability" "interval"]
+  :prose-patterns ["memory stability"]
+  :lead "In FSRS-6, stability is the number of days it takes for your probability of recalling a Study Card to drop from 100% down to 90%. Every successful review increases stability so intervals grow exponentially over time."
+  :examples ["A card with 30-day stability at 90% desired retention is scheduled ~30 days out."
+             "Rating Again lowers stability and enters a short relearning step without erasing long-term memory history."]
+  :related-glossary ["fsrs-6" "difficulty" "desired-retention" "maximum-interval"]
+  :inflection-links []}
+
+ {:slug "difficulty"
+  :title "Card difficulty"
+  :category :study-and-spaced-repetition
+  :aliases ["difficulty" "FSRS difficulty" "card difficulty"]
+  :prose-patterns ["card difficulty"]
+  :lead "An FSRS-6 estimate (from 1 to 10) of how inherently hard a specific Study Card is for you based on your past ratings. Higher difficulty slows how fast stability grows after Good reviews."
+  :examples ["Repeated Hard or Again ratings nudge a card's difficulty upward so FSRS-6 reinforces it more carefully."
+             "Consistent Easy or Good ratings gradually ease difficulty down."]
+  :related-glossary ["fsrs-6" "stability" "recall-ratings"]
+  :inflection-links []}
+
+ {:slug "maximum-interval"
+  :title "Maximum interval"
+  :category :study-and-spaced-repetition
+  :aliases ["maximum interval" "max interval" "maximum review interval"]
+  :prose-patterns ["maximum interval" "maximum review interval"]
+  :lead "The upper cap (in days) that FSRS-6 is allowed to schedule between reviews of a card. Lowering it forces even well-known words to reappear periodically; the default (36,500 days) lets mature intervals grow freely."
+  :examples ["Setting Maximum interval to 180 days guarantees no active review card waits longer than six months."
+             "You can adjust Maximum interval anytime in FSRS-6 Study Settings without losing schedule history."]
+  :related-glossary ["fsrs-6" "stability" "desired-retention"]
+  :inflection-links []}
+
+ {:slug "sibling-burying"
+  :title "Sibling burying"
+  :category :study-and-spaced-repetition
+  :aliases ["sibling burying" "buried" "buried today" "sibling" "same-day sibling burying"]
+  :prose-patterns ["sibling burying" "buries its sibling" "buried until tomorrow"]
+  :lead "In Both recall direction mode, reviewing one direction of a lemma (for example PL → EN) automatically hides its opposite direction (EN → PL) until your next local calendar day so seeing the answer minutes earlier does not inflate recall."
+  :examples ["If you review być (PL → EN) today, być (EN → PL) shows in 'Buried today' and returns fresh tomorrow."
+             "Local calendar day rollover follows the IANA timezone configured in Study Settings."]
+  :related-glossary ["study-card" "daily-new-limit" "fsrs-6"]
+  :inflection-links []}
+
+ {:slug "daily-new-limit"
+  :title "Daily new-card limit & local day timezone"
+  :category :study-and-spaced-repetition
+  :aliases ["daily new-card limit" "today's new" "local day timezone" "IANA" "review-only day" "extra new cards"]
+  :prose-patterns ["daily new-card limit" "local day timezone" "extra new cards"]
+  :lead "Caps how many unstarted Study Cards enter your queue each local calendar day (default 10; 0 allows a review-only day), while due learning and due review cards stay uncapped. Resets at midnight in your configured IANA timezone; you can always unlock an explicit 'Study extra new cards' batch once caught up."
+  :examples ["Repeated learning steps on a new card do not consume extra new-card quota — each card counts only on its very first review."
+             "Setting timezone to Europe/Warsaw resets your daily limit and unburies siblings at Warsaw midnight."]
+  :related-glossary ["sibling-burying" "review-ahead" "rolling-pace-forecast" "card-states"]
+  :inflection-links []}
+
+ {:slug "review-ahead"
+  :title "Review ahead"
+  :category :study-and-spaced-repetition
+  :aliases ["review ahead" "lookahead"]
+  :prose-patterns ["review ahead"]
+  :lead "An optional caught-up action that unlocks a small batch of non-buried cards due within the next 24 hours so you can get ahead of tomorrow's workload early, without re-showing cards already completed in that batch."
+  :examples ["Once due cards and today's new-card quota are finished, 'Review ahead' appears if upcoming cards are due within 24 hours."
+             "FSRS-6 accounts for the actual elapsed time when computing the next interval."]
+  :related-glossary ["daily-new-limit" "fsrs-6" "card-states"]
+  :inflection-links []}
+
+ {:slug "known-lemma"
+  :title "Known Lemma (Already know)"
+  :category :study-and-spaced-repetition
+  :aliases ["known lemma" "known lemmas" "already know" "already known" "known" "restore"]
+  :prose-patterns ["Known Lemma" "Known Lemmas"]
+  :lead "Marks a Polish lemma you already know well so all of its recall directions stay out of your Study Queue and milestone forecasts. Completely reversible — restoring a Known Lemma returns it to Study with all prior FSRS-6 history intact."
+  :examples ["Click 'Already know' on a Study Card, browse row, or Lemma Profile to skip familiar words."
+             "Open 'Known lemmas' in the Study toolbar anytime to inspect or restore skipped words."]
+  :related-glossary ["card-states" "rolling-pace-forecast" "study-card"]
+  :inflection-links []}
+
+ {:slug "personal-note"
+  :title "Personal Note"
+  :category :study-and-spaced-repetition
+  :aliases ["personal note" "personal notes" "mnemonic" "private note"]
+  :prose-patterns ["Personal Note" "Personal Notes"]
+  :lead "A private plain-text mnemonic or reminder (up to 1,000 characters) attached to a lemma for your own account. Shared across both recall directions and shown strictly on revealed Study Card backs and Lemma Profiles — never on unrevealed card fronts."
+  :examples ["Add a memory hook on a revealed card back or on the full Lemma Profile."
+             "Personal Notes stay private to your signed-in account and are preserved even if a lemma is temporarily retired and republished."]
+  :related-glossary ["study-card" "study-stream" "lemma"]
+  :inflection-links []}
+
+ {:slug "study-stream"
+  :title "Study Stream"
+  :category :study-and-spaced-repetition
+  :aliases ["study stream" "scroll-back" "completed cards"]
+  :prose-patterns ["Study Stream"]
+  :lead "The downward chronological session feed of Study Cards you have completed during your current visit, leading down to your active Study Card or caught-up summary. Lets you scroll back to re-read notes, replay audio, or inspect grammar without re-submitting past answers."
+  :examples ["If you scroll up through completed cards, a bottom jump popover lets you hop straight back to the active card without spoiling it."
+             "Study Stream history resets cleanly on a fresh page visit."]
+  :related-glossary ["study-card" "personal-note" "recall-ratings"]
+  :inflection-links []}
+
+ {:slug "rolling-pace-forecast"
+  :title "Progress breakdown & rolling pace forecast"
+  :category :study-and-spaced-repetition
+  :aliases ["forecast" "rolling pace" "milestones" "ETA" "completion forecast" "progress breakdown"]
+  :prose-patterns ["rolling pace" "completion forecast"]
+  :lead "Summarizes how many active lemmas are New, Learning, Review, or Already known and estimates completion dates for Top 100, Top 500, Top 1,000, and full catalogue milestones using your actual 14-day rolling pace (falling back to your daily new-card limit during cold start)."
+  :examples ["After at least 3 active days in the last 14 days, ETAs reflect your real daily new-card pace."
+             "Known Lemmas and retired lemmas are excluded from remaining milestone counts."]
+  :related-glossary ["daily-new-limit" "frequency-rank" "known-lemma" "card-states"]
+  :inflection-links []}]

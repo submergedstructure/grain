@@ -2054,7 +2054,22 @@
                                        :inflection-classes [{:class :noun-masc-inanimate}]
                                        :inflection-note "Regular masc inanimate with locative sg w domu."})))))
           (let [browse-entry (first (:entries (lemmas/browse ctx {:page 1 :limit 10})))
-                prof-html (pr-str (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "dom"})))
+                prof-hiccup (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "dom"}))
+                prof-html (pr-str prof-hiccup)
+                note-node (->> (tree-seq coll? seq prof-hiccup)
+                               (filter #(and (vector? %)
+                                             (map? (second %))
+                                             (= "true" (:data-inflection-note (second %)))))
+                               first)
+                note-text (letfn [(extract [node]
+                                    (cond
+                                      (string? node) node
+                                      (vector? node) (apply str (map extract (if (map? (second node))
+                                                                               (drop 2 node)
+                                                                               (rest node))))
+                                      (sequential? node) (apply str (map extract node))
+                                      :else ""))]
+                            (extract note-node))
                 study-pl-html (pr-str (:datastar/hiccup (run-query signed-in-ctx :lemma/study-page {:now-ms 1765972800000})))
                 preview-pl-html (pr-str (:datastar/hiccup (run-query ctx :lemma/study-page {:now-ms 1765972800000})))
                 prod-prompt (lemmas/production-prompt (lemmas/profile ctx "dom"))]
@@ -2062,7 +2077,9 @@
             (is (= "/inflections?tab=nouns&class=noun-masc-inanimate"
                    (:href (first (:inflection-classes browse-entry)))))
             (is (str/includes? prof-html "noun-masc-inanimate"))
-            (is (str/includes? prof-html "Regular masc inanimate with locative sg w domu."))
+            (is (= "Regular masc inanimate with locative sg w domu." note-text))
+            (is (str/includes? (pr-str note-node) ":data-glossary-term \"masculine-inanimate\""))
+            (is (str/includes? (pr-str note-node) ":data-glossary-term \"locative\""))
             (is (str/includes? study-pl-html ":data-morphology-role \"study-front\""))
             (is (str/includes? study-pl-html "noun-masc-inanimate"))
             (is (str/includes? preview-pl-html ":data-morphology-role \"study-front\""))
@@ -2441,3 +2458,104 @@
                   page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "legacy-pat"}))]
               (is (= "kot" (:lemma p)))
               (is (str/includes? (pr-str page) "Kot śpi.")))))))))
+
+(deftest curated-learner-glossary-catalog-search-prose-linking-and-ui-coverage
+  (with-context
+    (fn [ctx]
+      (testing "curated Learner Glossary catalog passes structural, cross-link, and precision-policy validation"
+        (is (= 4 (count lemmas/glossary-categories)))
+        (is (= [:parts-of-speech-and-meaning
+                :cases-and-gender
+                :verbs-and-inflection
+                :study-and-spaced-repetition]
+               (mapv :id lemmas/glossary-categories)))
+        (is (empty? (lemmas/validate-glossary-catalog)))
+        (is (>= (count lemmas/glossary-entries) 60))
+        (doseq [cat-id (map :id lemmas/glossary-categories)]
+          (is (pos? (count (filter #(= cat-id (:category %)) lemmas/glossary-entries)))
+              (str "Expected entries in category " cat-id))))
+
+      (testing "100% of structured UI domain enums and views.clj literal glossary triggers resolve to curated entries"
+        (doseq [[label-map expected-keys]
+                [[lemmas/pos->glossary-slug [:verb :noun :adjective :adverb :preposition :pronoun
+                                             :conjunction :particle :numeral :interjection :expression]]
+                 [lemmas/aspect->glossary-slug [:imperfective :perfective :biaspectual]]
+                 [lemmas/gender->glossary-slug [:masculine-personal :masculine-animate :masculine-inanimate
+                                                :feminine :neuter]]
+                 [lemmas/connection-kind->glossary-slug [:aspect-partner :confusable-contrast :fixed-expression]]
+                 [lemmas/study-status->glossary-slug [:known :new :learning :review]]
+                 [lemmas/study-state->glossary-slug [:new :learning :review :relearning]]]]
+          (is (= (set expected-keys) (set (keys label-map))))
+          (doseq [[k slug] label-map]
+            (is (some? (lemmas/glossary-entry slug))
+                (str "Missing Glossary Entry for " k " -> " slug))))
+        (let [views-src (slurp "components/lemma-service/src/app/lemma_service/views.clj")
+              literal-slugs (concat
+                             (map second (re-seq #"\(glossary-(?:term|pill)\s+\"([a-z0-9-]+)\"" views-src))
+                             (map second (re-seq #":title-glossary-slug\s+\"([a-z0-9-]+)\"" views-src))
+                             (map second (re-seq #"\[\"([a-z0-9-]+)\"\s+\"[^\"]+\"\]" views-src)))]
+          (is (seq literal-slugs))
+          (doseq [slug (distinct literal-slugs)]
+            (is (some? (lemmas/glossary-entry slug))
+                (str "Broken glossary target slug in views.clj: " slug)))))
+
+      (testing "instant search matches titles, abbreviations, Polish grammatical names (with or without diacritics), and explanation text"
+        (is (= "genitive" (:slug (first (lemmas/search-glossary-entries :all "gen.")))))
+        (is (= "genitive" (:slug (first (lemmas/search-glossary-entries :all "dopełniacz")))))
+        (is (= "genitive" (:slug (first (lemmas/search-glossary-entries :all "dopelniacz")))))
+        (is (= "imperfective" (:slug (first (lemmas/search-glossary-entries :all "impf.")))))
+        (is (= "imperfective" (:slug (first (lemmas/search-glossary-entries :all "aspekt niedokonany")))))
+        (is (= "masculine-personal" (:slug (first (lemmas/search-glossary-entries :all "masc.")))))
+        (is (= "person-number" (:slug (first (lemmas/search-glossary-entries :all "1st sg")))))
+        (is (= "fsrs-6" (:slug (first (lemmas/search-glossary-entries :all "FSRS")))))
+        (is (= "reflexive" (:slug (first (lemmas/search-glossary-entries :all "się")))))
+        (is (= "reflexive" (:slug (first (lemmas/search-glossary-entries :all "sie")))))
+        (is (some #(= "fleeting-vowel" (:slug %))
+                  (lemmas/search-glossary-entries :verbs-and-inflection "consonant cluster"))))
+
+      (testing "resolve-glossary-request handles direct entry slugs, category filtering, and graceful degradation for unknown params"
+        (let [direct (lemmas/resolve-glossary-request {:entry "imperfective"})
+              unknown-entry (lemmas/resolve-glossary-request {:entry "does-not-exist"})
+              unknown-cat (lemmas/resolve-glossary-request {:category "bogus-category"})
+              study-only (lemmas/resolve-glossary-request {:category "study-and-spaced-repetition"})]
+          (is (= "imperfective" (:focused-slug direct)))
+          (is (nil? (:notice direct)))
+          (is (= :all (:active-category direct)))
+          (is (nil? (:focused-slug unknown-entry)))
+          (is (str/includes? (:notice unknown-entry) "does-not-exist"))
+          (is (= (count lemmas/glossary-entries) (:matching-count unknown-entry)))
+          (is (= :all (:active-category unknown-cat)))
+          (is (str/includes? (:notice unknown-cat) "bogus-category"))
+          (is (= :study-and-spaced-repetition (:active-category study-only)))
+          (is (every? #(= :study-and-spaced-repetition (:category %)) (:entries study-only)))))
+
+      (testing "precision-over-recall prose linker links unambiguous linguistic/study terms and excludes ambiguous ordinary words and single-quoted Polish words"
+        (let [note "Fleeting e drops in oblique forms; palatalization softens velar stems before locative -e, and plural-only nouns take genitive plural with 3rd sg neuter verbs."
+              segments (lemmas/link-glossary-prose note)
+              linked-slugs (set (keep :glossary-slug segments))]
+          (is (= note (apply str (map :text segments))))
+          (is (contains? linked-slugs "fleeting-vowel"))
+          (is (contains? linked-slugs "grammatical-case"))
+          (is (contains? linked-slugs "palatalization"))
+          (is (contains? linked-slugs "locative"))
+          (is (contains? linked-slugs "plural-only"))
+          (is (contains? linked-slugs "genitive"))
+          (is (contains? linked-slugs "person-number"))
+          (is (contains? linked-slugs "neuter")))
+        (let [ordinary "In this case, a good new review is not hard or easy to register by number or form, and you can stress the word again while learning a known verb or noun."
+              segments (lemmas/link-glossary-prose ordinary)]
+          (is (= ordinary (apply str (map :text segments))))
+          (is (empty? (keep :glossary-slug segments))))
+        (let [quoted "Use 'genitive' only inside quotes vs real genitive outside quotes."
+              segments (lemmas/link-glossary-prose quoted)
+              linked (filter :glossary-slug segments)]
+          (is (= 1 (count linked)))
+          (is (= "genitive" (:text (first linked))))))
+
+      (testing "public :lemma/glossary and :lemma/glossary-page queries execute cleanly without authentication"
+        (let [q-res (:query/result (lemmas/glossary ctx {:entry "sibling-burying"}))
+              page-res (run-query ctx :lemma/glossary-page {:entry "sibling-burying"})]
+          (is (= "sibling-burying" (:focused-slug q-res)))
+          (is (some? (:datastar/hiccup page-res)))
+          (is (str/includes? (pr-str (:datastar/hiccup page-res)) "Polish Learner Glossary"))
+          (is (str/includes? (pr-str (:datastar/hiccup page-res)) "Sibling burying")))))))

@@ -83,6 +83,26 @@
     {:query/result resolved
      :datastar/hiccup (ui/hiccup (views/inflection-guide-page view-data) opts)}))
 
+(defquery :lemma glossary
+  {:authorized? (constantly true)
+   :grain.event-model/reads #{}}
+  "Return the curated four-category Learner Glossary catalog, filtered matches, and resolved entry focus."
+  [{:keys [query]}]
+  {:query/result (logic/resolve-glossary-request query)})
+
+(defquery :lemma glossary-page
+  {:authorized? (constantly true)
+   :datastar/path "/glossary"
+   :datastar/title "Polish Learner Glossary"
+   :grain.event-model/reads #{}}
+  "Render the public four-category Learner Glossary page with instant search, category filtering, and direct entry URLs."
+  [{:keys [query query-registry auth-claims]}]
+  (let [resolved (logic/resolve-glossary-request query)
+        view-data (assoc resolved :auth-claims auth-claims)
+        opts (cond-> {} query-registry (assoc :query-registry query-registry))]
+    {:query/result resolved
+     :datastar/hiccup (ui/hiccup (views/glossary-page view-data) opts)}))
+
 ;; --- Spaced Repetition Study Queries ---
 
 (defn- load-study-data
@@ -139,5 +159,15 @@
    (qp/process-query
     (assoc ctx :query (assoc params
                              :query/name :lemma/inflection-guide
+                             :query/id (random-uuid)
+                             :query/timestamp (time/now))))))
+
+(defn glossary
+  "Execute the :lemma/glossary query through the Grain query processor."
+  ([ctx] (glossary ctx {}))
+  ([ctx params]
+   (qp/process-query
+    (assoc ctx :query (assoc params
+                             :query/name :lemma/glossary
                              :query/id (random-uuid)
                              :query/timestamp (time/now))))))

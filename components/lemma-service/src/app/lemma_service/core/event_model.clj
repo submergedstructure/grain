@@ -202,6 +202,16 @@
      :schema s/inflection-guide-query
      :reads #{}}
 
+    :lemma/glossary
+    {:description "Return curated four-category Learner Glossary entries, filtered matches, and resolved direct-entry focus."
+     :schema s/glossary-query
+     :reads #{}}
+
+    :lemma/glossary-page
+    {:description "Render the public four-category Learner Glossary page with instant search, category filtering, and direct shareable entry URLs."
+     :schema s/glossary-query
+     :reads #{}}
+
     :lemma/study-queue
     {:description "Prioritized FSRS-6 Study Queue, daily pacing, study-ahead status, progress breakdown, rolling milestone forecast, Known Lemmas, Personal Notes, and settings for the signed-in account."
      :schema s/study-queue-query
@@ -237,6 +247,14 @@
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerInflectionGuide"}]}
+
+    :lemma/glossary-screen
+    {:description "Public four-category Polish Learner Glossary screen with instant search across titles, aliases, Polish grammatical names, and explanations, plus direct shareable per-entry URLs."
+     :queries #{:lemma/glossary-page}
+     :commands #{}
+     :grain/allium [{:spec "app.allium"
+                     :kind :surface
+                     :name "LearnerGlossary"}]}
 
     :lemma/study-screen
     {:description "Catalogue-backed Polish Lemma FSRS-6 scrollable Study Stream screen with varied card entrance transitions, chronological locked scroll-back history, non-spoiling jump-to-current popover, reachable top controls, interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, above-stream rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and direct Lemma Profile links."
@@ -278,6 +296,11 @@
     {:description "Learners browse the public five-tab Polish Inflection Guide directly or through shareable tab and Inflection Class links."
      :steps [{:from nil :to [:query :lemma/inflection-guide-page]}
              {:from [:query :lemma/inflection-guide-page] :to [:screen :lemma/inflection-guide-screen]}]}
+
+    :lemma/glossary-reference
+    {:description "Learners browse and search the public four-category Learner Glossary directly or via shareable per-entry links."
+     :steps [{:from nil :to [:query :lemma/glossary-page]}
+             {:from [:query :lemma/glossary-page] :to [:screen :lemma/glossary-screen]}]}
 
     :lemma/study-lifecycle
     {:description "Learners preview Study locally when signed out, conservatively migrate preview progress on sign-in, and review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."

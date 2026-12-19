@@ -379,7 +379,7 @@ contract PolishInflectionGuide {
     @invariant PublicFiveTabGuide
         -- Any Learner can open the public five-tab Polish Inflection Guide (Nouns,
         -- Adjectives, Pronouns, Numerals, and Verbs) from top-level navigation
-        -- alongside Study and Lemma Reference without signing in. Each tab presents
+        -- alongside Study, Lemma Reference, and Glossary without signing in. Each tab presents
         -- compact ending tables with bolded endings on familiar exemplar words and
         -- concise stem-alternation notes covering Nouns subtypes (Masc Personal
         -- standard and -a, Masc Animate, Masc Inanimate, Fem -a, Fem -i, Fem
@@ -412,6 +412,72 @@ contract PolishInflectionGuide {
         -- the highlight inside the overlay, and closing the overlay preserves active
         -- Study Card reveal state, Study Stream scroll-back history, browse/search
         -- loaded rows and scroll position, and unsaved Personal Note edits intact.
+}
+
+contract PolishLearnerGlossary {
+    @invariant PublicFourCategoryGlossary
+        -- Any Learner can open the public, curated, read-only Learner Glossary
+        -- from top-level navigation alongside Study, Lemma Reference, and
+        -- Inflection Guide without signing in. Curated Glossary Entries are
+        -- organized into four categories (Parts of Speech & Meaning, Cases &
+        -- Gender, Verbs & Inflection, and Study & Spaced Repetition) and provide
+        -- 100% coverage of all structured linguistic and study labels surfaced
+        -- across Study, Study Preview, Lemma Reference, Lemma Profiles, and the
+        -- Inflection Guide, plus recurring linguistic terms used in curated notes
+        -- (such as fleeting vowel, palatalization, stem alternation, case
+        -- government, reflexive, plural-only, and penultimate stress), with zero
+        -- broken UI label targets or broken cross-links. Each Glossary Entry
+        -- includes a quick-glance plain-English explanation tailored to English
+        -- speakers learning Polish, 1-2 concrete Polish/English or app examples
+        -- (with illustrative Polish words rendered as plain non-navigating text),
+        -- an optional Polish grammatical name for linguistic entries, searchable
+        -- abbreviations and aliases, and optional validated cross-links to related
+        -- Glossary Entries and Inflection Guide sections.
+
+    @invariant InstantSearchAndDirectUrls
+        -- The standalone Learner Glossary page supports category filtering and
+        -- instant search (case- and Polish-diacritic-insensitive) across entry
+        -- titles, common abbreviations and aliases, Polish grammatical names, and
+        -- explanation text. Direct shareable per-entry URLs open and highlight the
+        -- requested Glossary Entry cleanly, while unknown entry or category
+        -- parameters degrade gracefully to the glossary with a concise
+        -- non-blocking notice.
+
+    @invariant InContextLookupAndSpoilerSafety
+        -- Subtle, keyboard- and touch-accessible dotted/underlined term triggers
+        -- (without '?' icon clutter) attach to structured linguistic and study
+        -- labels, headings, and badges across Study (active cards, completed Study
+        -- Stream cards, Study settings, progress/forecast labels, and signed-out
+        -- Study Preview), Lemma Reference (browse/search rows, Lemma Profiles,
+        -- surface-form labels, and cross-Lemma connection headings), and the
+        -- Inflection Guide (case names, gender subtypes, and stem/conjugation
+        -- headings), as well as to unambiguous linguistic and study terms inside
+        -- grammar, Inflection Note, pitfall, surface-form, and Inflection Guide
+        -- prose notes. Prose auto-linking enforces strict precision over recall,
+        -- excluding Polish Example Sentences, Polish headwords, English glosses
+        -- and translations, Personal Notes, and ambiguous ordinary English words.
+        -- Unrevealed PL -> EN and EN -> PL Study Card fronts allow glossary lookup
+        -- strictly for labels already displayed on that front without ever leaking
+        -- hidden EN -> PL headwords, Inflection Classes, Principal Parts,
+        -- Inflection Notes, or card-specific translations. Existing interactive
+        -- controls (Inflection Class links, related Lemma links, audio play
+        -- controls, and rating or Known Lemma actions) retain their primary
+        -- behaviour untouched.
+
+    @invariant ContextPreservingOverlayAndChainedNavigation
+        -- Activating any in-context glossary trigger opens a context-preserving
+        -- overlay displaying the Glossary Entry's plain-English lead, examples,
+        -- optional Polish grammatical name, and cross-links to related Glossary
+        -- Entries and Inflection Guide sections. Inside the overlay, Learners can
+        -- follow cross-linked Glossary Entries, switch seamlessly to a linked
+        -- Inflection Guide overlay section (or trigger a Glossary Entry from
+        -- inside the Inflection Guide overlay), search for another term inside the
+        -- overlay, navigate in-overlay Back history, or expand to the standalone
+        -- Learner Glossary page in one click. Closing the overlay restores focus
+        -- and preserves active Study Card reveal state, Study Stream scroll-back
+        -- history, browse/search loaded rows and scroll position, unsaved Personal
+        -- Notes, and any underlying Inflection Guide or Study settings overlay
+        -- state intact.
 }
 
 rule PublishLemmaProfile {
@@ -508,6 +574,17 @@ surface LearnerInflectionGuide {
         -- Every Learner can browse the public five-tab Polish Inflection Guide from
         -- top-level navigation or direct shareable tab/class URLs, switch tabs,
         -- inspect highlighted ending tables, and clear highlights without signing in.
+}
+
+surface LearnerGlossary {
+    facing learner: Learner
+    @guarantee PublicLearnerGlossaryLookup
+        -- Every Learner can browse and search the public four-category Learner
+        -- Glossary from top-level navigation or direct shareable entry URLs,
+        -- filter by category, follow cross-links to related Glossary Entries and
+        -- Inflection Guide sections, and open any Glossary Entry in a
+        -- context-preserving overlay from Study, Study Preview, Lemma Reference,
+        -- Lemma Profiles, and the Inflection Guide without signing in.
 }
 
 -- Polish lemma spaced repetition study
@@ -752,9 +829,9 @@ contract LemmaSpacedRepetition {
         -- on the Lemma Profile.
 
     @invariant SignedOutStudyPreviewAndMigration
-        -- Top-level navigation links between Study, the Polish Lemma Reference, and
-        -- the Polish Inflection Guide appear across Study, Reference, and Inflection
-        -- Guide views. Signed-out Learners opening Study see a clear, persistently
+        -- Top-level navigation links between Study, the Polish Lemma Reference,
+        -- the Polish Inflection Guide, and the Learner Glossary appear across
+        -- Study, Reference, Inflection Guide, and Glossary views. Signed-out Learners opening Study see a clear, persistently
         -- viewable notice explaining that they are not signed in and should sign in
         -- to save progress or resume where they left off, and can interactively
         -- preview top-ranked Study Cards locally (consuming live Lemma Profile
@@ -800,7 +877,8 @@ contract LemmaSpacedRepetition {
         -- the front), highlights the exact chosen button, disables all card-completion
         -- buttons so past answers cannot be re-submitted, and keeps study and
         -- reference aids active: manual Pronunciation Clip replay (without scroll-back
-        -- autoplay), linked Inflection Class overlay lookup, full Lemma Profile and
+        -- autoplay), linked Inflection Class overlay lookup, in-context Learner
+        -- Glossary overlay lookup, full Lemma Profile and
         -- related Lemma Profile links, toggling the collapsible card-back
         -- extra-details section (synchronizing expanded/collapsed state across all
         -- revealed cards in the current stream while preserving focus and scroll

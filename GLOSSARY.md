@@ -103,3 +103,13 @@ _Avoid_: Declension comment, ending remark, grammar caveat
 The small set of diagnostic conjugated forms a **Learner** needs to remember
 for a Polish verb **Lemma** in order to produce the rest of its paradigm.
 _Avoid_: Verb forms, key forms, conjugation stems
+
+**Learner Glossary**:
+The public, curated in-app reference explaining Polish linguistic terminology
+and application study concepts in plain English for **Learners**.
+_Avoid_: Dictionary, help center, FAQ, domain glossary
+
+**Glossary Entry**:
+A single explained linguistic or study concept in the **Learner Glossary**,
+distinct from a Polish **Lemma**.
+_Avoid_: Glossary term, help article, tooltip, definition card

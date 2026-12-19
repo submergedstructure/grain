@@ -1,5 +1,6 @@
 (ns app.lemma-service.core.logic
   (:require [ai.obney.grain.event-store-v3.interface :as es]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.set :as set]
             [clojure.string :as str]
@@ -26,7 +27,8 @@
            java.time.temporal.ChronoUnit
            java.util.Arrays
            java.util.Locale
-           java.util.UUID))
+           java.util.UUID
+           java.util.regex.Pattern))
 
 ;; --- Text Normalization & Slugs ---
 
@@ -574,6 +576,453 @@
                           :highlight-class-key (name (:id class-lookup))
                           :highlight-meta class-lookup)
       notice (assoc :notice notice))))
+
+;; --- Curated Learner Glossary & Precision Prose Linking ---
+
+(def glossary-resource
+  "Classpath resource containing the curated four-category Polish Learner Glossary."
+  "lemma-service/learner_glossary.edn")
+
+(def glossary-categories
+  "Ordered four-category metadata for the public Learner Glossary."
+  [{:id :parts-of-speech-and-meaning
+    :slug "parts-of-speech-and-meaning"
+    :label "Parts of Speech & Meaning"
+    :summary "Word classes, lemma structure, core vs. extended senses, registers, and frequency rankings."}
+   {:id :cases-and-gender
+    :slug "cases-and-gender"
+    :label "Cases & Gender"
+    :summary "Polish's seven grammatical cases, case government, gender subtypes, number quirks, and invariable words."}
+   {:id :verbs-and-inflection
+    :slug "verbs-and-inflection"
+    :label "Verbs & Inflection"
+    :summary "Verb aspect, conjugations, principal parts, tenses, moods, stem alternations, palatalization, and stress."}
+   {:id :study-and-spaced-repetition
+    :slug "study-and-spaced-repetition"
+    :label "Study & Spaced Repetition"
+    :summary "FSRS-6 scheduling, recall directions, sibling burying, daily pacing, progress forecasts, and personal study tools."}])
+
+(def ^:private glossary-category-by-id
+  (into {} (map (juxt :id identity)) glossary-categories))
+
+(def ^:private glossary-category-by-slug
+  (into {} (map (juxt :slug identity)) glossary-categories))
+
+(def banned-ambiguous-prose-patterns
+  "Ordinary English words excluded from automatic prose linking to preserve precision over recall."
+  #{"case" "cases" "hard" "new" "good" "easy" "again" "review" "number" "register"
+    "stress" "form" "forms" "known" "learning" "verb" "noun" "word" "rank"
+    "aspect" "gender" "past" "future" "present" "stem" "root" "note" "pace"})
+
+(def pos->glossary-slug
+  "Mapping from every LearnerPos keyword to its curated Glossary Entry slug."
+  {:verb "verb"
+   :noun "noun"
+   :adjective "adjective"
+   :adverb "adverb"
+   :preposition "preposition"
+   :pronoun "pronoun"
+   :conjunction "conjunction"
+   :particle "particle"
+   :numeral "numeral"
+   :interjection "interjection"
+   :expression "fixed-expression"})
+
+(def aspect->glossary-slug
+  "Mapping from every VerbAspect keyword to its curated Glossary Entry slug."
+  {:imperfective "imperfective"
+   :perfective "perfective"
+   :biaspectual "biaspectual"})
+
+(def gender->glossary-slug
+  "Mapping from every NounGender keyword to its curated Glossary Entry slug."
+  {:masculine-personal "masculine-personal"
+   :masculine-animate "masculine-animate"
+   :masculine-inanimate "masculine-inanimate"
+   :feminine "feminine"
+   :neuter "neuter"})
+
+(def connection-kind->glossary-slug
+  "Mapping from every ConnectionKind keyword to its curated Glossary Entry slug."
+  {:aspect-partner "aspect-partner"
+   :confusable-contrast "confusable-contrast"
+   :fixed-expression "fixed-expression"})
+
+(def study-status->glossary-slug
+  "Mapping from every reference study status keyword to its curated Glossary Entry slug."
+  {:known "known-lemma"
+   :new "card-states"
+   :learning "card-states"
+   :review "card-states"})
+
+(def study-state->glossary-slug
+  "Mapping from every FSRS card state keyword to its curated Glossary Entry slug."
+  {:new "card-states"
+   :learning "card-states"
+   :review "card-states"
+   :relearning "card-states"})
+
+(defn glossary-href
+  "Build a direct shareable URL for the public Learner Glossary, optionally targeting an entry, category, or search query."
+  ([] "/glossary")
+  ([entry-slug] (glossary-href entry-slug nil))
+  ([entry-slug {:keys [category q]}]
+   (let [cat-meta (when (and category (not= :all category) (not= "all" category))
+                    (or (get glossary-category-by-id category)
+                        (get glossary-category-by-slug (name category))))
+         trimmed-q (when (string? q) (str/trim q))
+         params (cond-> []
+                  (seq entry-slug) (conj (str "entry=" (encode-query-value (str entry-slug))))
+                  cat-meta (conj (str "category=" (encode-query-value (:slug cat-meta))))
+                  (seq trimmed-q) (conj (str "q=" (encode-query-value trimmed-q))))]
+     (if (seq params)
+       (str "/glossary?" (str/join "&" params))
+       "/glossary"))))
+
+(defn- enrich-glossary-entry
+  "Attach derived category metadata, shareable URLs, resolved Inflection Guide links, and folded search fields."
+  [idx {:keys [slug title category polish-name aliases prose-patterns lead examples
+               related-glossary inflection-links] :as entry}]
+  (let [cat-meta (get glossary-category-by-id category)
+        resolved-inflections
+        (mapv (fn [{:keys [tab class label]}]
+                (let [class-meta (when class (get inflection-class-by-id class))
+                      tab-meta (or (when class-meta (get inflection-tab-by-id (:tab class-meta)))
+                                   (get inflection-tab-by-id tab))]
+                  {:tab (:id tab-meta)
+                   :tab-slug (:slug tab-meta)
+                   :tab-index (:index tab-meta)
+                   :class (when (:linkable? class-meta) (:id class-meta))
+                   :class-key (when (:linkable? class-meta) (name (:id class-meta)))
+                   :label (or label (:label class-meta) (:label tab-meta))
+                   :href (inflection-guide-href (:id tab-meta) (when (:linkable? class-meta) (:id class-meta)))}))
+              (or inflection-links []))
+        folded-aliases (mapv fold-polish (or aliases []))
+        folded-examples (mapv fold-polish (or examples []))]
+    (assoc entry
+           :order idx
+           :category-label (:label cat-meta)
+           :category-slug (:slug cat-meta)
+           :href (glossary-href slug)
+           :aliases (vec (or aliases []))
+           :prose-patterns (vec (or prose-patterns []))
+           :examples (vec (or examples []))
+           :related-glossary (vec (or related-glossary []))
+           :inflection-links resolved-inflections
+           :folded-slug (fold-polish slug)
+           :folded-title (fold-polish title)
+           :folded-polish-name (when (seq polish-name) (fold-polish polish-name))
+           :folded-aliases folded-aliases
+           :folded-lead (fold-polish lead)
+           :folded-examples folded-examples)))
+
+(defn- load-glossary-entries
+  "Load and enrich the curated Learner Glossary catalog from classpath EDN."
+  []
+  (let [url (or (io/resource glossary-resource)
+                (throw (ex-info "Curated Learner Glossary resource not found." {:resource glossary-resource})))
+        raw (edn/read-string (slurp url))]
+    (vec (map-indexed enrich-glossary-entry raw))))
+
+(def glossary-entries
+  "Ordered vector of all curated Learner Glossary Entries."
+  (load-glossary-entries))
+
+(def glossary-entry-by-slug
+  "Lookup map from stable Glossary Entry slug string to its enriched map."
+  (into {} (map (juxt :slug identity)) glossary-entries))
+
+(defn glossary-entry
+  "Return the enriched Glossary Entry for slug, or nil if unknown."
+  [slug]
+  (when (string? slug)
+    (get glossary-entry-by-slug (str/lower-case (str/trim slug)))))
+
+(defn validate-glossary-catalog
+  "Validate all curated Glossary Entries, cross-links, Inflection Guide targets, and prose-linking allow-lists."
+  ([] (validate-glossary-catalog glossary-entries))
+  ([entries]
+   (let [slug-counts (frequencies (map :slug entries))
+         slug-set (set (keys slug-counts))]
+     (vec
+      (concat
+       (for [[slug cnt] slug-counts :when (> cnt 1)]
+         (str "Duplicate Glossary Entry slug: " slug))
+       (mapcat
+        (fn [{:keys [slug title category lead examples related-glossary inflection-links prose-patterns]}]
+          (cond-> []
+            (str/blank? slug)
+            (conj "Glossary Entry is missing a slug.")
+
+            (str/blank? title)
+            (conj (str "Glossary Entry " slug " is missing a title."))
+
+            (not (contains? glossary-category-by-id category))
+            (conj (str "Glossary Entry " slug " has unknown category " category "."))
+
+            (str/blank? lead)
+            (conj (str "Glossary Entry " slug " is missing a plain-English lead."))
+
+            (not (<= 1 (count examples) 2))
+            (conj (str "Glossary Entry " slug " must have 1-2 concrete examples."))
+
+            (some str/blank? examples)
+            (conj (str "Glossary Entry " slug " contains a blank example."))
+
+            true
+            (into
+             (for [target related-glossary
+                   :when (or (= target slug) (not (contains? slug-set target)))]
+               (str "Glossary Entry " slug " has invalid related-glossary target: " target)))
+
+            true
+            (into
+             (for [{:keys [tab class]} inflection-links
+                   :let [tab-meta (get inflection-tab-by-id tab)
+                         class-meta (when class (get inflection-class-by-id class))]
+                   :when (or (nil? tab-meta)
+                             (and class (or (nil? class-meta)
+                                            (not (:linkable? class-meta))
+                                            (not= (:tab class-meta) tab))))]
+               (str "Glossary Entry " slug " has invalid inflection-link: " tab " / " class)))
+
+            true
+            (into
+             (for [pat prose-patterns
+                   :let [folded (fold-polish pat)]
+                   :when (or (str/blank? folded)
+                             (contains? banned-ambiguous-prose-patterns folded))]
+               (str "Glossary Entry " slug " has disallowed ambiguous prose pattern: " pat)))))
+        entries))))))
+
+(defn- glossary-search-rank
+  "Return a numeric match tier (0 best, 3 body match) or nil if an entry does not match folded query."
+  [{:keys [folded-slug folded-title folded-polish-name folded-aliases folded-lead folded-examples]}
+   folded-q tokens]
+  (let [head-fields (remove str/blank? (concat [folded-slug folded-title folded-polish-name] folded-aliases))
+        body-text (str/join " " (concat head-fields [folded-lead] folded-examples))]
+    (cond
+      (some #(= % folded-q) head-fields) 0
+      (some #(str/starts-with? % folded-q) head-fields) 1
+      (some #(str/includes? % folded-q) head-fields) 2
+      (or (str/includes? body-text folded-q)
+          (and (> (count tokens) 1)
+               (every? #(str/includes? body-text %) tokens))) 3
+      :else nil)))
+
+(defn search-glossary-entries
+  "Filter and rank curated Glossary Entries by optional category id and case-/diacritic-insensitive search query."
+  ([category-id query-text]
+   (search-glossary-entries glossary-entries category-id query-text))
+  ([entries category-id query-text]
+   (let [cat-filtered (if (and category-id (not= :all category-id))
+                        (filterv #(= category-id (:category %)) entries)
+                        (vec entries))
+         folded-q (fold-polish (or query-text ""))]
+     (if (str/blank? folded-q)
+       cat-filtered
+       (let [tokens (vec (remove str/blank? (str/split folded-q #"\s+")))]
+         (->> cat-filtered
+              (keep (fn [entry]
+                      (when-let [tier (glossary-search-rank entry folded-q tokens)]
+                        [tier (:order entry) entry])))
+              (sort-by (juxt first second))
+              (mapv #(nth % 2))))))))
+
+(defn resolve-glossary-request
+  "Normalize raw :entry, :category, and :q params into valid Learner Glossary state with graceful degradation."
+  [{:keys [entry category q]}]
+  (let [raw-entry (when (string? entry) (str/trim entry))
+        raw-category (when (string? category) (str/trim category))
+        raw-q (if (string? q) (str/trim q) "")
+        entry-lookup (when (seq raw-entry)
+                       (glossary-entry raw-entry))
+        unknown-entry? (and (seq raw-entry) (nil? entry-lookup))
+        cat-lookup (when (and (seq raw-category)
+                              (not= "all" (str/lower-case raw-category)))
+                     (get glossary-category-by-slug (str/lower-case raw-category)))
+        unknown-cat? (and (seq raw-category)
+                          (not= "all" (str/lower-case raw-category))
+                          (nil? cat-lookup))
+        active-category (cond
+                          (and entry-lookup cat-lookup (not= (:id cat-lookup) (:category entry-lookup)))
+                          :all
+
+                          cat-lookup
+                          (:id cat-lookup)
+
+                          :else
+                          :all)
+        active-category-slug (if (= :all active-category)
+                               "all"
+                               (get-in glossary-category-by-id [active-category :slug]))
+        filtered-entries (search-glossary-entries glossary-entries active-category raw-q)
+        category-counts (into {:all (count glossary-entries)}
+                              (map (fn [{:keys [id]}]
+                                     [id (count (filter #(= id (:category %)) glossary-entries))]))
+                              glossary-categories)
+        notice (cond
+                 (and unknown-entry? unknown-cat?)
+                 (str "Glossary entry \"" raw-entry "\" and category \"" raw-category
+                      "\" were not found — showing the full Learner Glossary.")
+
+                 unknown-entry?
+                 (str "Glossary entry \"" raw-entry
+                      "\" was not found — browse or search all curated terms below.")
+
+                 unknown-cat?
+                 (str "Glossary category \"" raw-category
+                      "\" was not found — showing all categories.")
+
+                 :else nil)]
+    (cond-> {:categories glossary-categories
+             :category-counts category-counts
+             :active-category active-category
+             :active-category-slug active-category-slug
+             :query raw-q
+             :entries filtered-entries
+             :all-entries glossary-entries
+             :total-entries (count glossary-entries)
+             :matching-count (count filtered-entries)}
+      entry-lookup (assoc :focused-slug (:slug entry-lookup)
+                          :focused-entry entry-lookup)
+      notice (assoc :notice notice))))
+
+(def ^:private prose-pattern-index
+  (let [pairs (for [{:keys [slug prose-patterns]} glossary-entries
+                    pat prose-patterns
+                    :let [trimmed (str/trim (str pat))]
+                    :when (seq trimmed)]
+                [(.toLowerCase ^String trimmed Locale/ROOT) slug])
+        pattern->slug (into {} pairs)
+        ordered (sort-by (fn [[pat _]] [(- (count pat)) pat]) pattern->slug)
+        alt (str/join "|" (map (fn [[pat _]] (Pattern/quote pat)) ordered))]
+    {:pattern->slug pattern->slug
+     :regex (when (seq alt)
+              (Pattern/compile
+               (str "(?iu)(?<![\\p{L}\\p{N}_-])(?:" alt ")(?![\\p{L}\\p{N}_-])")))}))
+
+(defn- link-unquoted-prose-span
+  "Split an unquoted English explanatory text span into plain and allow-listed glossary-linked segments."
+  [text]
+  (let [{:keys [pattern->slug ^Pattern regex]} prose-pattern-index]
+    (if (or (str/blank? text) (nil? regex))
+      [{:text (str text) :glossary-slug nil}]
+      (let [matcher (.matcher regex ^CharSequence text)]
+        (loop [idx 0
+               out []]
+          (if (.find matcher)
+            (let [start (.start matcher)
+                  end (.end matcher)
+                  matched (subs text start end)
+                  slug (get pattern->slug (.toLowerCase ^String matched Locale/ROOT))
+                  out' (cond-> out
+                         (> start idx) (conj {:text (subs text idx start) :glossary-slug nil})
+                         true (conj {:text matched :glossary-slug slug}))]
+              (recur end out'))
+            (cond-> out
+              (< idx (count text)) (conj {:text (subs text idx) :glossary-slug nil}))))))))
+
+(def ^:private glossary-quoted-span-pattern
+  #"(?<![\p{L}\p{N}])'[^'\n]{1,64}'(?![\p{L}\p{N}])")
+
+(defn link-glossary-prose
+  "Tokenize curated explanatory prose (grammar notes, Inflection Notes, pitfalls, surface-form labels, and Inflection Guide notes) into plain and glossary-linked segments while skipping single-quoted Polish words."
+  [text]
+  (if (or (not (string? text)) (str/blank? text))
+    []
+    (let [matcher (re-matcher glossary-quoted-span-pattern text)]
+      (loop [idx 0
+             out []]
+        (if (.find matcher)
+          (let [start (.start matcher)
+                end (.end matcher)
+                before (when (> start idx) (subs text idx start))
+                quoted (subs text start end)
+                out' (cond-> out
+                       (seq before) (into (link-unquoted-prose-span before))
+                       true (conj {:text quoted :glossary-slug nil}))]
+            (recur end out'))
+          (let [tail (when (< idx (count text)) (subs text idx))]
+            (cond-> out
+              (seq tail) (into (link-unquoted-prose-span tail)))))))))
+
+(defn- json-escape-string
+  "Escape a string value as a valid JSON string literal."
+  [s]
+  (let [sb (StringBuilder. "\"")]
+    (dotimes [i (count s)]
+      (let [ch (.charAt ^String s i)]
+        (case ch
+          \" (.append sb "\\\"")
+          \\ (.append sb "\\\\")
+          \backspace (.append sb "\\b")
+          \formfeed (.append sb "\\f")
+          \newline (.append sb "\\n")
+          \return (.append sb "\\r")
+          \tab (.append sb "\\t")
+          (if (< (int ch) 0x20)
+            (.append sb (format "\\u%04x" (int ch)))
+            (.append sb ch)))))
+    (.append sb "\"")
+    (str sb)))
+
+(defn- encode-json
+  "Encode a simple Clojure value (nil, boolean, number, string, keyword, sequential, map) as JSON."
+  [v]
+  (cond
+    (nil? v) "null"
+    (boolean? v) (if v "true" "false")
+    (number? v) (str v)
+    (string? v) (json-escape-string v)
+    (keyword? v) (json-escape-string (name v))
+    (map? v) (str "{"
+                  (str/join "," (map (fn [[k val]]
+                                       (str (json-escape-string (if (keyword? k) (name k) (str k)))
+                                            ":" (encode-json val)))
+                                     v))
+                  "}")
+    (sequential? v) (str "[" (str/join "," (map encode-json v)) "]")
+    :else (json-escape-string (str v))))
+
+(def ^:private glossary-client-json-delay
+  (delay
+    (encode-json
+     {:categories (mapv (fn [{:keys [id slug label summary]}]
+                          {:id (name id)
+                           :slug slug
+                           :label label
+                           :summary summary})
+                        glossary-categories)
+      :entries (mapv (fn [{:keys [slug title category-slug category-label polish-name aliases
+                                  lead examples related-glossary inflection-links href]}]
+                       {:slug slug
+                        :title title
+                        :categorySlug category-slug
+                        :categoryLabel category-label
+                        :polishName (or polish-name "")
+                        :aliases aliases
+                        :lead lead
+                        :examples examples
+                        :related (mapv (fn [r-slug]
+                                         {:slug r-slug
+                                          :title (:title (get glossary-entry-by-slug r-slug))
+                                          :href (glossary-href r-slug)})
+                                       related-glossary)
+                        :inflectionLinks (mapv (fn [{:keys [tab-slug tab-index class-key label href]}]
+                                                 {:tabSlug tab-slug
+                                                  :tabIndex tab-index
+                                                  :classKey (or class-key "")
+                                                  :label label
+                                                  :href href})
+                                               inflection-links)
+                        :href href})
+                     glossary-entries)})))
+
+(defn glossary-client-json
+  "Return the cached JSON payload of all curated Glossary Entries for the browser overlay and instant search."
+  []
+  @glossary-client-json-delay)
 
 (defn format-principal-parts
   "Format verb Principal Parts into structured display tokens (always 1st+2nd sg non-past, optional past and imperative)."

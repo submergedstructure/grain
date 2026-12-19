@@ -1396,3 +1396,132 @@
       (finally
         (doseq [file (reverse (file-seq dir))]
           (io/delete-file file))))))
+
+(deftest learner-glossary-study-spoiler-safety-context-preservation-and-handoff
+  (let [dir (.toFile (Files/createTempDirectory "lemma-study-glossary-test-" (make-array FileAttribute 0)))
+        sent (LinkedBlockingQueue.)
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :email/sender (recording-sender sent)
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
+    (try
+      (let [system (app/start opts)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            origin (str "http://127.0.0.1:" port)]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (users/provision! ctx "glossary-study@example.org")
+
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))]
+            (testing "signed-out Study Preview supports spoiler-safe lookup on unrevealed fronts, completed Study Stream cards, and Glossary <-> Inflection Guide overlay handoff"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (.navigate page (str origin "/study"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary && !!window.__lemmaInflectionGuide && !!window.__lemmaStudyStream && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+
+                  (.click (.locator page "#study-card [data-principal-parts='true'] button[data-glossary-term='principal-parts']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "principal-parts" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (is (= 0 (.count (.locator page "#glossary-overlay-examples a"))))
+                  (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+                  (is (not (.isVisible (.locator page "#study-card-back"))))
+
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#rate-good"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+
+                  (.click (.first (.locator page "#study-stream-history [data-history-index='1'] button[data-glossary-term]")))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+                  (is (= "w" (.textContent (.locator page "#study-card-headword"))))
+                  (is (= 1 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+
+                  (.selectOption (.locator page "#preview-recall-direction") "en-to-pl")
+                  (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl' && document.querySelector('#study-card')?.dataset.lemmaSlug === 'być'")
+                  (is (not (.isVisible (.locator page "#study-card-headword"))))
+                  (is (= "Imperfective verb" (.textContent (.locator page "#study-card-aspect"))))
+                  (is (= 0 (.count (.locator page "#study-card-production-prompt .study-example-item [data-glossary-term]"))))
+
+                  (.click (.locator page "#study-card-aspect"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "imperfective" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (is (= 0 (.count (.locator page "#glossary-overlay-examples a"))))
+                  (is (not (.isVisible (.locator page "#study-card-headword"))))
+
+                  (.click (.first (.locator page "#glossary-overlay-inflections a[data-glossary-inflection-link='true']")))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false && document.getElementById('inflection-guide-modal')?.isOpen === true")
+                  (is (= "verbs" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
+                  (is (.isVisible (.locator page "#inflection-overlay-back-glossary-btn")))
+
+                  (.click (.locator page "#inflection-overlay-back-glossary-btn"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false && document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "imperfective" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+
+                  (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+                  (is (not (.isVisible (.locator page "#study-card-back"))))
+                  (is (not (.isVisible (.locator page "#study-card-headword"))))
+                  (is (empty? @errors)))))
+
+            (testing "signed-in Study preserves unsaved Personal Note drafts and unsaved FSRS-6 Settings edits across Glossary lookups"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (http-post-form origin "/auth/magic-link" "email-address=glossary-study%40example.org")
+                  (let [message (.poll sent 30 TimeUnit/SECONDS)
+                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                    (is (some? verify-path))
+                    (.navigate page (str origin verify-path))
+                    (.waitFor (.locator page "a[href='/study']"))
+                    (.click (.locator page "a[href='/study']"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary")
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (.click (.locator page "#add-personal-note-btn"))
+                    (.waitFor (.locator page "#personal-note-input"))
+                    (.fill (.locator page "#personal-note-input") "Unsaved mnemonic preserved across glossary lookup")
+
+                    (.click (.locator page "#study-card-back button[data-glossary-term='personal-note']"))
+                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                    (is (= "personal-note" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                    (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+                    (is (.isVisible (.locator page "#personal-note-form")))
+                    (is (= "Unsaved mnemonic preserved across glossary lookup"
+                           (.inputValue (.locator page "#personal-note-input"))))
+
+                    (.click (.locator page "#open-settings-btn"))
+                    (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                    (.fill (.locator page "#settings-max-interval") "240")
+                    (.click (.locator page "#fsrs-settings-modal .study-field-label button[data-glossary-term='desired-retention']"))
+                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                    (is (= "desired-retention" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                    (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false && document.getElementById('fsrs-settings-modal')?.isOpen === true")
+                    (is (= "240" (.inputValue (.locator page "#settings-max-interval"))))
+                    (is (empty? @errors)))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))

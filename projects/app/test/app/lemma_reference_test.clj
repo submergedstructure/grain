@@ -714,7 +714,7 @@
     (is (= 1 (.count (.locator page "[data-lemma-slug='być'] a[data-inflection-class-link='true'][data-inflection-class='verb-irregular-byc']"))))
     (is (= 2 (.count (.locator page "[data-lemma-slug='jeden'] a[data-inflection-class-link='true']"))))
     (is (= 2 (.count (.locator page "[data-lemma-slug='polski'] a[data-inflection-class-link='true'][data-inflection-class='adj-velar']"))))
-    (is (= 1 (.count (.locator page "[data-lemma-slug='kakao'] span[data-inflection-invariable='true']"))))
+    (is (= 1 (.count (.locator page "[data-lemma-slug='kakao'] [data-inflection-invariable='true'][data-glossary-term='invariable']"))))
     (is (= 0 (.count (.locator page "[data-lemma-slug='kakao'] a[data-inflection-class-link='true']"))))
     (is (= 0 (.count (.locator page "[data-lemma-slug='w'] [data-inflection-class-link], [data-lemma-slug='w'] [data-inflection-invariable]"))))
     (is (= 0 (.count (.locator page "[data-lemma-slug='jak'] [data-inflection-class-link], [data-lemma-slug='jak'] [data-inflection-invariable]"))))
@@ -810,3 +810,117 @@
             (with-open [browser (.launch engine)
                         page (.newPage browser)]
               (is (empty? (exercise-inflection-guide-and-reference-journey page base-url))))))))))
+
+(defn- exercise-learner-glossary-reference-journey [page base-url]
+  (let [errors (atom [])]
+    (.onPageError page (reify Consumer (accept [_ msg] (swap! errors conj msg))))
+    (.setDefaultTimeout page 15000)
+
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-results"))
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary && !!window.__lemmaInflectionGuide")
+    (is (.isVisible (.locator page "a[data-nav-link='glossary']")))
+
+    (.click (.locator page "a[data-nav-link='glossary']"))
+    (.waitFor (.locator page "#learner-glossary-standalone"))
+    (.waitForFunction page "() => !!window.__lemmaGlossary")
+    (is (str/includes? (.url page) "/glossary"))
+    (is (= 4 (.count (.locator page "[data-glossary-category-section]"))))
+
+    (.click (.locator page "[data-glossary-category-btn='study-and-spaced-repetition']"))
+    (.waitForFunction page "() => document.getElementById('learner-glossary-standalone')?.dataset.glossaryActiveCategory === 'study-and-spaced-repetition'")
+    (is (.isVisible (.locator page "[data-glossary-entry-card='desired-retention']")))
+    (is (not (.isVisible (.locator page "[data-glossary-entry-card='genitive']"))))
+
+    (.click (.locator page "[data-glossary-category-btn='all']"))
+    (.fill (.locator page "#glossary-search") "dopelniacz")
+    (.waitForFunction page "() => !document.querySelector('[data-glossary-entry-card=\"genitive\"]')?.hidden")
+    (is (.isVisible (.locator page "[data-glossary-entry-card='genitive']")))
+    (is (not (.isVisible (.locator page "[data-glossary-entry-card='sibling-burying']"))))
+
+    (.fill (.locator page "#glossary-search") "FSRS")
+    (.waitForFunction page "() => !document.querySelector('[data-glossary-entry-card=\"fsrs-6\"]')?.hidden")
+    (is (.isVisible (.locator page "[data-glossary-entry-card='fsrs-6']")))
+
+    (.click (.locator page "#glossary-search-clear"))
+    (.waitForFunction page "() => document.querySelector('#glossary-search')?.value === ''")
+
+    (.navigate page (str base-url "/glossary?entry=imperfective"))
+    (.waitFor (.locator page "#learner-glossary-standalone"))
+    (is (= "true" (.getAttribute (.locator page "[data-glossary-entry-card='imperfective']") "data-glossary-focused")))
+    (is (.isVisible (.locator page "#glossary-focused-banner")))
+
+    (.navigate page (str base-url "/glossary?entry=no-such-term"))
+    (.waitFor (.locator page "#glossary-notice"))
+    (is (str/includes? (.textContent (.locator page "#glossary-notice")) "no-such-term"))
+    (is (.isVisible (.locator page "[data-glossary-entry-card='genitive']")))
+
+    (.navigate page (str base-url "/reference"))
+    (.waitFor (.locator page "#lemma-results"))
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary && !!window.__lemmaInflectionGuide")
+    (let [scroll-before (.evaluate page "() => { window.scrollTo(0, 220); return window.scrollY; }")]
+      (.click (.first (.locator page "#lemma-results button[data-glossary-term='verb']")))
+      (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+      (is (= "verb" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+      (is (= 0 (.count (.locator page "#glossary-overlay-examples a"))))
+      (is (= "/glossary?entry=verb" (.getAttribute (.locator page "#glossary-overlay-expand-link") "href")))
+
+      (.click (.locator page "#glossary-overlay-related button[data-glossary-overlay-jump='verb-aspect']"))
+      (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.dataset.activeGlossarySlug === 'verb-aspect'")
+      (is (.isVisible (.locator page "#glossary-overlay-back-btn")))
+
+      (.fill (.locator page "#glossary-overlay-search") "fleeting e")
+      (.waitFor (.locator page "#glossary-overlay-search-results button[data-glossary-overlay-jump='fleeting-vowel']"))
+      (.click (.locator page "#glossary-overlay-search-results button[data-glossary-overlay-jump='fleeting-vowel']"))
+      (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.dataset.activeGlossarySlug === 'fleeting-vowel'")
+
+      (.click (.locator page "#glossary-overlay-back-btn"))
+      (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.dataset.activeGlossarySlug === 'verb-aspect'")
+      (.click (.locator page "#glossary-overlay-back-btn"))
+      (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.dataset.activeGlossarySlug === 'verb'")
+
+      (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+      (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+      (is (< (Math/abs (- (double (.evaluate page "() => window.scrollY")) (double scroll-before))) 40)))
+
+    (.navigate page (str base-url "/lemmas/" (encode-segment "bać")))
+    (.waitFor (.locator page "#lemma-profile[data-lemma-slug='bać']"))
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaGlossary && !!window.__lemmaInflectionGuide")
+    (is (= 0 (.count (.locator page "#lemma-senses .lemma-pattern-pl [data-glossary-term]"))))
+
+    (.click (.locator page "[data-lemma-morphology='true'] a[data-inflection-class-link='true']"))
+    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+    (is (= "verbs" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
+    (is (= "verb-conj-2" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
+
+    (.click (.first (.locator page "#inflection-guide-modal [data-inflection-tab-panel='verbs'] button[data-glossary-term='inflection-class']")))
+    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+    (is (= "inflection-class" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+
+    (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false && document.getElementById('inflection-guide-modal')?.isOpen === true")
+    (is (= "verbs" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
+    (is (= "verb-conj-2" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
+    (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
+    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
+
+    (.navigate page (str base-url "/inflections?tab=nouns"))
+    (.waitFor (.locator page "#inflection-guide-standalone"))
+    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary && !!window.__lemmaInflectionGuide")
+    (.click (.first (.locator page "#inflection-guide-standalone [data-inflection-tab-panel='nouns'] button[data-glossary-term='fleeting-vowel']")))
+    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+    (is (= "fleeting-vowel" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+    (.click (.first (.locator page "#glossary-overlay-inflections a[data-glossary-inflection-link='true']")))
+    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+    (is (= "noun-masc-animate" (.getAttribute (.locator page "#inflection-guide-standalone") "data-active-highlight")))
+    @errors))
+
+(deftest learner-glossary-standalone-and-reference-overlay-journey
+  (with-running-app
+    (fn [{:keys [base-url]}]
+      (with-open [playwright (Playwright/create)]
+        (doseq [engine [(.chromium playwright) (.firefox playwright) (.webkit playwright)]]
+          (testing (.name engine)
+            (with-open [browser (.launch engine)
+                        page (.newPage browser)]
+              (is (empty? (exercise-learner-glossary-reference-journey page base-url))))))))))

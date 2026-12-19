@@ -1,0 +1,16 @@
+# Curated Learner Glossary with in-context lookup and spoiler-safe prose linking
+
+We provide a single public, curated, read-only **Learner Glossary** covering both Polish linguistic terminology (such as grammatical cases, verb aspect, noun gender, and stem alternations) and learner-facing study and spaced-repetition concepts (such as desired retention, stability, and sibling burying), accessible both as a standalone browsable and searchable page and via subtle context-preserving in-UI lookup across **Study**, **Lemma Reference**, and the **Inflection Guide**. **Glossary Entries** are reachable directly from structured UI labels and from unambiguous linguistic terms inside explanatory notes — including labels already shown on unrevealed **Study Card** fronts — while enforcing strict precision-over-recall prose linking and full `EN → PL` spoiler boundaries.
+
+## Considered Options
+
+- **Separate Polish grammar glossary from app/spaced-repetition help**: Rejected because **Learners** encounter both linguistic labels (*imperfective*, *masculine animate*, *fleeting vowel*) and study concepts (*sibling burying*, *stability*, *known lemma*) in the same workflow; splitting explanations across separate help systems fragments discovery.
+- **Make the Learner Glossary operator-managed at runtime or learner-editable**: Rejected because **Glossary Entries** are tightly coupled to the application's own UI labels and **Inflection Guide** structure, making curated reference maintenance (like the **Inflection Guide** in ADR `0005`) simpler and guaranteeing zero broken label links.
+- **Disable inline glossary lookup on unrevealed Study Card fronts**: Rejected because learners who do not recognize a grammatical label on a prompt (such as *imperfective*, *particle*, or *fleeting vowel*) need to understand what the prompt is asking without revealing the Polish answer or breaking `EN → PL` spoiler rules.
+- **Link every Glossary Entry title and alias aggressively inside prose notes (or require manual per-note markup across all Lemma Profiles)**: Aggressive linking was rejected because ordinary English words (*case*, *hard*, *new*, *good*, *review*, *number*, *register*) would create distracting false positives inside prose notes; mandatory manual markup was rejected because it would add authoring overhead across thousands of **Lemma Profiles**.
+
+## Consequences
+
+- Every structured linguistic and study label surfaced in the UI must resolve to a curated **Glossary Entry**, while free-text grammar, **Inflection Note**, pitfall, and **Inflection Guide** notes link only unambiguous linguistic or study terms and never link inside Polish **Example Sentences**, Polish headwords, or English glosses/translations.
+- Unrevealed `EN → PL` **Study Card** fronts allow glossary lookup strictly for labels already displayed on that front, never exposing hidden headwords, **Inflection Classes**, **Principal Parts**, or card-specific translations; illustrative Polish words inside **Glossary Entries** remain plain non-navigating text.
+- Opening a **Glossary Entry** from **Study**, **Lemma Reference**, **Lemma Profiles**, or inside the **Inflection Guide** overlay preserves underlying review state, scroll position, and unsaved **Personal Notes**, supporting chained glossary and **Inflection Guide** navigation with Back history.

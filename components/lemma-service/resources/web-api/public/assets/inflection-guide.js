@@ -12,6 +12,7 @@ if (!window.__lemmaInflectionGuideInitialized) {
   window.__lemmaInflectionGuideInitialized = true;
 
   let initializedStandalone = false;
+  let glossaryReturnSnapshot = null;
 
   const prefersReducedMotion = () =>
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -116,7 +117,14 @@ if (!window.__lemmaInflectionGuideInitialized) {
     }
   };
 
-  const openOverlay = ({ tabSlug, tabIndex, classKey, label }) => {
+  const updateBackToGlossaryButton = (modalEl) => {
+    const backBtn = modalEl?.querySelector("[data-inflection-back-glossary='true']");
+    if (backBtn) {
+      backBtn.hidden = !glossaryReturnSnapshot;
+    }
+  };
+
+  const openOverlay = ({ tabSlug, tabIndex, classKey, label, fromGlossary = null, scroll = true }) => {
     const modal = document.getElementById("inflection-guide-modal");
     if (!modal) return false;
     const tabsEl = modal.querySelector("sb-tabs[data-inflection-tabs='overlay']");
@@ -126,10 +134,12 @@ if (!window.__lemmaInflectionGuideInitialized) {
         : TAB_INDEX_BY_SLUG[tabSlug] ?? 0;
     const resolvedTab = TAB_SLUGS[resolvedIndex] || "nouns";
 
+    glossaryReturnSnapshot = fromGlossary || null;
     modal.dataset.activeTab = resolvedTab;
     setTabsSelection(tabsEl, resolvedIndex);
     applyHighlightIn(modal, classKey, label, { scroll: false });
     updateOverlayExpandLink(modal, resolvedTab, classKey);
+    updateBackToGlossaryButton(modal);
 
     if (typeof modal.show === "function") {
       modal.show();
@@ -137,7 +147,7 @@ if (!window.__lemmaInflectionGuideInitialized) {
       modal.setAttribute("open", "");
     }
 
-    if (classKey) {
+    if (classKey && scroll) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
           const target = modal.querySelector(
@@ -152,6 +162,29 @@ if (!window.__lemmaInflectionGuideInitialized) {
         });
       });
     }
+    return true;
+  };
+
+  const focusStandalone = ({ tabSlug, tabIndex, classKey, label }) => {
+    const root = document.getElementById("inflection-guide-standalone");
+    if (!root) return false;
+    const tabsEl = root.querySelector("sb-tabs[data-inflection-tabs='standalone']");
+    const resolvedIndex =
+      typeof tabIndex === "number" && !Number.isNaN(tabIndex)
+        ? tabIndex
+        : TAB_INDEX_BY_SLUG[tabSlug] ?? 0;
+    const resolvedTab = TAB_SLUGS[resolvedIndex] || "nouns";
+
+    root.dataset.inflectionActiveTab = resolvedTab;
+    setTabsSelection(tabsEl, resolvedIndex);
+    if (classKey) {
+      applyHighlightIn(root, classKey, label, { scroll: true });
+    } else {
+      clearHighlightsIn(root);
+    }
+    const notice = root.querySelector("#inflection-guide-notice");
+    if (notice) notice.hidden = true;
+    syncStandaloneUrl(resolvedTab, classKey || null);
     return true;
   };
 
@@ -208,7 +241,32 @@ if (!window.__lemmaInflectionGuideInitialized) {
     handleTabChange(tabsEl, idx);
   });
 
+  document.addEventListener("sb-close", (evt) => {
+    const modal = evt.target;
+    if (!modal || modal.id !== "inflection-guide-modal") return;
+    if (evt.detail?.reason !== "handoff-to-glossary") {
+      glossaryReturnSnapshot = null;
+      updateBackToGlossaryButton(modal);
+    }
+  });
+
   document.addEventListener("click", (evt) => {
+    const backToGlossaryBtn = evt.target?.closest?.("[data-inflection-back-glossary='true']");
+    if (backToGlossaryBtn) {
+      evt.preventDefault();
+      const modal = document.getElementById("inflection-guide-modal");
+      const snapshot = glossaryReturnSnapshot;
+      glossaryReturnSnapshot = null;
+      updateBackToGlossaryButton(modal);
+      if (modal && typeof modal.close === "function") {
+        modal.close("handoff-to-glossary");
+      }
+      if (snapshot && window.__lemmaGlossary?.restoreFromInflectionGuide) {
+        window.__lemmaGlossary.restoreFromInflectionGuide(snapshot);
+      }
+      return;
+    }
+
     const clearBtn = evt.target?.closest?.("[data-inflection-clear-highlight]");
     if (clearBtn) {
       evt.preventDefault();
@@ -264,6 +322,7 @@ if (!window.__lemmaInflectionGuideInitialized) {
 
   window.__lemmaInflectionGuide = {
     openOverlay,
+    focusStandalone,
     buildGuideHref,
   };
 

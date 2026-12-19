@@ -209,6 +209,21 @@
    [:tab {:optional true} [:maybe :string]]
    [:class {:optional true} [:maybe :string]]])
 
+(def glossary-category
+  "Canonical category identifier in the four-category Polish Learner Glossary."
+  [:enum
+   :parts-of-speech-and-meaning
+   :cases-and-gender
+   :verbs-and-inflection
+   :study-and-spaced-repetition])
+
+(def glossary-query
+  "Inputs for the public four-category Learner Glossary data query and Datastar page."
+  [:map
+   [:entry {:optional true} [:maybe :string]]
+   [:category {:optional true} [:maybe :string]]
+   [:q {:optional true} [:maybe :string]]])
+
 ;; --- Polish Lemma Spaced Repetition Schemas ---
 
 (def study-direction
@@ -492,6 +507,9 @@
    :lemma/profile-page profile-page-query
    :lemma/inflection-guide inflection-guide-query
    :lemma/inflection-guide-page inflection-guide-query
+   :lemma/glossary-category glossary-category
+   :lemma/glossary glossary-query
+   :lemma/glossary-page glossary-query
    :lemma/study-direction study-direction
    :lemma/recall-direction-mode recall-direction-mode
    :lemma/timezone-id timezone-id

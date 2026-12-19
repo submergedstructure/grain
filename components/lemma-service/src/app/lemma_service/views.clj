@@ -195,7 +195,77 @@
    ".inflect-sub-card[data-inflection-highlighted=true] h3 { color: #6e1518; }"
    ".inflect-sub-card[data-inflection-highlighted=true] .inflect-table th, "
    ".inflect-sub-card[data-inflection-highlighted=true] .inflect-table td { border-bottom-color: #e6b3b5; }"
-   ".inflect-overlay-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; }"))
+   ".inflect-overlay-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem; }"
+   ".inflect-overlay-actions { display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
+   ".glossary-trigger { appearance: none; background: transparent; border: 0; padding: 0; margin: 0; "
+   "font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; "
+   "line-height: inherit; cursor: pointer; display: inline; "
+   "text-decoration-line: underline; text-decoration-style: dotted; "
+   "text-decoration-color: rgb(155 34 38 / 0.52); text-underline-offset: 0.18em; text-decoration-thickness: 1.5px; "
+   "border-radius: 0.2rem; transition: color 120ms ease, text-decoration-color 120ms ease, background-color 120ms ease; }"
+   ".glossary-trigger:hover { color: #9b2226; text-decoration-style: solid; text-decoration-color: #9b2226; }"
+   ".glossary-trigger:focus-visible { outline: 2px solid #9b2226; outline-offset: 2px; color: #9b2226; }"
+   "button.lemma-pill.glossary-trigger-pill { border: 1px solid transparent; cursor: pointer; font-family: inherit; line-height: 1.4; "
+   "text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: rgb(90 96 108 / 0.55); "
+   "text-underline-offset: 0.16em; text-decoration-thickness: 1px; transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }"
+   "button.lemma-pill.glossary-trigger-pill:hover { border-color: rgb(155 34 38 / 0.45); text-decoration-style: solid; }"
+   "button.lemma-pill.glossary-trigger-pill:focus-visible { outline: 2px solid #9b2226; outline-offset: 2px; }"
+   "sb-modal.glossary-modal { "
+   "--sb-surface-raised: #ffffff; --sb-border: #e4e1d8; --sb-text-1: #1d1f23; "
+   "--sb-text-2: #5a606c; --sb-surface-overlay: rgb(29 31 35 / 0.45); "
+   "--sb-brand: #9b2226; --sb-radius: 0.75rem; }"
+   "sb-modal.glossary-modal::part(panel) { inline-size: min(44rem, 100vw - 2rem); max-block-size: 86vh; }"
+   "sb-modal.glossary-modal::part(body) { max-block-size: 70vh; overflow-y: auto; color: #1d1f23; }"
+   ".glossary-overlay-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }"
+   ".glossary-overlay-nav { display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
+   ".glossary-overlay-search-wrap { position: relative; margin-bottom: 0.85rem; }"
+   ".glossary-overlay-search { width: 100%; box-sizing: border-box; padding: 0.52rem 0.75rem; font-size: 0.92rem; "
+   "border: 1px solid #e4e1d8; border-radius: 0.5rem; background: #faf9f6; color: #1d1f23; }"
+   ".glossary-overlay-search:focus { outline: 2px solid #9b2226; outline-offset: 1px; background: #ffffff; }"
+   ".glossary-overlay-results { list-style: none; padding: 0.3rem; margin: 0.35rem 0 0; border: 1px solid #e4e1d8; "
+   "border-radius: 0.55rem; background: #ffffff; max-height: 14rem; overflow-y: auto; display: grid; gap: 0.2rem; }"
+   ".glossary-overlay-results[hidden] { display: none; }"
+   ".glossary-overlay-result-btn { width: 100%; text-align: left; padding: 0.45rem 0.6rem; border: 0; border-radius: 0.4rem; "
+   "background: transparent; cursor: pointer; display: flex; flex-direction: column; gap: 0.1rem; color: #1d1f23; font: inherit; }"
+   ".glossary-overlay-result-btn:hover, .glossary-overlay-result-btn:focus-visible { background: #fdf2f2; outline: none; }"
+   ".glossary-overlay-result-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }"
+   ".glossary-overlay-result-title { font-weight: 600; font-size: 0.92rem; color: #1d1f23; }"
+   ".glossary-overlay-result-cat { font-size: 0.76rem; color: #5a606c; }"
+   ".glossary-overlay-result-meta { font-size: 0.8rem; color: #5a606c; }"
+   ".glossary-entry-header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.35rem; }"
+   ".glossary-entry-title { margin: 0; font-size: 1.18rem; color: #1d1f23; }"
+   ".glossary-polish-name { margin: 0 0 0.55rem; font-size: 0.88rem; color: #5a606c; font-style: italic; }"
+   ".glossary-lead { margin: 0 0 0.75rem; font-size: 0.96rem; color: #1d1f23; line-height: 1.55; }"
+   ".glossary-subhead { margin: 0.8rem 0 0.35rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5a606c; font-weight: 700; }"
+   ".glossary-examples { margin: 0; padding-left: 1.15rem; display: grid; gap: 0.32rem; font-size: 0.9rem; color: #1d1f23; }"
+   ".glossary-aliases { margin: 0.65rem 0 0; font-size: 0.82rem; color: #5a606c; }"
+   ".glossary-links-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }"
+   ".glossary-related-btn { padding: 0.25rem 0.62rem; font-size: 0.82rem; border-radius: 0.45rem; "
+   "border: 1px solid #d7d2c5; background: #faf9f6; color: #1d1f23; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }"
+   ".glossary-related-btn:hover { background: #fdf2f2; border-color: #9b2226; color: #9b2226; }"
+   ".glossary-category-bar { display: flex; gap: 0.45rem; flex-wrap: wrap; margin: 0 0 1rem; }"
+   ".glossary-cat-btn { padding: 0.38rem 0.78rem; font-size: 0.86rem; font-weight: 600; border-radius: 999px; "
+   "border: 1px solid #e4e1d8; background: #ffffff; color: #5a606c; cursor: pointer; text-decoration: none; display: inline-block; }"
+   ".glossary-cat-btn:hover { color: #1d1f23; background: #f1efe8; }"
+   ".glossary-cat-btn[aria-pressed=true] { color: #9b2226; background: #fdf2f2; border-color: #e6b3b5; }"
+   ".glossary-category-section { margin-top: 1.35rem; }"
+   ".glossary-category-section:first-of-type { margin-top: 0.4rem; }"
+   ".glossary-category-section[hidden] { display: none; }"
+   ".glossary-category-head { margin-bottom: 0.7rem; }"
+   ".glossary-category-head h2 { margin: 0 0 0.2rem; font-size: 1.15rem; color: #1d1f23; }"
+   ".glossary-category-head p { margin: 0; font-size: 0.88rem; color: #5a606c; }"
+   ".glossary-card-grid { display: grid; gap: 0.75rem; }"
+   ".glossary-card { background: #ffffff; border: 1px solid #e4e1d8; border-radius: 0.65rem; padding: 0.95rem 1.1rem; "
+   "transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease; }"
+   ".glossary-card[hidden] { display: none; }"
+   ".glossary-card[data-glossary-focused=true] { border: 2px solid #d98d91; background: #fdf2f2; box-shadow: 0 0 0 3px rgb(230 179 181 / 0.35); }"
+   ".glossary-card-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem; }"
+   ".glossary-card-title-row h3 { margin: 0; font-size: 1.02rem; color: #1d1f23; }"
+   ".glossary-card-share { font-size: 0.8rem; color: #9b2226; text-decoration: none; font-weight: 600; }"
+   ".glossary-card-share:hover { text-decoration: underline; }"
+   ".study-field { display: flex; flex-direction: column; gap: 0.3rem; }"
+   ".study-field-label { font-size: 0.9rem; font-weight: 600; color: #1d1f23; }"
+   ".study-field-label label { display: inline; font: inherit; color: inherit; cursor: pointer; }"))
 
 (def ^:private page-css
   (str
@@ -434,7 +504,12 @@
      (cond-> {:href (ui/href :lemma/inflection-guide-page {})
               :data-nav-link "inflections"}
        (= :inflections active) (assoc :aria-current "page"))
-     "Inflection Guide"]]
+     "Inflection Guide"]
+    [:a.app-nav-link
+     (cond-> {:href (ui/href :lemma/glossary-page {})
+              :data-nav-link "glossary"}
+       (= :glossary active) (assoc :aria-current "page"))
+     "Glossary"]]
    [:div.app-auth-controls
     (if-let [email (:email auth-claims)]
       (list
@@ -463,6 +538,164 @@
           :aria-hidden "true"
           :data-init "window.__lemmaInflectionGuideInitialized || import('/assets/inflection-guide.js').catch(() => {})"}])
 
+(defn- glossary-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaGlossaryInitialized || import('/assets/learner-glossary.js').catch(() => {})"}])
+
+(defn- glossary-data-node []
+  [:div#learner-glossary-data
+   {:hidden true
+    :aria-hidden "true"
+    :data-ignore-morph "true"
+    :data-glossary-json (logic/glossary-client-json)}])
+
+;; --- Curated Learner Glossary Triggers & Standalone Page ---
+
+(defn- merge-class [base extra]
+  (if (seq extra) (str base " " extra) base))
+
+(defn- glossary-term
+  ([slug label] (glossary-term slug label nil))
+  ([slug label attrs]
+   (if-let [entry (logic/glossary-entry slug)]
+     [:button
+      (-> (dissoc (or attrs {}) :class)
+          (assoc :type "button"
+                 :class (merge-class "glossary-trigger" (:class attrs))
+                 :data-glossary-term (:slug entry)
+                 :title (str "Look up \"" (:title entry) "\" in Learner Glossary")))
+      label]
+     label)))
+
+(defn- glossary-pill
+  ([slug label] (glossary-pill slug label nil))
+  ([slug label attrs]
+   (if-let [entry (logic/glossary-entry slug)]
+     [:button
+      (-> (dissoc (or attrs {}) :class)
+          (assoc :type "button"
+                 :class (merge-class "lemma-pill glossary-trigger-pill" (:class attrs))
+                 :data-glossary-term (:slug entry)
+                 :title (str "Look up \"" (:title entry) "\" in Learner Glossary")))
+      label]
+     [:span (assoc (or attrs {}) :class (merge-class "lemma-pill" (:class attrs))) label])))
+
+(defn- pos-pill
+  ([pos] (pos-pill pos nil))
+  ([pos attrs]
+   (glossary-pill (get logic/pos->glossary-slug pos) (pos-label pos) attrs)))
+
+(defn- register-pill
+  ([register] (register-pill register nil))
+  ([register attrs]
+   (glossary-pill "register" register attrs)))
+
+(defn- glossary-prose [text]
+  (when (seq text)
+    (for [{:keys [text glossary-slug]} (logic/link-glossary-prose text)]
+      (if glossary-slug
+        (glossary-term glossary-slug text)
+        text))))
+
+(defn- learner-glossary-modal []
+  [:sb-modal#learner-glossary-modal.glossary-modal
+   {:heading "Learner Glossary"
+    :close-label "Close Learner Glossary"
+    :data-ignore-morph "true"}
+   [:div.glossary-overlay-toolbar
+    [:div.glossary-overlay-nav
+     [:button#glossary-overlay-back-btn.lemma-btn.lemma-btn-sm
+      {:type "button"
+       :hidden true
+       :data-glossary-overlay-back "true"}
+      "← Back"]]
+    [:a#glossary-overlay-expand-link.lemma-btn.lemma-btn-sm
+     {:href (logic/glossary-href)
+      :data-glossary-expand-link "true"}
+     "Open full glossary ↗"]]
+   [:div.glossary-overlay-search-wrap
+    [:input#glossary-overlay-search.glossary-overlay-search
+     {:type "search"
+      :placeholder "Search another term (e.g. gen., impf., fleeting e, FSRS, dopełniacz)..."
+      :aria-label "Search Learner Glossary inside overlay"
+      :autocomplete "off"}]
+    [:ul#glossary-overlay-search-results.glossary-overlay-results
+     {:hidden true
+      :aria-label "Matching glossary entries"}]]
+   [:article#glossary-overlay-entry {:data-glossary-overlay-entry "true"}
+    [:div.glossary-entry-header
+     [:h3#glossary-overlay-title.glossary-entry-title {:tabindex "-1"} ""]
+     [:span#glossary-overlay-category.lemma-pill.lemma-pill-muted ""]]
+    [:p#glossary-overlay-polish-name.glossary-polish-name {:hidden true} ""]
+    [:p#glossary-overlay-lead.glossary-lead ""]
+    [:div#glossary-overlay-examples-wrap {:hidden true}
+     [:h4.glossary-subhead "Examples"]
+     [:ul#glossary-overlay-examples.glossary-examples]]
+    [:p#glossary-overlay-aliases.glossary-aliases {:hidden true} ""]
+    [:div#glossary-overlay-related-wrap {:hidden true}
+     [:h4.glossary-subhead "Related glossary entries"]
+     [:div#glossary-overlay-related.glossary-links-row]]
+    [:div#glossary-overlay-inflections-wrap {:hidden true}
+     [:h4.glossary-subhead "Inflection Guide sections"]
+     [:div#glossary-overlay-inflections.glossary-links-row]]]
+   [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
+
+(defn- glossary-entry-card [{:keys [slug title category-slug category-label polish-name aliases
+                                    lead examples related-glossary inflection-links href]}
+                            focused-slug]
+  (let [focused? (= slug focused-slug)]
+    [:article.glossary-card
+     (cond-> {:id (str "glossary-entry-" slug)
+              :data-glossary-entry-card slug
+              :data-glossary-category category-slug}
+       focused? (assoc :data-glossary-focused "true"))
+     [:div.glossary-card-title-row
+      [:h3 title]
+      [:div {:style "display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;"}
+       [:span.lemma-pill.lemma-pill-muted category-label]
+       [:a.glossary-card-share
+        {:href href
+         :data-glossary-focus-link slug
+         :title (str "Direct link to " title)}
+        "Link"]]]
+     (when (seq polish-name)
+       [:p.glossary-polish-name (str "Polish: " polish-name)])
+     [:p.glossary-lead lead]
+     (when (seq examples)
+       [:div
+        [:h4.glossary-subhead "Examples"]
+        [:ul.glossary-examples
+         (for [ex examples]
+           [:li ex])]])
+     (when (seq aliases)
+       [:p.glossary-aliases
+        (str "Also searched as: " (str/join ", " aliases))])
+     (when (seq related-glossary)
+       [:div
+        [:h4.glossary-subhead "Related glossary entries"]
+        [:div.glossary-links-row
+         (for [r-slug related-glossary
+               :let [target (logic/glossary-entry r-slug)]
+               :when target]
+           [:a.glossary-related-btn
+            {:href (:href target)
+             :data-glossary-focus-link (:slug target)}
+            (:title target)])]])
+     (when (seq inflection-links)
+       [:div
+        [:h4.glossary-subhead "Inflection Guide"]
+        [:div.glossary-links-row
+         (for [{:keys [tab-slug tab-index class-key label href]} inflection-links]
+           [:a.inflection-class-badge
+            (cond-> {:href href
+                     :data-inflection-class-link "true"
+                     :data-inflection-tab tab-slug
+                     :data-inflection-tab-index (str tab-index)
+                     :data-inflection-label label}
+              (seq class-key) (assoc :data-inflection-class class-key))
+            label])]])]))
+
 ;; --- Polish Inflection Badges & Five-Tab Guide ---
 
 (defn- inflection-class-badge
@@ -486,13 +719,14 @@
          :data-inflection-label label
          :title (str "Open Inflection Guide: " label)}
         display-text]
-       [:span
+       (glossary-pill
+        "invariable"
+        display-text
         {:class (if compact?
-                  "lemma-pill lemma-pill-muted inflection-invariable-badge inflection-class-badge-compact"
-                  "lemma-pill lemma-pill-muted inflection-invariable-badge")
+                  "lemma-pill-muted inflection-invariable-badge inflection-class-badge-compact"
+                  "lemma-pill-muted inflection-invariable-badge")
          :data-inflection-invariable "true"
-         :data-inflection-class class-key}
-        display-text]))))
+         :data-inflection-class class-key})))))
 
 (defn- row-inflection-badges [inflection-classes]
   (when (seq inflection-classes)
@@ -512,11 +746,12 @@
             (inflection-class-badge entry {}))
           (when principal-parts
             [:span.inflection-principal-parts {:data-principal-parts "true"}
-             [:span.inflection-principal-label "Principal parts:"]
+             [:span.inflection-principal-label
+              (glossary-term "principal-parts" "Principal parts:")]
              (:text principal-parts)])])
        (when inflection-note
          [:p.inflection-note {:data-inflection-note "true"}
-          inflection-note])])))
+          (glossary-prose inflection-note)])])))
 
 (def ^:private adj-stem-by-class
   {"adj-hard" "hard"
@@ -537,40 +772,80 @@
 (defn- inflect-form [stem ending]
   [:span stem (when (seq ending) [:strong.inflect-end ending])])
 
-(defn- noun-subtype-card [{:keys [class-key title exemplar note rows highlight-class-key]}]
+(def ^:private inflection-case-label-specs
+  {"Nom" [["nominative" "Nom"]]
+   "Gen" [["genitive" "Gen"]]
+   "Dat" [["dative" "Dat"]]
+   "Acc" [["accusative" "Acc"]]
+   "Instr" [["instrumental" "Instr"]]
+   "Loc" [["locative" "Loc"]]
+   "Voc" [["vocative" "Voc"]]
+   "Nom/Acc" [["nominative" "Nom"] [nil "/"] ["accusative" "Acc"]]
+   "Nom / Acc" [["nominative" "Nom"] [nil " / "] ["accusative" "Acc"]]
+   "Gen / Acc" [["genitive" "Gen"] [nil " / "] ["accusative" "Acc"]]
+   "Gen / Loc" [["genitive" "Gen"] [nil " / "] ["locative" "Loc"]]
+   "Gen / Dat / Loc" [["genitive" "Gen"] [nil " / "] ["dative" "Dat"] [nil " / "] ["locative" "Loc"]]
+   "Instr / Loc" [["instrumental" "Instr"] [nil " / "] ["locative" "Loc"]]
+   "Nom sg" [["nominative" "Nom"] [nil " "] ["singular-plural" "sg"]]
+   "Nom pl" [["nominative" "Nom"] [nil " "] ["singular-plural" "pl"]]
+   "Gen sg" [["genitive" "Gen"] [nil " "] ["singular-plural" "sg"]]
+   "Acc sg (f)" [["accusative" "Acc"] [nil " "] ["singular-plural" "sg"] [nil " ("] ["feminine" "f"] [nil ")"]]
+   "Instr/Loc sg" [["instrumental" "Instr"] [nil "/"] ["locative" "Loc"] [nil " "] ["singular-plural" "sg"]]
+   "Gen/Loc pl" [["genitive" "Gen"] [nil "/"] ["locative" "Loc"] [nil " "] ["singular-plural" "pl"]]
+   "Present" [["non-past" "Present"]]
+   "Future" [["non-past" "Future"]]
+   "Past / Imp" [["past-tense" "Past"] [nil " / "] ["imperative" "Imp"]]
+   "Future (impf.)" [["compound-future" "Future (impf.)"]]
+   "Conditional" [["conditional" "Conditional"]]
+   "Conj. I / II" [["inflection-class" "Conj. I / II"]]
+   "Conj. III" [["inflection-class" "Conj. III"]]
+   "Plural" [["singular-plural" "Plural"]]})
+
+(defn- inflection-case-label [label]
+  (if-let [parts (get inflection-case-label-specs label)]
+    (for [[slug text] parts]
+      (if slug
+        (glossary-term slug text)
+        text))
+    label))
+
+(defn- noun-subtype-card [{:keys [class-key title title-glossary-slug exemplar note rows highlight-class-key]}]
   [:article.inflect-card
    (inflection-section-attrs class-key title highlight-class-key)
    [:div.inflect-card-head
-    [:h3 title]
+    [:h3 (if title-glossary-slug
+           (glossary-term title-glossary-slug title)
+           title)]
     [:span.inflect-exemplar (str "e.g. " exemplar)]]
    [:div.inflect-table-wrap
     [:table.inflect-table
      [:thead
       [:tr
-       [:th "Case"]
-       [:th "Singular"]
-       [:th "Plural"]]]
+       [:th (glossary-term "grammatical-case" "Case")]
+       [:th (glossary-term "singular-plural" "Singular")]
+       [:th (glossary-term "singular-plural" "Plural")]]]
      [:tbody
       (for [[case-label sg pl] rows]
         [:tr
-         [:th.inflect-case {:scope "row"} case-label]
+         [:th.inflect-case {:scope "row"} (inflection-case-label case-label)]
          [:td sg]
          [:td pl]])]]]
    (when (seq note)
-     [:p.inflect-card-note note])])
+     [:p.inflect-card-note (glossary-prose note)])])
 
 (defn- nouns-tab-panel [highlight-class-key]
   (let [card (fn [m] (noun-subtype-card (assoc m :highlight-class-key highlight-class-key)))]
     [:div {:slot "nouns" :data-inflection-tab-panel "nouns"}
      [:p.inflect-tab-intro
-      "Polish nouns decline across 7 cases according to grammatical gender and stem ending. Bolded endings sit on familiar everyday exemplars."]
+      (glossary-prose "Polish nouns decline across 7 cases according to grammatical gender and stem ending. Bolded endings sit on familiar everyday exemplars.")]
      [:div.inflect-helper-box
-      [:strong "Common stem alternations: "]
-      "ó ↔ o (stół → stołu), ą ↔ ę (mąż → męża), fleeting e (pies → psa, okno → okien), and palatalizations before -e/-i (k→c, g→dz, ch→sz, t→ci, d→dzi, ł→l, r→rz)."]
+      [:strong (glossary-term "stem-alternation" "Common stem alternations") ": "]
+      (glossary-prose "ó ↔ o (stół → stołu), ą ↔ ę (mąż → męża), fleeting e (pies → psa, okno → okien), and palatalizations before -e/-i (k→c, g→dz, ch→sz, t→ci, d→dzi, ł→l, r→rz).")]
      [:div.inflect-grid
       (card
        {:class-key "noun-masc-personal"
         :title "Masc. personal (standard)"
+        :title-glossary-slug "masculine-personal"
         :exemplar "student, pan, brat"
         :note "Acc sg = Gen sg (-a); Acc pl = Gen pl (-ów/-i/-y). Nom pl softens hard stems (-i/-y) or takes -owie (panowie)."
         :rows [["Nom" (inflect-form "student" "") (inflect-form "studen" "ci")]
@@ -583,6 +858,7 @@
       (card
        {:class-key "noun-masc-personal-a"
         :title "Masc. personal (-a)"
+        :title-glossary-slug "masculine-personal"
         :exemplar "kolega, mężczyzna, dentysta"
         :note "Singular follows feminine -a endings while adjectives remain masculine; plural switches to masculine personal (koledzy, mężczyźni)."
         :rows [["Nom" (inflect-form "koleg" "a") (inflect-form "koledz" "y")]
@@ -595,6 +871,7 @@
       (card
        {:class-key "noun-masc-animate"
         :title "Masc. animate"
+        :title-glossary-slug "masculine-animate"
         :exemplar "kot, pies"
         :note "Acc sg = Gen sg (-a), while plural is non-masculine-personal so Acc pl = Nom pl (-y/-i/-e). Fleeting e drops in oblique forms (pies → psa)."
         :rows [["Nom" (inflect-form "kot" "") (inflect-form "kot" "y")]
@@ -607,6 +884,7 @@
       (card
        {:class-key "noun-masc-inanimate"
         :title "Masc. inanimate"
+        :title-glossary-slug "masculine-inanimate"
         :exemplar "dom, stół, czas"
         :note "Acc = Nom in both sg and pl. Gen sg takes -u (abstracts, substances, many places) or -a (tools, fruits, body parts); Loc sg takes -e (softening stem: na stole) or -u (velars/soft stems: w domu)."
         :rows [["Nom" (inflect-form "dom" "") (inflect-form "dom" "y")]
@@ -619,6 +897,7 @@
       (card
        {:class-key "noun-fem-a"
         :title "Fem. (-a)"
+        :title-glossary-slug "feminine"
         :exemplar "kobieta, muzyka, książka"
         :note "Velar stems k/g take -i in Gen sg (muzyki) and soften k→c, g→dz in Dat/Loc sg (muzyce). Gen pl is usually zero-ending (kobiet, książek)."
         :rows [["Nom" (inflect-form "kobiet" "a") (inflect-form "kobiet" "y")]
@@ -631,6 +910,7 @@
       (card
        {:class-key "noun-fem-i"
         :title "Fem. (-i)"
+        :title-glossary-slug "feminine"
         :exemplar "pani, gospodyni"
         :note "Unique feminine pattern where Acc sg ends in -ą (panią) while Nom, Gen, Dat, Loc, and Voc sg share -i."
         :rows [["Nom" (inflect-form "pan" "i") (inflect-form "pani" "e")]
@@ -643,6 +923,7 @@
       (card
        {:class-key "noun-fem-consonant"
         :title "Fem. (consonant)"
+        :title-glossary-slug "feminine"
         :exemplar "noc, rzecz, miłość"
         :note "Ends in a soft or historically soft consonant; Acc sg = Nom sg, and Gen/Dat/Loc/Voc sg share -y or -i."
         :rows [["Nom" (inflect-form "noc" "") (inflect-form "noc" "e")]
@@ -655,6 +936,7 @@
       (card
        {:class-key "noun-neut-o-e"
         :title "Neut. (-o / -e)"
+        :title-glossary-slug "neuter"
         :exemplar "okno, morze, mieszkanie"
         :note "Acc = Nom in both sg and pl; Nom/Acc pl ends in -a. Gen pl is usually zero-ending, inserting fleeting e to break clusters (okno → okien)."
         :rows [["Nom/Acc" (inflect-form "okn" "o") (inflect-form "okn" "a")]
@@ -666,6 +948,7 @@
       (card
        {:class-key "noun-neut-e-nasal"
         :title "Neut. (-ę)"
+        :title-glossary-slug "neuter"
         :exemplar "imię, zwierzę"
         :note "Expands the stem with -en- (imię → imienia / imiona) or -ęt- (zwierzę → zwierzęcia / zwierzęta, gen pl zwierząt)."
         :rows [["Nom/Acc" (inflect-form "imi" "ę") (inflect-form "imion" "a")]
@@ -677,6 +960,7 @@
       (card
        {:class-key "noun-neut-um"
         :title "Neut. (-um)"
+        :title-glossary-slug "neuter"
         :exemplar "muzeum, centrum"
         :note "Invariable across all singular cases while modifying adjectives still decline (w nowym centrum); plural declines regularly (centra, centrów)."
         :rows [["Nom/Acc" (inflect-form "muze" "um") (inflect-form "muze" "a")]
@@ -688,6 +972,7 @@
       (card
        {:class-key "noun-plural-only"
         :title "Plural-only (plurale tantum)"
+        :title-glossary-slug "plural-only"
         :exemplar "drzwi, okulary, spodnie"
         :note "No singular form; always pairs with plural verbs (drzwi są) and non-masculine-personal plural adjectives (otwarte drzwi). Count with collective numerals (dwoje drzwi)."
         :rows [["Nom/Acc" "—" (inflect-form "drzw" "i")]
@@ -697,7 +982,7 @@
                ["Loc" "—" (inflect-form "drzwi" "ach")]
                ["Voc" "—" (inflect-form "drzw" "i")]]})]
      [:div.inflect-helper-box {:style "margin-top: 0.9rem; margin-bottom: 0;"}
-      [:strong "Adjectival nouns "]
+      [:strong (glossary-term "adjective" "Adjectival nouns") " "]
       "(such as " [:em "polski"] " 'Polish language', " [:em "znajomy"] " 'acquaintance', " [:em "złoty"] " 'zloty') decline identically to adjectives. "
       [:a.lemma-connection-link
        {:href (logic/inflection-guide-href :adjectives)
@@ -717,82 +1002,82 @@
         cell (fn [hard velar soft] (adj-cell active-adj-stem hard velar soft))]
     [:div {:slot "adjectives" :data-inflection-tab-panel "adjectives"}
      [:p.inflect-tab-intro
-      "One unified 7-case paradigm governs Polish adjectives, ordinal numerals (pierwszy, drugi, trzeci), and adjectival nouns (polski, znajomy). Stems differ only in -y vs -i spelling and masculine personal plural softening."]
+      (glossary-prose "One unified 7-case paradigm governs Polish adjectives, ordinal numerals (pierwszy, drugi, trzeci), and adjectival nouns (polski, znajomy). Stems differ only in -y vs -i spelling and masculine personal plural softening.")]
      [:div.inflect-grid {:style "margin-bottom: 0.9rem;"}
       [:article.inflect-card (inflection-section-attrs "adj-hard" "Adj. hard stem (-y)" highlight-class-key)
        [:div.inflect-card-head
-        [:h3 "Hard stem (-y)"]
+        [:h3 (glossary-term "palatalization" "Hard stem (-y)")]
         [:span.inflect-exemplar "e.g. nowy, żółty, pierwszy"]]
-       [:p.inflect-card-note "Takes -y/-ym/-ych; softens stem in masc personal plural (t→ci, d→dzi, ł→li, r→rzy, s→si, n→ni: żółty → żółci, nowy → nowi)."]]
+       [:p.inflect-card-note (glossary-prose "Takes -y/-ym/-ych; softens stem in masc personal plural (t→ci, d→dzi, ł→li, r→rzy, s→si, n→ni: żółty → żółci, nowy → nowi).")]]
       [:article.inflect-card (inflection-section-attrs "adj-velar" "Adj. velar stem (-ki / -gi)" highlight-class-key)
        [:div.inflect-card-head
-        [:h3 "Velar stem (-ki / -gi)"]
+        [:h3 (glossary-term "palatalization" "Velar stem (-ki / -gi)")]
         [:span.inflect-exemplar "e.g. polski, długi, drugi"]]
-       [:p.inflect-card-note "Spells -i/-im/-ich/-ie after k/g (polski, polskie, polskiego); shifts k→c, g→dz in masc personal plural (polscy, drodzy)."]]
+       [:p.inflect-card-note (glossary-prose "Spells -i/-im/-ich/-ie after k/g (polski, polskie, polskiego); shifts k→c, g→dz in masc personal plural (polscy, drodzy).")]]
       [:article.inflect-card (inflection-section-attrs "adj-soft" "Adj. soft stem (-i)" highlight-class-key)
        [:div.inflect-card-head
-        [:h3 "Soft stem (-i)"]
+        [:h3 (glossary-term "palatalization" "Soft stem (-i)")]
         [:span.inflect-exemplar "e.g. tani, ostatni, trzeci"]]
-       [:p.inflect-card-note "Keeps soft i before every ending (tani, tania, tanie, taniego, tanim); masc personal plural stays -i (tani, ostatni)."]]]
+       [:p.inflect-card-note (glossary-prose "Keeps soft i before every ending (tani, tania, tanie, taniego, tanim); masc personal plural stays -i (tani, ostatni).")]]]
      [:article.inflect-card
       [:div.inflect-card-head
-       [:h3 "Unified 7-case adjective declension"]
+       [:h3 (glossary-term "grammatical-case" "Unified 7-case adjective declension")]
        [:span.inflect-exemplar "Hard (nowy) · Velar (polski) · Soft (tani)"]]
       [:div.inflect-table-wrap
        [:table.inflect-table
         [:thead
          [:tr
-          [:th "Case"]
-          [:th "Masc sg"]
-          [:th "Fem sg"]
-          [:th "Neut sg"]
-          [:th "Masc pers pl"]
-          [:th "Other pl"]]]
+          [:th (glossary-term "grammatical-case" "Case")]
+          [:th (glossary-term "grammatical-gender" "Masc sg")]
+          [:th (glossary-term "feminine" "Fem sg")]
+          [:th (glossary-term "neuter" "Neut sg")]
+          [:th (glossary-term "masculine-personal" "Masc pers pl")]
+          [:th (glossary-term "singular-plural" "Other pl")]]]
         [:tbody
          [:tr
-          [:th.inflect-case {:scope "row"} "Nom"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Nom")]
           [:td (cell (inflect-form "now" "y") (inflect-form "polsk" "i") (inflect-form "tan" "i"))]
           [:td (cell (inflect-form "now" "a") (inflect-form "polsk" "a") (inflect-form "tani" "a"))]
           [:td (cell (inflect-form "now" "e") (inflect-form "polski" "e") (inflect-form "tani" "e"))]
           [:td (cell (inflect-form "now" "i") (inflect-form "polsc" "y") (inflect-form "tan" "i"))]
           [:td (cell (inflect-form "now" "e") (inflect-form "polski" "e") (inflect-form "tani" "e"))]]
          [:tr
-          [:th.inflect-case {:scope "row"} "Gen"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Gen")]
           [:td (cell (inflect-form "now" "ego") (inflect-form "polski" "ego") (inflect-form "tani" "ego"))]
           [:td (cell (inflect-form "now" "ej") (inflect-form "polski" "ej") (inflect-form "tani" "ej"))]
           [:td (cell (inflect-form "now" "ego") (inflect-form "polski" "ego") (inflect-form "tani" "ego"))]
           [:td (cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]
           [:td (cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]]
          [:tr
-          [:th.inflect-case {:scope "row"} "Dat"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Dat")]
           [:td (cell (inflect-form "now" "emu") (inflect-form "polski" "emu") (inflect-form "tani" "emu"))]
           [:td (cell (inflect-form "now" "ej") (inflect-form "polski" "ej") (inflect-form "tani" "ej"))]
           [:td (cell (inflect-form "now" "emu") (inflect-form "polski" "emu") (inflect-form "tani" "emu"))]
           [:td (cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
           [:td (cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]]
          [:tr
-          [:th.inflect-case {:scope "row"} "Acc"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Acc")]
           [:td "Anim = Gen · Inan = Nom"]
           [:td (cell (inflect-form "now" "ą") (inflect-form "polsk" "ą") (inflect-form "tani" "ą"))]
           [:td "= Nom"]
           [:td "= Gen"]
           [:td "= Nom"]]
          [:tr
-          [:th.inflect-case {:scope "row"} "Instr"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Instr")]
           [:td (cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
           [:td (cell (inflect-form "now" "ą") (inflect-form "polsk" "ą") (inflect-form "tani" "ą"))]
           [:td (cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
           [:td (cell (inflect-form "now" "ymi") (inflect-form "polsk" "imi") (inflect-form "tan" "imi"))]
           [:td (cell (inflect-form "now" "ymi") (inflect-form "polsk" "imi") (inflect-form "tan" "imi"))]]
          [:tr
-          [:th.inflect-case {:scope "row"} "Loc"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Loc")]
           [:td (cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
           [:td (cell (inflect-form "now" "ej") (inflect-form "polski" "ej") (inflect-form "tani" "ej"))]
           [:td (cell (inflect-form "now" "ym") (inflect-form "polsk" "im") (inflect-form "tan" "im"))]
           [:td (cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]
           [:td (cell (inflect-form "now" "ych") (inflect-form "polsk" "ich") (inflect-form "tan" "ich"))]]
          [:tr
-          [:th.inflect-case {:scope "row"} "Voc"]
+          [:th.inflect-case {:scope "row"} (inflection-case-label "Voc")]
           [:td "= Nom"]
           [:td "= Nom"]
           [:td "= Nom"]
@@ -802,22 +1087,22 @@
 (defn- pronouns-tab-panel [highlight-class-key]
   [:div {:slot "pronouns" :data-inflection-tab-panel "pronouns"}
    [:p.inflect-tab-intro
-    "Polish pronouns split into six practical families. Watch for short mid-sentence enclitic forms (go, mu, ci, cię) and n- forms after prepositions (bez niego, z nią)."]
+    (glossary-prose "Polish pronouns split into six practical families. Watch for short mid-sentence enclitic forms (go, mu, ci, cię) and n- forms after prepositions (bez niego, z nią).")]
    [:div.inflect-stack
     [:article.inflect-card (inflection-section-attrs "pron-personal" "Pronoun: personal" highlight-class-key)
      [:div.inflect-card-head
-      [:h3 "Personal pronouns"]
+      [:h3 (glossary-term "pronoun" "Personal pronouns")]
       [:span.inflect-exemplar "ja, ty, on/ona/ono, my, wy, oni/one"]]
      [:div.inflect-table-wrap
       [:table.inflect-table
        [:thead
         [:tr
-         [:th "Nom"]
-         [:th "Gen"]
-         [:th "Dat"]
-         [:th "Acc"]
-         [:th "Instr"]
-         [:th "Loc"]]]
+         [:th (inflection-case-label "Nom")]
+         [:th (inflection-case-label "Gen")]
+         [:th (inflection-case-label "Dat")]
+         [:th (inflection-case-label "Acc")]
+         [:th (inflection-case-label "Instr")]
+         [:th (inflection-case-label "Loc")]]]
        [:tbody (inflection-section-attrs "pron-personal-ja-ty" "Pronoun: personal (ja / ty)" highlight-class-key)
         [:tr
          [:th.inflect-case {:scope "row"} "ja"]
@@ -878,74 +1163,74 @@
          [:td [:strong.inflect-end "nimi"]]
          [:td [:strong.inflect-end "nich"]]]]]]
      [:p.inflect-card-note
-      "Short forms (mi, ci, cię, go, mu) appear unstressed mid-sentence; long forms begin sentences or add contrast; n- forms follow prepositions (dla niego, o niej, z nimi)."]]
+      (glossary-prose "Short forms (mi, ci, cię, go, mu) appear unstressed mid-sentence; long forms begin sentences or add contrast; n- forms follow prepositions (dla niego, o niej, z nimi).")]]
 
     [:div.inflect-grid
      [:article.inflect-card (inflection-section-attrs "pron-reflexive" "Pronoun: reflexive (się / siebie)" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Reflexive (się / siebie)"]
+       [:h3 (glossary-term "reflexive" "Reflexive (się / siebie)")]
        [:span.inflect-exemplar "all persons & numbers"]]
       [:table.inflect-table
        [:tbody
-        [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "— (never subject)"]]
-        [:tr [:th.inflect-case {:scope "row"} "Gen / Acc"] [:td "siebie / " [:strong.inflect-end "się"]]]
-        [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "sobi" [:strong.inflect-end "e"]]]
-        [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "sob" [:strong.inflect-end "ą"]]]
-        [:tr [:th.inflect-case {:scope "row"} "Loc"] [:td "sobi" [:strong.inflect-end "e"]]]]]
-      [:p.inflect-card-note "Use siebie after prepositions or for emphasis (dla siebie); się never starts a sentence."]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom")] [:td "— (never subject)"]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen / Acc")] [:td "siebie / " [:strong.inflect-end "się"]]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Dat")] [:td "sobi" [:strong.inflect-end "e"]]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr")] [:td "sob" [:strong.inflect-end "ą"]]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Loc")] [:td "sobi" [:strong.inflect-end "e"]]]]]
+      [:p.inflect-card-note (glossary-prose "Use siebie after prepositions or for emphasis (dla siebie); się never starts a sentence.")]]
 
      [:article.inflect-card (inflection-section-attrs "pron-possessive" "Pronoun: possessive" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Possessive pronouns"]
+       [:h3 (glossary-term "pronoun" "Possessive pronouns")]
        [:span.inflect-exemplar "mój, twój, swój, nasz, wasz"]]
       [:table.inflect-table
        [:tbody
-        [:tr [:th.inflect-case {:scope "row"} "Nom sg"] [:td (inflect-form "mój" "") " · " (inflect-form "moj" "a") " · " (inflect-form "moj" "e")]]
-        [:tr [:th.inflect-case {:scope "row"} "Nom pl"] [:td (inflect-form "mo" "i") " (m.p.) · " (inflect-form "moj" "e")]]
-        [:tr [:th.inflect-case {:scope "row"} "Gen sg"] [:td (inflect-form "moj" "ego") " (m/n) · " (inflect-form "moj" "ej") " (f)"]]
-        [:tr [:th.inflect-case {:scope "row"} "Instr/Loc sg"] [:td (inflect-form "mo" "im") " (m/n) · " (inflect-form "moj" "ą / ej") " (f)"]]
-        [:tr [:th.inflect-case {:scope "row"} "Gen/Loc pl"] [:td (inflect-form "mo" "ich") " · Dat " (inflect-form "mo" "im")]]]]
-      [:p.inflect-card-note "mój/twój/swój shift ó → o in inflected forms; jego, jej, ich are invariable. Use swój when the owner is the sentence subject."]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom sg")] [:td (inflect-form "mój" "") " · " (inflect-form "moj" "a") " · " (inflect-form "moj" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom pl")] [:td (inflect-form "mo" "i") " (m.p.) · " (inflect-form "moj" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen sg")] [:td (inflect-form "moj" "ego") " (m/n) · " (inflect-form "moj" "ej") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr/Loc sg")] [:td (inflect-form "mo" "im") " (m/n) · " (inflect-form "moj" "ą / ej") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen/Loc pl")] [:td (inflect-form "mo" "ich") " · Dat " (inflect-form "mo" "im")]]]]
+      [:p.inflect-card-note (glossary-prose "mój/twój/swój shift ó → o in inflected forms; jego, jej, ich are invariable. Use swój when the owner is the sentence subject.")]]
 
      [:article.inflect-card (inflection-section-attrs "pron-demonstrative" "Pronoun: demonstrative" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Demonstrative pronouns"]
+       [:h3 (glossary-term "pronoun" "Demonstrative pronouns")]
        [:span.inflect-exemplar "ten, tamten, taki"]]
       [:table.inflect-table
        [:tbody
-        [:tr [:th.inflect-case {:scope "row"} "Nom sg"] [:td (inflect-form "t" "en") " · " (inflect-form "t" "a") " · " (inflect-form "t" "o")]]
-        [:tr [:th.inflect-case {:scope "row"} "Nom pl"] [:td [:strong.inflect-end "ci"] " (m.p.) · " (inflect-form "t" "e")]]
-        [:tr [:th.inflect-case {:scope "row"} "Gen sg"] [:td (inflect-form "t" "ego") " (m/n) · " (inflect-form "t" "ej") " (f)"]]
-        [:tr [:th.inflect-case {:scope "row"} "Acc sg (f)"] [:td (inflect-form "t" "ę") " (formal) · Instr " (inflect-form "t" "ą")]]
-        [:tr [:th.inflect-case {:scope "row"} "Instr/Loc sg"] [:td (inflect-form "t" "ym") " (m/n) · Pl Gen/Loc " (inflect-form "t" "ych")]]]]
-      [:p.inflect-card-note "Follows adjective endings except masc nom ten, neut to, fem acc tę, and masc personal pl ci."]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom sg")] [:td (inflect-form "t" "en") " · " (inflect-form "t" "a") " · " (inflect-form "t" "o")]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom pl")] [:td [:strong.inflect-end "ci"] " (m.p.) · " (inflect-form "t" "e")]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen sg")] [:td (inflect-form "t" "ego") " (m/n) · " (inflect-form "t" "ej") " (f)"]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Acc sg (f)")] [:td (inflect-form "t" "ę") " (formal) · Instr " (inflect-form "t" "ą")]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr/Loc sg")] [:td (inflect-form "t" "ym") " (m/n) · Pl Gen/Loc " (inflect-form "t" "ych")]]]]
+      [:p.inflect-card-note (glossary-prose "Follows adjective endings except masc nom ten, neut to, fem acc tę, and masc personal pl ci.")]]
 
      [:article.inflect-card (inflection-section-attrs "pron-interrogative-relative" "Pronoun: interrogative / relative" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Interrogative & relative"]
+       [:h3 (glossary-term "pronoun" "Interrogative & relative")]
        [:span.inflect-exemplar "kto, co, który, jaki, czyj"]]
       [:table.inflect-table
        [:tbody
         [:tr [:th.inflect-case {:scope "row"} "kto"] [:td "kto · " (inflect-form "k" "ogo") " · " (inflect-form "k" "omu") " · " (inflect-form "k" "im")]]
         [:tr [:th.inflect-case {:scope "row"} "co"] [:td "co · " (inflect-form "cz" "ego") " · " (inflect-form "cz" "emu") " · " (inflect-form "cz" "ym")]]
         [:tr [:th.inflect-case {:scope "row"} "który / jaki"] [:td "Decline like Adjectives (hard / velar)"]]]]
-      [:p.inflect-card-note "kto takes masculine singular verbs (Kto przyszedł?); co takes neuter singular (Co się stało?)."]]
+      [:p.inflect-card-note (glossary-prose "kto takes masculine singular verbs (Kto przyszedł?); co takes neuter singular (Co się stało?).")]]
 
      [:article.inflect-card (inflection-section-attrs "pron-indefinite-negative" "Pronoun: indefinite / negative" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Indefinite & negative"]
+       [:h3 (glossary-term "pronoun" "Indefinite & negative")]
        [:span.inflect-exemplar "ktoś, coś, nikt, nic, wszystko, żaden"]]
       [:table.inflect-table
        [:tbody
         [:tr [:th.inflect-case {:scope "row"} "ktoś / coś"] [:td (inflect-form "kogo" "ś") ", " (inflect-form "komu" "ś") " · " (inflect-form "czego" "ś") ", " (inflect-form "czym" "ś")]]
         [:tr [:th.inflect-case {:scope "row"} "nikt / nic"] [:td "ni" (inflect-form "k" "ogo") ", ni" (inflect-form "k" "im") " · ni" (inflect-form "cz" "ego") ", ni" (inflect-form "cz" "ym")]]
         [:tr [:th.inflect-case {:scope "row"} "wszystko / żaden"] [:td "wszystk" [:strong.inflect-end "o"] " / wszysc" [:strong.inflect-end "y"] " · żad" [:strong.inflect-end "en/na/ne"]]]]]
-      [:p.inflect-card-note "Negative pronouns require double negation with nie before the verb (Nikogo nie widzę, Nic nie wiem)."]]]]])
+      [:p.inflect-card-note (glossary-prose "Negative pronouns require double negation with nie before the verb (Nikogo nie widzę, Nic nie wiem).")]]]]])
 
 (defn- numerals-tab-panel [highlight-class-key]
   [:div {:slot "numerals" :data-inflection-tab-panel "numerals"}
    [:p.inflect-tab-intro
-    "Polish cardinal numerals govern different noun cases by number group: 1 agrees as singular, 2–4 take nominative plural, and 5+ govern genitive plural with a 3rd-person singular neuter verb."]
+    (glossary-prose "Polish cardinal numerals govern different noun cases by number group: 1 agrees as singular, 2–4 take nominative plural, and 5+ govern genitive plural with a 3rd-person singular neuter verb.")]
    [:div.inflect-grid
     [:article.inflect-card (inflection-section-attrs "num-jeden" "Numeral: jeden (1)" highlight-class-key)
      [:div.inflect-card-head
@@ -953,12 +1238,12 @@
       [:span.inflect-exemplar "jeden bilet, jedna kawa, jedno okno"]]
      [:table.inflect-table
       [:tbody
-       [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "jeden (m) · jedn" [:strong.inflect-end "a"] " (f) · jedn" [:strong.inflect-end "o"] " (n)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Gen"] [:td "jedn" [:strong.inflect-end "ego"] " (m/n) · jedn" [:strong.inflect-end "ej"] " (f)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "jedn" [:strong.inflect-end "emu"] " (m/n) · jedn" [:strong.inflect-end "ej"] " (f)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Acc"] [:td "jeden / jednego · jedn" [:strong.inflect-end "ą"] " (f) · jedn" [:strong.inflect-end "o"]]]
-       [:tr [:th.inflect-case {:scope "row"} "Instr / Loc"] [:td "jedn" [:strong.inflect-end "ym"] " (m/n) · jedn" [:strong.inflect-end "ą / ej"] " (f)"]]]]
-     [:p.inflect-card-note "Fleeting e drops in all oblique forms; plural jedni / jedne is used with plural-only nouns (jedne drzwi)."]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom")] [:td "jeden (m) · jedn" [:strong.inflect-end "a"] " (f) · jedn" [:strong.inflect-end "o"] " (n)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen")] [:td "jedn" [:strong.inflect-end "ego"] " (m/n) · jedn" [:strong.inflect-end "ej"] " (f)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Dat")] [:td "jedn" [:strong.inflect-end "emu"] " (m/n) · jedn" [:strong.inflect-end "ej"] " (f)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Acc")] [:td "jeden / jednego · jedn" [:strong.inflect-end "ą"] " (f) · jedn" [:strong.inflect-end "o"]]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr / Loc")] [:td "jedn" [:strong.inflect-end "ym"] " (m/n) · jedn" [:strong.inflect-end "ą / ej"] " (f)"]]]]
+     [:p.inflect-card-note (glossary-prose "Fleeting e drops in all oblique forms; plural jedni / jedne is used with plural-only nouns (jedne drzwi).")]]
 
     [:article.inflect-card (inflection-section-attrs "num-dwa" "Numeral: dwa / oba (2)" highlight-class-key)
      [:div.inflect-card-head
@@ -966,12 +1251,12 @@
       [:span.inflect-exemplar "dwa domy, dwie kawy, dwaj/dwóch braci"]]
      [:table.inflect-table
       [:tbody
-       [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "dw" [:strong.inflect-end "a"] " (m/n) · dwi" [:strong.inflect-end "e"] " (f) · dw" [:strong.inflect-end "aj / óch"] " (m.p.)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Gen / Loc"] [:td "dw" [:strong.inflect-end "óch"] " (dwu)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "dw" [:strong.inflect-end "óm"] " (dwu)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Acc"] [:td "dw" [:strong.inflect-end "a"] " / dwi" [:strong.inflect-end "e"] " · dw" [:strong.inflect-end "óch"] " (m.p.)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "dw" [:strong.inflect-end "oma"] " · dwi" [:strong.inflect-end "ema"] " (f)"]]]]
-     [:p.inflect-card-note "Pairs with nominative plural nouns (dwa domy, dwie książki); dwaj + Nom pl + plural verb, or dwóch + Gen pl + 3rd sg neuter verb."]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom")] [:td "dw" [:strong.inflect-end "a"] " (m/n) · dwi" [:strong.inflect-end "e"] " (f) · dw" [:strong.inflect-end "aj / óch"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen / Loc")] [:td "dw" [:strong.inflect-end "óch"] " (dwu)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Dat")] [:td "dw" [:strong.inflect-end "óm"] " (dwu)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Acc")] [:td "dw" [:strong.inflect-end "a"] " / dwi" [:strong.inflect-end "e"] " · dw" [:strong.inflect-end "óch"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr")] [:td "dw" [:strong.inflect-end "oma"] " · dwi" [:strong.inflect-end "ema"] " (f)"]]]]
+     [:p.inflect-card-note (glossary-prose "Pairs with nominative plural nouns (dwa domy, dwie książki); dwaj + Nom pl + plural verb, or dwóch + Gen pl + 3rd sg neuter verb.")]]
 
     [:article.inflect-card (inflection-section-attrs "num-trzy-cztery" "Numeral: trzy / cztery (3–4)" highlight-class-key)
      [:div.inflect-card-head
@@ -979,12 +1264,12 @@
       [:span.inflect-exemplar "trzy dni, cztery osoby"]]
      [:table.inflect-table
       [:tbody
-       [:tr [:th.inflect-case {:scope "row"} "Nom"] [:td "trzy / cztery · trz" [:strong.inflect-end "ej / ech"] " (m.p.)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Gen / Loc"] [:td "trz" [:strong.inflect-end "ech"] " · czter" [:strong.inflect-end "ech"]]]
-       [:tr [:th.inflect-case {:scope "row"} "Dat"] [:td "trz" [:strong.inflect-end "em"] " · czter" [:strong.inflect-end "em"]]]
-       [:tr [:th.inflect-case {:scope "row"} "Acc"] [:td "trzy / cztery · trz" [:strong.inflect-end "ech"] " / czter" [:strong.inflect-end "ech"] " (m.p.)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "trz" [:strong.inflect-end "ema"] " · czter" [:strong.inflect-end "ema"]]]]]
-     [:p.inflect-card-note "Same agreement rule as dwa: nominative plural for non-masc-personal; trzej/czterej or trzech/czterech for masc personal."]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom")] [:td "trzy / cztery · trz" [:strong.inflect-end "ej / ech"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen / Loc")] [:td "trz" [:strong.inflect-end "ech"] " · czter" [:strong.inflect-end "ech"]]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Dat")] [:td "trz" [:strong.inflect-end "em"] " · czter" [:strong.inflect-end "em"]]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Acc")] [:td "trzy / cztery · trz" [:strong.inflect-end "ech"] " / czter" [:strong.inflect-end "ech"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr")] [:td "trz" [:strong.inflect-end "ema"] " · czter" [:strong.inflect-end "ema"]]]]]
+     [:p.inflect-card-note (glossary-prose "Same agreement rule as dwa: nominative plural for non-masc-personal; trzej/czterej or trzech/czterech for masc personal.")]]
 
     [:article.inflect-card (inflection-section-attrs "num-piec-plus" "Numeral: pięć+ (5+)" highlight-class-key)
      [:div.inflect-card-head
@@ -992,10 +1277,10 @@
       [:span.inflect-exemplar "pięć, sześć, dziesięć, dwadzieścia"]]
      [:table.inflect-table
       [:tbody
-       [:tr [:th.inflect-case {:scope "row"} "Nom / Acc"] [:td "pięć · pięci" [:strong.inflect-end "u"] " (m.p.)"]]
-       [:tr [:th.inflect-case {:scope "row"} "Gen / Dat / Loc"] [:td "pięci" [:strong.inflect-end "u"]]]
-       [:tr [:th.inflect-case {:scope "row"} "Instr"] [:td "pięci" [:strong.inflect-end "oma"] " / pięci" [:strong.inflect-end "u"]]]]]
-     [:p.inflect-card-note "Numbers 5–21 and compounds ending in 5–9/0 ALWAYS take genitive plural nouns and 3rd sg neuter verbs (Pięć osób przyszło)."]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Nom / Acc")] [:td "pięć · pięci" [:strong.inflect-end "u"] " (m.p.)"]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Gen / Dat / Loc")] [:td "pięci" [:strong.inflect-end "u"]]]
+       [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Instr")] [:td "pięci" [:strong.inflect-end "oma"] " / pięci" [:strong.inflect-end "u"]]]]]
+     [:p.inflect-card-note (glossary-prose "Numbers 5–21 and compounds ending in 5–9/0 ALWAYS take genitive plural nouns and 3rd sg neuter verbs (Pięć osób przyszło).")]]
 
     [:article.inflect-card (inflection-section-attrs "num-sto-plus" "Numeral: sto / hundreds & thousands" highlight-class-key)
      [:div.inflect-card-head
@@ -1006,9 +1291,9 @@
        [:tr [:th.inflect-case {:scope "row"} "100"] [:td "st" [:strong.inflect-end "o"] " · st" [:strong.inflect-end "u"] " (obl.) · st" [:strong.inflect-end "oma"] " (instr)"]]
        [:tr [:th.inflect-case {:scope "row"} "200–900"] [:td "dwieście (dwust" [:strong.inflect-end "u"] "), trzysta (trzyst" [:strong.inflect-end "u"] "), pięćset (pięciuset)"]]
        [:tr [:th.inflect-case {:scope "row"} "1,000"] [:td "tysiąc · tysiąc" [:strong.inflect-end "a"] " · tysiąc" [:strong.inflect-end "e"] " · tysięc" [:strong.inflect-end "y"]]]]]
-     [:p.inflect-card-note "sto and hundreds take genitive plural nouns; tysiąc and milion decline like regular masculine inanimate nouns."]]]
+     [:p.inflect-card-note (glossary-prose "sto and hundreds take genitive plural nouns; tysiąc and milion decline like regular masculine inanimate nouns.")]]]
    [:div.inflect-helper-box {:style "margin-top: 0.9rem; margin-bottom: 0;"}
-    [:strong "Ordinal numerals "]
+    [:strong (glossary-term "numeral" "Ordinal numerals") " "]
     "(" [:em "pierwszy, drugi, trzeci, czwarty…"] ") decline like standard adjectives. "
     [:a.lemma-connection-link
      {:href (logic/inflection-guide-href :adjectives)
@@ -1018,12 +1303,12 @@
 (defn- verbs-tab-panel [highlight-class-key]
   [:div {:slot "verbs" :data-inflection-tab-panel "verbs"}
    [:p.inflect-tab-intro
-    "Polish verbs follow three classical Non-past conjugations (Present tense for imperfective verbs, Simple Future for perfective verbs), plus shared Past, Imperative, Compound Future, and Conditional rules."]
+    (glossary-prose "Polish verbs follow three classical Non-past conjugations (Present tense for imperfective verbs, Simple Future for perfective verbs), plus shared Past, Imperative, Compound Future, and Conditional rules.")]
    [:div.inflect-stack
     [:div.inflect-grid
      [:article.inflect-card (inflection-section-attrs "verb-conj-1" "Verb Conj. I (-ę / -esz)" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Conjugation I (-ę / -esz)"]
+       [:h3 (glossary-term "inflection-class" "Conjugation I (-ę / -esz)")]
        [:span.inflect-exemplar "e.g. pisać, brać, pracować"]]
       [:table.inflect-table
        [:tbody
@@ -1033,11 +1318,11 @@
         [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "pisz" "emy") " · " (inflect-form "bierz" "emy")]]
         [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "pisz" "ecie") " · " (inflect-form "bierz" "ecie")]]
         [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "pisz" "ą") " · " (inflect-form "bior" "ą")]]]]
-      [:p.inflect-card-note "Includes -ować → -uję verbs (pracować → pracuję). 1st sg & 3rd pl share the hard stem (biorę/biorą), while 2nd/3rd sg & 1st/2nd pl soften (bierzesz)."]]
+      [:p.inflect-card-note (glossary-prose "Includes -ować → -uję verbs (pracować → pracuję). 1st sg & 3rd pl share the hard stem (biorę/biorą), while 2nd/3rd sg & 1st/2nd pl soften (bierzesz).")]]
 
      [:article.inflect-card (inflection-section-attrs "verb-conj-2" "Verb Conj. II (-ę / -isz, -ysz)" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Conjugation II (-ę / -isz, -ysz)"]
+       [:h3 (glossary-term "inflection-class" "Conjugation II (-ę / -isz, -ysz)")]
        [:span.inflect-exemplar "e.g. mówić, robić, uczyć"]]
       [:table.inflect-table
        [:tbody
@@ -1047,11 +1332,11 @@
         [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "mów" "imy") " · " (inflect-form "ucz" "ymy")]]
         [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "mów" "icie") " · " (inflect-form "ucz" "ycie")]]
         [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "mówi" "ą") " · " (inflect-form "ucz" "ą")]]]]
-      [:p.inflect-card-note "Use -i- after soft consonants and -y- after cz, sz, ż, rz, dż. Consonant shifts can appear in 1st sg & 3rd pl (prosić → proszę / prosisz; widzieć → widzę / widzisz)."]]
+      [:p.inflect-card-note (glossary-prose "Use -i- after soft consonants and -y- after cz, sz, ż, rz, dż. Consonant shifts can appear in 1st sg & 3rd pl (prosić → proszę / prosisz; widzieć → widzę / widzisz).")]]
 
      [:article.inflect-card (inflection-section-attrs "verb-conj-3-am" "Verb Conj. III (-am / -asz)" highlight-class-key)
       [:div.inflect-card-head
-       [:h3 "Conjugation III (-am / -asz)"]
+       [:h3 (glossary-term "inflection-class" "Conjugation III (-am / -asz)")]
        [:span.inflect-exemplar "e.g. czytać, mieć, znać"]]
       [:table.inflect-table
        [:tbody
@@ -1061,21 +1346,21 @@
         [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "czyt" "amy")]]
         [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "czyt" "acie")]]
         [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "czyt" "ają")]]]]
-      [:p.inflect-card-note "Most regular Polish conjugation — no stem alternations across non-past forms."]
+      [:p.inflect-card-note (glossary-prose "Most regular Polish conjugation — no stem alternations across non-past forms.")]
       [:div.inflect-sub-card (inflection-section-attrs "verb-conj-3-em" "Verb Conj. III (-em / -esz)" highlight-class-key)
        [:div.inflect-card-head
-        [:h3 "Subtype inside III: -em / -esz"]
+        [:h3 (glossary-term "inflection-class" "Subtype inside III: -em / -esz")]
         [:span.inflect-exemplar "e.g. rozumieć, umieć"]]
        [:table.inflect-table
         [:tbody
-         [:tr [:th.inflect-case {:scope "row"} "sg"] [:td (inflect-form "rozumi" "em") " · " (inflect-form "rozumi" "esz") " · " (inflect-form "rozumi" "e")]]
-         [:tr [:th.inflect-case {:scope "row"} "pl"] [:td (inflect-form "rozumi" "emy") " · " (inflect-form "rozumi" "ecie") " · " (inflect-form "rozumi" "eją")]]]]
-       [:p.inflect-card-note "3rd pl ends in -eją (rozumieją, umieją), distinguishing regular Conj. III -em verbs from irregular wiedzieć (wiedzą) and jeść (jedzą)."]]]]
+         [:tr [:th.inflect-case {:scope "row"} (glossary-term "singular-plural" "sg")] [:td (inflect-form "rozumi" "em") " · " (inflect-form "rozumi" "esz") " · " (inflect-form "rozumi" "e")]]
+         [:tr [:th.inflect-case {:scope "row"} (glossary-term "singular-plural" "pl")] [:td (inflect-form "rozumi" "emy") " · " (inflect-form "rozumi" "ecie") " · " (inflect-form "rozumi" "eją")]]]]
+       [:p.inflect-card-note (glossary-prose "3rd pl ends in -eją (rozumieją, umieją), distinguishing regular Conj. III -em verbs from irregular wiedzieć (wiedzą) and jeść (jedzą).")]]]]
 
     [:div.inflect-grid
      [:article.inflect-card
       [:div.inflect-card-head
-       [:h3 "Shared Past tense"]
+       [:h3 (glossary-term "past-tense" "Shared Past tense")]
        [:span.inflect-exemplar "all conjugations"]]
       [:table.inflect-table
        [:tbody
@@ -1085,29 +1370,29 @@
         [:tr [:th.inflect-case {:scope "row"} "my"] [:td (inflect-form "czyta" "liśmy") " (m.p.) · " (inflect-form "czyta" "łyśmy")]]
         [:tr [:th.inflect-case {:scope "row"} "wy"] [:td (inflect-form "czyta" "liście") " (m.p.) · " (inflect-form "czyta" "łyście")]]
         [:tr [:th.inflect-case {:scope "row"} "oni/one"] [:td (inflect-form "czyta" "li") " (m.p.) · " (inflect-form "czyta" "ły")]]]]
-      [:p.inflect-card-note "Drop -ć from the infinitive and add -ł-/-l-. Watch e → a before ł (miał / mieli) and ó → o (mógł / mogła)."]]
+      [:p.inflect-card-note (glossary-prose "Drop -ć from the infinitive and add -ł-/-l-. Watch e → a before ł (miał / mieli) and ó → o (mógł / mogła).")]]
 
      [:article.inflect-card
       [:div.inflect-card-head
-       [:h3 "Shared Imperative"]
+       [:h3 (glossary-term "imperative" "Shared Imperative")]
        [:span.inflect-exemplar "2nd sg · 1st pl · 2nd pl"]]
       [:table.inflect-table
        [:tbody
-        [:tr [:th.inflect-case {:scope "row"} "Conj. I / II"] [:td "3rd pl stem: " (inflect-form "pisz" "") ", " (inflect-form "mów" "") ", " (inflect-form "rób" "") " (o → ó)"]]
-        [:tr [:th.inflect-case {:scope "row"} "Conj. III"] [:td "Stem + -j: " (inflect-form "czyt" "aj") ", " (inflect-form "zn" "aj")]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Conj. I / II")] [:td "3rd pl stem: " (inflect-form "pisz" "") ", " (inflect-form "mów" "") ", " (inflect-form "rób" "") " (o → ó)"]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Conj. III")] [:td "Stem + -j: " (inflect-form "czyt" "aj") ", " (inflect-form "zn" "aj")]]
         [:tr [:th.inflect-case {:scope "row"} "Clusters"] [:td "Stem + -ij/-yj: " (inflect-form "zamkn" "ij") ", " (inflect-form "zaczn" "ij")]]
-        [:tr [:th.inflect-case {:scope "row"} "Plural"] [:td "Add " [:strong.inflect-end "-my"] " (let's) or " [:strong.inflect-end "-cie"] " (you pl): czytajmy, czytajcie"]]]]
-      [:p.inflect-card-note "For polite 3rd-person commands, use niech + non-past (Niech pan usiądzie)."]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Plural")] [:td "Add " [:strong.inflect-end "-my"] " (let's) or " [:strong.inflect-end "-cie"] " (you pl): czytajmy, czytajcie"]]]]
+      [:p.inflect-card-note (glossary-prose "For polite 3rd-person commands, use niech + non-past (Niech pan usiądzie).")]]
 
      [:article.inflect-card
       [:div.inflect-card-head
-       [:h3 "Compound Future & Conditional"]
+       [:h3 (glossary-term "compound-future" "Compound Future") " & " (glossary-term "conditional" "Conditional")]
        [:span.inflect-exemplar "imperfective future · movable by"]]
       [:table.inflect-table
        [:tbody
-        [:tr [:th.inflect-case {:scope "row"} "Future (impf.)"] [:td "będę / będziesz / będzie / będziemy / będziecie / będą + infinitive or past -ł form (" [:em "będę czytać / będę czytał(a)"] ")"]]
-        [:tr [:th.inflect-case {:scope "row"} "Conditional"] [:td "Past stem + " [:strong.inflect-end "-bym / -byś / -by / -byśmy / -byście / -by"] " (" [:em "chciałbym, chciałabym, chcielibyśmy"] ")"]]]]
-      [:p.inflect-card-note "Perfective verbs form Simple Future directly via Non-past endings (zrobię = I will do). Conditional particles can move before the verb (Gdybym wiedział…)."]]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Future (impf.)")] [:td "będę / będziesz / będzie / będziemy / będziecie / będą + infinitive or past -ł form (" [:em "będę czytać / będę czytał(a)"] ")"]]
+        [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Conditional")] [:td "Past stem + " [:strong.inflect-end "-bym / -byś / -by / -byśmy / -byście / -by"] " (" [:em "chciałbym, chciałabym, chcielibyśmy"] ")"]]]]
+      [:p.inflect-card-note (glossary-prose "Perfective verbs form Simple Future directly via Non-past endings (zrobię = I will do). Conditional particles can move before the verb (Gdybym wiedział…).")]]]
 
     [:div
      [:h3 {:style "margin: 0.25rem 0 0.55rem; font-size: 1rem; color: #1d1f23;"} "Core Irregular Verbs"]
@@ -1116,37 +1401,37 @@
        [:div.inflect-card-head [:h3 "być"] [:span.inflect-exemplar "to be"]]
        [:table.inflect-table
         [:tbody
-         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "jest" [:strong.inflect-end "em"] ", jest" [:strong.inflect-end "eś"] ", jest · jest" [:strong.inflect-end "eśmy"] ", jest" [:strong.inflect-end "eście"] ", " [:strong.inflect-end "są"]]]
-         [:tr [:th.inflect-case {:scope "row"} "Future"] [:td "będ" [:strong.inflect-end "ę"] ", będzi" [:strong.inflect-end "esz"] ", będzi" [:strong.inflect-end "e"] " · będ" [:strong.inflect-end "ą"]]]
-         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "był, była, byli · Imp " [:strong.inflect-end "bądź"]]]]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Present")] [:td "jest" [:strong.inflect-end "em"] ", jest" [:strong.inflect-end "eś"] ", jest · jest" [:strong.inflect-end "eśmy"] ", jest" [:strong.inflect-end "eście"] ", " [:strong.inflect-end "są"]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Future")] [:td "będ" [:strong.inflect-end "ę"] ", będzi" [:strong.inflect-end "esz"] ", będzi" [:strong.inflect-end "e"] " · będ" [:strong.inflect-end "ą"]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Past / Imp")] [:td "był, była, byli · Imp " [:strong.inflect-end "bądź"]]]]]]
 
       [:article.inflect-card (inflection-section-attrs "verb-irregular-jesc" "Verb irregular: jeść" highlight-class-key)
        [:div.inflect-card-head [:h3 "jeść"] [:span.inflect-exemplar "to eat"]]
        [:table.inflect-table
         [:tbody
-         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "j" [:strong.inflect-end "em"] ", j" [:strong.inflect-end "esz"] ", j" [:strong.inflect-end "e"] " · j" [:strong.inflect-end "emy"] ", j" [:strong.inflect-end "ecie"] ", je" [:strong.inflect-end "dzą"]]]
-         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "jadł, jadła, jedli · Imp " [:strong.inflect-end "jedz"]]]]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Present")] [:td "j" [:strong.inflect-end "em"] ", j" [:strong.inflect-end "esz"] ", j" [:strong.inflect-end "e"] " · j" [:strong.inflect-end "emy"] ", j" [:strong.inflect-end "ecie"] ", je" [:strong.inflect-end "dzą"]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Past / Imp")] [:td "jadł, jadła, jedli · Imp " [:strong.inflect-end "jedz"]]]]]]
 
       [:article.inflect-card (inflection-section-attrs "verb-irregular-wiedziec" "Verb irregular: wiedzieć" highlight-class-key)
        [:div.inflect-card-head [:h3 "wiedzieć"] [:span.inflect-exemplar "to know (a fact)"]]
        [:table.inflect-table
         [:tbody
-         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "wi" [:strong.inflect-end "em"] ", wi" [:strong.inflect-end "esz"] ", wi" [:strong.inflect-end "e"] " · wi" [:strong.inflect-end "emy"] ", wi" [:strong.inflect-end "ecie"] ", wie" [:strong.inflect-end "dzą"]]]
-         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "wiedział, wiedziała, wiedzieli · Imp " [:strong.inflect-end "wiedz"]]]]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Present")] [:td "wi" [:strong.inflect-end "em"] ", wi" [:strong.inflect-end "esz"] ", wi" [:strong.inflect-end "e"] " · wi" [:strong.inflect-end "emy"] ", wi" [:strong.inflect-end "ecie"] ", wie" [:strong.inflect-end "dzą"]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Past / Imp")] [:td "wiedział, wiedziała, wiedzieli · Imp " [:strong.inflect-end "wiedz"]]]]]]
 
       [:article.inflect-card (inflection-section-attrs "verb-irregular-dac" "Verb irregular: dać" highlight-class-key)
        [:div.inflect-card-head [:h3 "dać"] [:span.inflect-exemplar "to give (pf.)"]]
        [:table.inflect-table
         [:tbody
-         [:tr [:th.inflect-case {:scope "row"} "Future"] [:td "d" [:strong.inflect-end "am"] ", d" [:strong.inflect-end "asz"] ", d" [:strong.inflect-end "a"] " · d" [:strong.inflect-end "amy"] ", d" [:strong.inflect-end "acie"] ", da" [:strong.inflect-end "dzą"]]]
-         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "dał, dała, dali · Imp " [:strong.inflect-end "daj"]]]]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Future")] [:td "d" [:strong.inflect-end "am"] ", d" [:strong.inflect-end "asz"] ", d" [:strong.inflect-end "a"] " · d" [:strong.inflect-end "amy"] ", d" [:strong.inflect-end "acie"] ", da" [:strong.inflect-end "dzą"]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Past / Imp")] [:td "dał, dała, dali · Imp " [:strong.inflect-end "daj"]]]]]]
 
       [:article.inflect-card (inflection-section-attrs "verb-irregular-isc" "Verb irregular: iść" highlight-class-key)
        [:div.inflect-card-head [:h3 "iść"] [:span.inflect-exemplar "to go (on foot)"]]
        [:table.inflect-table
         [:tbody
-         [:tr [:th.inflect-case {:scope "row"} "Present"] [:td "id" [:strong.inflect-end "ę"] ", idzi" [:strong.inflect-end "esz"] ", idzi" [:strong.inflect-end "e"] " · idzi" [:strong.inflect-end "emy"] ", idzi" [:strong.inflect-end "ecie"] ", id" [:strong.inflect-end "ą"]]]
-         [:tr [:th.inflect-case {:scope "row"} "Past / Imp"] [:td "szedł, szła, szło, szli, szły · Imp " [:strong.inflect-end "idź"]]]]]]]]]])
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Present")] [:td "id" [:strong.inflect-end "ę"] ", idzi" [:strong.inflect-end "esz"] ", idzi" [:strong.inflect-end "e"] " · idzi" [:strong.inflect-end "emy"] ", idzi" [:strong.inflect-end "ecie"] ", id" [:strong.inflect-end "ą"]]]
+         [:tr [:th.inflect-case {:scope "row"} (inflection-case-label "Past / Imp")] [:td "szedł, szła, szło, szli, szły · Imp " [:strong.inflect-end "idź"]]]]]]]]]])
 
 (defn- inflection-guide-tabs [{:keys [mode active-tab-index highlight-class-key highlight-meta]}]
   (let [tabs-id (if (= :overlay mode) "inflection-overlay-tabs" "inflection-guide-tabs")
@@ -1183,8 +1468,14 @@
     :data-ignore-morph "true"
     :data-active-tab "nouns"}
    [:div.inflect-overlay-toolbar
-    [:span.lemma-cue {:style "margin: 0;"}
-     "Switch tabs or close to return exactly where you left off."]
+    [:div.inflect-overlay-actions
+     [:button#inflection-overlay-back-glossary-btn.lemma-btn.lemma-btn-sm
+      {:type "button"
+       :hidden true
+       :data-inflection-back-glossary "true"}
+      "← Back to Glossary"]
+     [:span.lemma-cue {:style "margin: 0;"}
+      "Switch tabs or close to return exactly where you left off."]]
     [:a#inflection-overlay-expand-link.lemma-btn.lemma-btn-sm
      {:href (logic/inflection-guide-href)
       :data-inflection-expand-link "true"}
@@ -1198,6 +1489,8 @@
   [:main#app.lemma-shell
    [:style page-css]
    (inflection-guide-loader)
+   (glossary-loader)
+   (glossary-data-node)
    (top-nav-bar {:active :inflections :auth-claims auth-claims})
    [:div#inflection-guide-standalone
     (cond-> {:data-inflection-active-tab (or active-tab-slug "nouns")}
@@ -1207,14 +1500,119 @@
     [:header.lemma-header
      [:h1 "Polish Inflection Guide"]
      [:p.lemma-subtitle
-      "Shared Polish declension and verb conjugation tables with bolded endings on everyday exemplars and concise stem-alternation notes."]]
+      (glossary-prose "Shared Polish declension and verb conjugation tables with bolded endings on everyday exemplars and concise stem-alternation notes.")]]
     (when (seq notice)
       [:aside#inflection-guide-notice.inflect-notice {:role "status"} notice])
     (inflection-guide-tabs {:mode :standalone
                             :active-tab-index (or active-tab-index 0)
                             :highlight-class-key highlight-class-key
                             :highlight-meta highlight-meta})]
+   (learner-glossary-modal)
    (page-footer)])
+
+(defn glossary-page
+  "Render the public four-category Learner Glossary page with instant search, category filtering, and direct entry URLs."
+  [{:keys [categories category-counts active-category active-category-slug query
+           focused-slug focused-entry entries total-entries matching-count notice auth-claims]}]
+  (let [search-text (or query "")
+        visible-slugs (set (map :slug entries))
+        active-cat (or active-category :all)]
+    [:main#app.lemma-shell
+     [:style page-css]
+     (inflection-guide-loader)
+     (glossary-loader)
+     (glossary-data-node)
+     (top-nav-bar {:active :glossary :auth-claims auth-claims})
+     [:div#learner-glossary-standalone
+      (cond-> {:data-glossary-active-category (or active-category-slug "all")
+               :data-glossary-query search-text}
+        (seq focused-slug) (assoc :data-glossary-focused-slug focused-slug
+                                  :data-glossary-focused-title (:title focused-entry)))
+      [:header.lemma-header
+       [:h1 "Polish Learner Glossary"]
+       [:p.lemma-subtitle
+        "Plain-English explanations for every Polish linguistic term and spaced-repetition study concept used across Study, Lemma Reference, and the Inflection Guide."]]
+      (when (seq notice)
+        [:aside#glossary-notice.inflect-notice {:role "status"} notice])
+      [:div#glossary-focused-banner.inflect-highlight-banner
+       {:data-glossary-focused-banner "true"
+        :hidden (nil? focused-entry)}
+       [:p.inflect-highlight-banner-copy
+        "Selected glossary entry: "
+        [:span {:data-glossary-focused-label "true"}
+         (or (:title focused-entry) "")]]
+       [:button.lemma-btn.lemma-btn-sm
+        {:type "button"
+         :data-glossary-clear-focus "true"}
+        "Clear selection"]]
+      [:form.lemma-search-bar
+       {:method "get"
+        :action "/glossary"
+        :data-glossary-search-form "true"}
+       (when (not= :all active-cat)
+         [:input {:type "hidden" :name "category" :value active-category-slug}])
+       [:input#glossary-search.lemma-search-input
+        {:type "search"
+         :name "q"
+         :value search-text
+         :placeholder "Search by term, abbreviation (gen., impf., 1st sg, FSRS, się), Polish name (dopełniacz), or explanation..."
+         :aria-label "Search Learner Glossary entries"
+         :autocomplete "off"}]
+       [:button.lemma-btn.lemma-btn-primary {:type "submit"} "Search"]
+       [:button#glossary-search-clear.lemma-btn
+        {:type "button"
+         :hidden (str/blank? search-text)
+         :data-glossary-clear-search "true"}
+        "Clear"]]
+      [:div.glossary-category-bar {:role "group" :aria-label "Filter glossary by category"}
+       [:button.glossary-cat-btn
+        {:type "button"
+         :data-glossary-category-btn "all"
+         :aria-pressed (if (= :all active-cat) "true" "false")}
+        (str "All (" total-entries ")")]
+       (for [{:keys [id slug label]} categories]
+         [:button.glossary-cat-btn
+          {:type "button"
+           :data-glossary-category-btn slug
+           :aria-pressed (if (= id active-cat) "true" "false")}
+          (str label " (" (get category-counts id 0) ")")])]
+      [:div.lemma-meta-row
+       [:span#glossary-result-summary
+        (if (seq search-text)
+          (str "Showing " matching-count " of " total-entries " glossary "
+               (if (= 1 matching-count) "entry" "entries")
+               " for \"" search-text "\"")
+          (if (= :all active-cat)
+            (str "Showing all " total-entries " curated glossary entries across 4 categories")
+            (str "Showing " matching-count " glossary "
+                 (if (= 1 matching-count) "entry" "entries") " in this category")))]]
+      [:section#glossary-empty.lemma-empty {:hidden (boolean (seq entries))}
+       [:h2 "No matching glossary entries"]
+       [:p "Try another term, abbreviation (like gen., impf., FSRS, or się), or Polish grammatical name, or browse all four categories."]
+       [:button.lemma-btn.lemma-btn-sm
+        {:type "button"
+         :data-glossary-reset-filters "true"}
+        "Show all entries"]]
+      [:div#glossary-categories-container
+       (for [{:keys [id slug label summary]} categories
+             :let [cat-entries (filterv #(= id (:category %)) logic/glossary-entries)
+                   visible-in-cat (filterv #(contains? visible-slugs (:slug %)) cat-entries)]]
+         [:section.glossary-category-section
+          {:id (str "glossary-cat-" slug)
+           :data-glossary-category-section slug
+           :hidden (empty? visible-in-cat)}
+          [:div.glossary-category-head
+           [:h2 label]
+           [:p summary]]
+          [:div.glossary-card-grid
+           (for [entry cat-entries
+                 :let [card (glossary-entry-card entry focused-slug)]]
+             (if (contains? visible-slugs (:slug entry))
+               card
+               (assoc-in card [1 :hidden] true)))]])]]
+     (inflection-guide-modal)
+     (learner-glossary-modal)
+     (page-footer)]))
 
 (defn- play-clip-button
   ([entry] (play-clip-button entry {}))
@@ -1271,24 +1669,32 @@
                                       connections))]
     (keep identity
           [(when verb-aspect
-             ["Verb aspect" (get aspect-labels verb-aspect (name verb-aspect))])
+             [(glossary-term "verb-aspect" "Verb aspect")
+              (glossary-term (get logic/aspect->glossary-slug verb-aspect)
+                             (get aspect-labels verb-aspect (name verb-aspect)))])
            (when aspect-partner
-             ["Aspect partner"
+             [(glossary-term "aspect-partner" "Aspect partner")
               (if linked-partner
                 [:a.lemma-connection-link
                  (connection-anchor-attrs (:target-slug linked-partner) nav-opts)
                  aspect-partner]
                 aspect-partner)])
            (when reflexive-note
-             ["Reflexive się" reflexive-note])
+             [(glossary-term "reflexive" "Reflexive się")
+              (glossary-prose reflexive-note)])
            (when government
-             ["Case / preposition government" government])
+             [(glossary-term "case-government" "Case / preposition government")
+              (glossary-prose government)])
            (when noun-gender
-             ["Grammatical gender" (get gender-labels noun-gender (name noun-gender))])
+             [(glossary-term "grammatical-gender" "Grammatical gender")
+              (glossary-term (get logic/gender->glossary-slug noun-gender)
+                             (get gender-labels noun-gender (name noun-gender)))])
            (when number-note
-             ["Number quirks" number-note])
+             [(glossary-term "singular-plural" "Number quirks")
+              (glossary-prose number-note)])
            (when structural-note
-             ["Grammar & structure" structural-note])])))
+             [(glossary-term "grammatical-case" "Grammar & structure")
+              (glossary-prose structural-note)])])))
 
 (defn- render-bolded-segments [segments]
   (for [{:keys [text target?]} segments]
@@ -1313,7 +1719,7 @@
    [:div
     [:span.lemma-gloss gloss]
     (when (seq register)
-      (list " " [:span.lemma-pill register]))]
+      (list " " (register-pill register)))]
    [:p.lemma-cue when-to-use]
    [:ul.lemma-patterns
     (for [{:keys [polish english]} patterns]
@@ -1355,7 +1761,7 @@
          [:span.lemma-pattern-pl target-lemma]]
         [:span.lemma-pill.lemma-pill-muted "Outside catalogue"]])
      (when (seq note)
-       [:p.lemma-cue note])]))
+       [:p.lemma-cue (glossary-prose note)])]))
 
 (defn- sense-groups-content [sense-groups]
   (seq
@@ -1364,7 +1770,8 @@
      (fn [[nodes next-num] {:keys [pos senses]}]
        [(conj nodes
               [:div.lemma-pos-group
-               [:h3.lemma-pos-heading (pos-label pos)]
+               [:h3.lemma-pos-heading
+                (glossary-term (get logic/pos->glossary-slug pos) (pos-label pos))]
                [:ol.lemma-sense-list
                 (cond-> {}
                   (> next-num 1) (assoc :start (str next-num)))
@@ -1378,11 +1785,12 @@
   ([status] (study-status-badge status nil))
   ([status id]
    (when status
-     [:span
-      (cond-> {:class (str "lemma-pill lemma-pill-status-" (name status))
+     (glossary-pill
+      (get logic/study-status->glossary-slug status)
+      (get reference-study-status-labels status (name status))
+      (cond-> {:class (str "lemma-pill-status-" (name status))
                :data-lemma-study-status (name status)}
-        id (assoc :id id))
-      (get reference-study-status-labels status (name status))])))
+        id (assoc :id id))))))
 
 (defn- profile-study-bar [{:keys [slug learner-study]}]
   (when learner-study
@@ -1414,7 +1822,7 @@
         current-text (or personal-note "")]
     [:section#profile-personal-note-section.lemma-section
      {:aria-label "Private personal note"}
-     [:h2 "Personal note"]
+     [:h2 (glossary-term "personal-note" "Personal note")]
      [:div#profile-personal-note-display {:bind/show (ui/js "!" editing-note)}
       (if has-note?
         [:div
@@ -1493,9 +1901,9 @@
        (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
      [:header.lemma-header
       [:div.lemma-card-head
-       [:span.lemma-rank (str "Rank #" (:rank profile))]
+       (glossary-term "frequency-rank" (str "Rank #" (:rank profile)) {:class "lemma-rank"})
        (for [{:keys [pos]} sense-groups]
-         [:span.lemma-pill (pos-label pos)])]
+         (pos-pill pos))]
       [:div.lemma-headword-row
        [:h1 (:lemma profile)]
        [:div.lemma-audio-controls
@@ -1526,7 +1934,7 @@
             :name "extended-senses"
             :data-extended-senses-slug (:slug profile)}
            [:p.lemma-extended-intro
-            "Less common, formal, literary, colloquial, specialized, or secondary meanings."]
+            (glossary-prose "Less common, formal, literary, colloquial, specialized, or secondary meanings.")]
            (sense-groups-content extended-sense-groups)]]))
 
      (when (seq g-rows)
@@ -1540,10 +1948,10 @@
      (when (seq (:pitfall profile))
        [:aside {:id "lemma-pitfall" :class "lemma-pitfall"}
         [:h2 "Watch out (English-speaker note)"]
-        [:p (:pitfall profile)]])
+        [:p (glossary-prose (:pitfall profile))]])
 
      [:section {:id "lemma-surface-forms" :class "lemma-section"}
-      [:h2 "Top everyday surface forms"]
+      [:h2 "Top everyday " (glossary-term "surface-form" "surface forms")]
       [:table.lemma-forms-table
        [:thead
         [:tr
@@ -1553,14 +1961,16 @@
         (for [{:keys [form label]} (:surface-forms profile)]
           [:tr
            [:td [:strong form]]
-           [:td label]])]]]
+           [:td (glossary-prose label)]])]]]
 
      (when (seq connection-groups)
        [:section {:id "lemma-connections" :class "lemma-section"}
         [:h2 "Related lemmas & fixed expressions"]
         (for [{:keys [kind items]} connection-groups]
           [:div.lemma-pos-group
-           [:h3.lemma-pos-heading (get connection-kind-labels kind (name kind))]
+           [:h3.lemma-pos-heading
+            (glossary-term (get logic/connection-kind->glossary-slug kind)
+                           (get connection-kind-labels kind (name kind)))]
            [:ul.lemma-connections
             (for [item items]
               (connection-item item nav-opts))]])])
@@ -1584,12 +1994,12 @@
   [:li.lemma-card {:id (str "lemma-row-" (logic/slug-dom-id slug))
                    :data-lemma-slug slug}
    [:div.lemma-card-head
-    [:span.lemma-rank (str "#" rank)]
+    (glossary-term "frequency-rank" (str "#" rank) {:class "lemma-rank"})
     [:a.lemma-link {:href (profile-href slug return-to)}
      lemma]
     (play-clip-button entry {:compact? true})
     (when primary-pos
-      [:span.lemma-pill (pos-label primary-pos)])
+      (pos-pill primary-pos))
     (row-inflection-badges inflection-classes)
     (study-status-badge study-status)
     (match-badge entry)
@@ -1664,6 +2074,8 @@
        (audio-loader)
        (reference-scroll-loader)
        (inflection-guide-loader)
+       (glossary-loader)
+       (glossary-data-node)
        (top-nav-bar {:active :reference :auth-claims auth-claims})
        [:header.lemma-header
         [:h1 "Polish Lemma Reference"]
@@ -1710,6 +2122,7 @@
                 "The Polish lemma catalogue is currently empty.")]])
        (infinite-scroll-footer data)
        (inflection-guide-modal)
+       (learner-glossary-modal)
        (page-footer)])))
 
 ;; --- Full Lemma Profile View ---
@@ -1723,6 +2136,8 @@
                         (audio-loader)
                         (reference-scroll-loader)
                         (inflection-guide-loader)
+                        (glossary-loader)
+                        (glossary-data-node)
                         (top-nav-bar {:active :reference :auth-claims auth-claims})
                         [:nav.lemma-nav-row {:aria-label "Lemma navigation"}
                          (when (seq return-to)
@@ -1744,6 +2159,7 @@
                           (profile-article-body profile {:return-to return-to
                                                          :note-signals note-signals}))
                         (inflection-guide-modal)
+                        (learner-glossary-modal)
                         (page-footer)])]
     (if (:learner-study profile)
       (ui/with-signals [profile-editing-note {:init false}
@@ -1833,9 +2249,11 @@
                                       connections))]
     (keep identity
           [(when verb-aspect
-             ["Verb aspect" (get aspect-labels verb-aspect (name verb-aspect))])
+             [(glossary-term "verb-aspect" "Verb aspect")
+              (glossary-term (get logic/aspect->glossary-slug verb-aspect)
+                             (get aspect-labels verb-aspect (name verb-aspect)))])
            (when aspect-partner
-             ["Aspect partner"
+             [(glossary-term "aspect-partner" "Aspect partner")
               (if linked-partner
                 [:a.lemma-connection-link
                  {:href (profile-href (:target-slug linked-partner) "/study")
@@ -1843,15 +2261,21 @@
                  aspect-partner]
                 aspect-partner)])
            (when reflexive-note
-             ["Reflexive się" reflexive-note])
+             [(glossary-term "reflexive" "Reflexive się")
+              (glossary-prose reflexive-note)])
            (when government
-             ["Case / preposition government" government])
+             [(glossary-term "case-government" "Case / preposition government")
+              (glossary-prose government)])
            (when noun-gender
-             ["Grammatical gender" (get gender-labels noun-gender (name noun-gender))])
+             [(glossary-term "grammatical-gender" "Grammatical gender")
+              (glossary-term (get logic/gender->glossary-slug noun-gender)
+                             (get gender-labels noun-gender (name noun-gender)))])
            (when number-note
-             ["Number quirks" number-note])
+             [(glossary-term "singular-plural" "Number quirks")
+              (glossary-prose number-note)])
            (when structural-note
-             ["Grammar & structure" structural-note])])))
+             [(glossary-term "grammatical-case" "Grammar & structure")
+              (glossary-prose structural-note)])])))
 
 (defn- study-connection-chip
   [{:keys [display target-lemma in-catalogue target-slug] :as conn} current-slug]
@@ -1879,9 +2303,9 @@
       (for [{:keys [number pos register examples]} senses]
         [:li {:data-sense-number (str number)}
          [:div.study-example-sense-meta
-          [:span.lemma-pill (pos-label pos)]
+          (pos-pill pos)
           (when (seq register)
-            [:span.lemma-pill.lemma-pill-muted register])]
+            (register-pill register {:class "lemma-pill-muted"}))]
          [:ul.study-example-list
           (for [{:keys [segments]} examples]
             [:li.study-example-item
@@ -1896,7 +2320,7 @@
       [:div
        [:span.study-prompt-gloss gloss]
        (when (seq register)
-         (list " " [:span.lemma-pill register]))]
+         (list " " (register-pill register)))]
       (when (seq when-to-use)
         [:p.lemma-cue when-to-use])
       (when (seq examples)
@@ -1913,7 +2337,8 @@
      (production-prompt-senses (:senses (first sense-groups)) (:start (first sense-groups)))
      (for [{:keys [pos start senses]} sense-groups]
        [:div.lemma-pos-group
-        [:h3.lemma-pos-heading (pos-label pos)]
+        [:h3.lemma-pos-heading
+         (glossary-term (get logic/pos->glossary-slug pos) (pos-label pos))]
         (production-prompt-senses senses start)]))])
 
 (defn- personal-note-section [slug personal-note editing-note note-draft]
@@ -1924,7 +2349,7 @@
       :data-study-note-box "true"
       :data-note-slug slug
       :data-note-value current-text}
-     [:h3.study-back-heading "Personal note"]
+     [:h3.study-back-heading (glossary-term "personal-note" "Personal note")]
      [:div#study-personal-note-display {:bind/show (ui/js "!" editing-note)}
       (if has-note?
         [:div
@@ -1989,7 +2414,7 @@
 (defn- preview-personal-note-section []
   [:section#study-personal-note-section.study-personal-note-box
    {:aria-label "Private personal note"}
-   [:h3.study-back-heading "Personal note"]
+   [:h3.study-back-heading (glossary-term "personal-note" "Personal note")]
    [:p#preview-personal-note-prompt.lemma-cue
     "Personal notes are private to your account and aren't authored or saved in preview. Sign in to attach private mnemonics to Study Cards and Lemma Profiles."]
    [:div.study-note-actions
@@ -2043,18 +2468,22 @@
            (assoc :data-lemma-autoplay-src (:pronunciation-clip-url profile)))
          [:div.study-card-header-row
           [:div.study-card-meta
-           [:span#study-card-rank.lemma-rank (str "Rank #" (:rank profile))]
-           [:span#study-card-direction.lemma-pill (get study-direction-labels direction (name direction))]
-           [:span#study-card-state.lemma-pill.lemma-pill-muted (get study-state-labels state (name state))]
+           (glossary-term "frequency-rank" (str "Rank #" (:rank profile)) {:id "study-card-rank" :class "lemma-rank"})
+           (glossary-pill "study-card" (get study-direction-labels direction (name direction)) {:id "study-card-direction"})
+           (glossary-pill (get logic/study-state->glossary-slug state)
+                          (get study-state-labels state (name state))
+                          {:id "study-card-state" :class "lemma-pill-muted"})
            (when review-ahead?
-             [:span#study-card-review-ahead-badge.lemma-pill.study-review-ahead-pill "Review ahead"])
+             (glossary-pill "review-ahead" "Review ahead"
+                            {:id "study-card-review-ahead-badge" :class "study-review-ahead-pill"}))
            (when production?
              (list
               (for [pos (:pos-list production-prompt)]
-                [:span.lemma-pill.study-prompt-pos {:data-prompt-pos (name pos)} (pos-label pos)])
+                (pos-pill pos {:class "study-prompt-pos" :data-prompt-pos (name pos)}))
               (when-let [aspect (:verb-aspect production-prompt)]
-                [:span#study-card-aspect.lemma-pill.study-aspect-pill
-                 (get short-aspect-labels aspect (name aspect))])))]
+                (glossary-pill (get logic/aspect->glossary-slug aspect)
+                               (get short-aspect-labels aspect (name aspect))
+                               {:id "study-card-aspect" :class "study-aspect-pill"}))))]
           (when production?
             [:div.lemma-audio-controls
              (autoplay-toggle)])]
@@ -2090,7 +2519,7 @@
                (play-clip-button profile)]]
              (lemma-morphology-strip profile {:surface-role :study-back})])
           [:div.study-back-block
-           [:h3.study-back-heading "Everyday core senses"]
+           [:h3.study-back-heading "Everyday " (glossary-term "core-sense" "core senses")]
            (sense-groups-content sense-groups)]
           (when has-extra-details?
             [:div#study-card-extra-details-section.study-extra-details-section
@@ -2112,7 +2541,7 @@
                (when (seq (:pitfall profile))
                  [:aside#study-card-pitfall.lemma-pitfall
                   [:h2 "Watch out (English-speaker note)"]
-                  [:p (:pitfall profile)]])
+                  [:p (glossary-prose (:pitfall profile))]])
                (when (seq connections)
                  [:div#study-card-connections.study-back-block
                   [:h3.study-back-heading "Related lemmas"]
@@ -2250,16 +2679,16 @@
           pct (fn [n] (format "%.2f%%" (* 100.0 (/ (double (or n 0)) total))))]
       [:section#study-progress-forecast.study-progress-panel {:aria-label "Study progress and completion forecast"}
        [:div.study-progress-header
-        [:h2 "Progress & completion forecast"]]
+        [:h2 "Progress & " (glossary-term "rolling-pace-forecast" "completion forecast")]]
        [:div#study-progress-breakdown.study-breakdown-grid
-        [:span.lemma-pill.lemma-pill-status-new {:data-breakdown-bucket "new"}
-         (str "New: " (:new breakdown))]
-        [:span.lemma-pill.lemma-pill-status-learning {:data-breakdown-bucket "learning"}
-         (str "Learning: " (:learning breakdown))]
-        [:span.lemma-pill.lemma-pill-status-review {:data-breakdown-bucket "review"}
-         (str "Review: " (:review breakdown))]
-        [:span.lemma-pill.lemma-pill-status-known {:data-breakdown-bucket "known"}
-         (str "Already known: " (:known breakdown))]]
+        (glossary-pill "card-states" (str "New: " (:new breakdown))
+                       {:class "lemma-pill-status-new" :data-breakdown-bucket "new"})
+        (glossary-pill "card-states" (str "Learning: " (:learning breakdown))
+                       {:class "lemma-pill-status-learning" :data-breakdown-bucket "learning"})
+        (glossary-pill "card-states" (str "Review: " (:review breakdown))
+                       {:class "lemma-pill-status-review" :data-breakdown-bucket "review"})
+        (glossary-pill "known-lemma" (str "Already known: " (:known breakdown))
+                       {:class "lemma-pill-status-known" :data-breakdown-bucket "known"})]
        [:div.study-breakdown-bar {:aria-hidden "true"}
         (when (pos? (:review breakdown))
           [:div.study-bar-review {:style (str "width: " (pct (:review breakdown)))}])
@@ -2275,7 +2704,7 @@
            {:data-pace-source (name (:pace-source forecast))}
            (str "Pace: " (:pace-label forecast))]
           [:p.study-forecast-note
-           "Retired lemmas and Known Lemmas are excluded from milestone counts."]
+           (glossary-prose "Retired lemmas and Known Lemmas are excluded from milestone counts.")]
           [:table#study-forecast-milestones.study-milestone-table
            [:thead
             [:tr
@@ -2299,10 +2728,10 @@
    [:div#known-lemmas-list-panel
     (if (empty? known-lemmas)
       [:p.lemma-cue
-       "You have not marked any lemmas as already known yet. Use \"Already know\" on a Study Card to exclude a word from your queue without losing any prior review history."]
+       (glossary-prose "You have not marked any lemmas as already known yet. Use \"Already know\" on a Study Card to exclude a word from your queue without losing any prior review history.")]
       [:div
        [:p.lemma-cue
-        "Excluded from your Study Queue. Restoring a lemma returns it to the queue with its prior FSRS-6 history intact."]
+        (glossary-prose "Excluded from your Study Queue. Restoring a lemma returns it to the queue with its prior FSRS-6 history intact.")]
        [:ul.known-lemma-list
         (for [{:keys [slug lemma rank summary state reps]} known-lemmas]
           [:li.known-lemma-item {:data-known-lemma-slug slug}
@@ -2336,9 +2765,9 @@
     :close-label "Close FSRS-6 settings"}
    [:div#preview-settings-prompt
     [:p.lemma-summary
-     "Advanced FSRS-6 scheduler settings are saved per account and require signing in."]
+     (glossary-prose "Advanced FSRS-6 scheduler settings are saved per account and require signing in.")]
     [:p.lemma-cue
-     "Sign in to customize desired retention, maximum review interval, custom 21-weight FSRS-6 parameters, daily new-card limits, and local day timezone. You can switch recall direction right here in preview using the direction selector in the Study toolbar."]
+     (glossary-prose "Sign in to customize desired retention, maximum review interval, custom 21-weight FSRS-6 parameters, daily new-card limit, and local day timezone. You can switch recall direction right here in preview using the direction selector in the Study toolbar.")]
     [:div.study-card-front-actions
      [:a#preview-settings-sign-in-link.lemma-btn.lemma-btn-primary
       {:href "/auth/sign-in"}
@@ -2383,32 +2812,47 @@
                    (ui/action "document.getElementById('fsrs-settings-modal').close('submit')"))
           :modifiers {:prevent true}}}
         [:p.study-field-help
-         (str "Choose daily new-card pacing, recall direction, local day timezone, target retention, maximum review interval, and optional 21-weight FSRS-6 parameters for your account. "
-              "Current: " current-daily-limit " new/day · "
-              (get recall-direction-mode-labels current-direction (name current-direction))
-              " · " current-timezone
-              " · " (Math/round (* 100.0 (double (:request-retention settings)))) "% · max "
-              (:maximum-interval settings) " days · "
-              (if custom-weights? "custom weights active." "official FSRS-6 default weights."))]
-        [:label "Daily new-card limit (0 for review-only days)"
+         (glossary-prose
+          (str "Choose daily new-card pacing, recall direction, local day timezone, target retention, maximum review interval, and optional 21-weight FSRS-6 parameters for your account. "
+               "Current: " current-daily-limit " new/day · "
+               (get recall-direction-mode-labels current-direction (name current-direction))
+               " · " current-timezone
+               " · " (Math/round (* 100.0 (double (:request-retention settings)))) "% · max "
+               (:maximum-interval settings) " days · "
+               (if custom-weights? "custom weights active." "official FSRS-6 default weights.")))]
+        [:div.study-field
+         [:div.study-field-label
+          (glossary-term "daily-new-limit" "Daily new-card limit")
+          " "
+          [:label {:for "settings-daily-new-limit"} "(0 for review-only days)"]]
          [:input#settings-daily-new-limit
           {:type "number" :step "1" :min "0" :required true
+           :aria-label "Daily new-card limit"
            :bind/value daily-new-limit}]
          [:p.study-field-help
-          "Resets at midnight in your local day timezone. Due reviews are never capped."]]
-        [:label "Recall direction"
+          (glossary-prose "Resets at midnight in your local day timezone. Due reviews are never capped.")]]
+        [:div.study-field
+         [:div.study-field-label
+          (glossary-term "study-card" "Recall direction")
+          [:label.sr-only {:for "settings-recall-direction"} "Recall direction"]]
          [:select#settings-recall-direction
-          {:bind/value recall-direction}
+          {:aria-label "Recall direction"
+           :bind/value recall-direction}
           [:option {:value "pl-to-en" :selected (= :pl-to-en current-direction)} "Polish → English (Recognition)"]
           [:option {:value "en-to-pl" :selected (= :en-to-pl current-direction)} "English → Polish (Production)"]
           [:option {:value "both" :selected (= :both current-direction)} "Both directions (PL → EN & EN → PL)"]]
          [:p.study-field-help
-          "Switching directions never deletes FSRS-6 review history. In Both mode, reviewing one direction buries its sibling until the next local calendar day."]]
-        [:label "Local day timezone (IANA)"
+          (glossary-prose "Switching directions never deletes FSRS-6 review history. In Both mode, reviewing one direction buries its sibling until the next local calendar day.")]]
+        [:div.study-field
+         [:div.study-field-label
+          (glossary-term "daily-new-limit" "Local day timezone")
+          " "
+          [:label {:for "settings-timezone"} "(IANA)"]]
          [:div.study-tz-row
           [:input#settings-timezone
            {:type "text"
             :required true
+            :aria-label "Local day timezone (IANA)"
             :placeholder "UTC or Europe/Warsaw"
             :bind/value timezone-text}]
           [:button#detect-timezone-btn.lemma-btn.lemma-btn-sm
@@ -2418,7 +2862,7 @@
                                 (ui/js "(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')"))}}
            "Use browser timezone"]]
          [:p.study-field-help
-          "Determines local calendar day boundaries for daily new-card resets and same-day sibling burying."]]
+          (glossary-prose "Determines local calendar day boundaries for daily new-card resets and same-day sibling burying.")]]
         [:div.study-preset-row
          [:button.lemma-btn.lemma-btn-sm
           {:type "button"
@@ -2432,22 +2876,37 @@
           {:type "button"
            :on/click {:effect (ui/set-signal retention "0.95")}}
           "High (95%)"]]
-        [:label "Desired retention (0.70–0.99)"
+        [:div.study-field
+         [:div.study-field-label
+          (glossary-term "desired-retention" "Desired retention")
+          " "
+          [:label {:for "settings-retention"} "(0.70–0.99)"]]
          [:input#settings-retention
           {:type "number" :step "0.01" :min "0.70" :max "0.99" :required true
+           :aria-label "Desired retention"
            :bind/value retention}]]
-        [:label "Maximum interval (days)"
+        [:div.study-field
+         [:div.study-field-label
+          (glossary-term "maximum-interval" "Maximum interval")
+          " "
+          [:label {:for "settings-max-interval"} "(days)"]]
          [:input#settings-max-interval
           {:type "number" :step "1" :min "1" :required true
+           :aria-label "Maximum interval (days)"
            :bind/value max-interval}]]
-        [:label "Custom FSRS-6 weights (optional, 21 comma-separated numbers)"
+        [:div.study-field
+         [:div.study-field-label
+          (glossary-term "fsrs-6" "Custom FSRS-6 weights")
+          " "
+          [:label {:for "settings-weights"} "(optional, 21 comma-separated numbers)"]]
          [:textarea#settings-weights
           {:rows 3
+           :aria-label "Custom FSRS-6 weights"
            :placeholder "Leave blank to use official FSRS-6 defaults"
            :bind/value weights-text
            :on/input {:effect (ui/action validate-weights-js)}}]
          [:p.study-field-help
-          "Leave blank or reset below to use the official FSRS-6 default weights."]]
+          (glossary-prose "Leave blank or reset below to use the official FSRS-6 default weights.")]]
         [:div.study-toolbar
          [:button#save-settings-btn.lemma-btn.lemma-btn-primary {:type "submit"} "Save settings"]
          [:button#reset-weights-btn.lemma-btn.lemma-btn-sm
@@ -2525,11 +2984,14 @@
        (study-preview-loader)
        (study-stream-loader)
        (inflection-guide-loader)
+       (glossary-loader)
+       (glossary-data-node)
        [:div#study-sticky-chrome.study-sticky-chrome
         (top-nav-bar {:active :study :auth-claims nil})
         [:div.study-sticky-controls
          [:span#study-direction-badge.lemma-pill
-          (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
+          "Mode: "
+          (glossary-term "study-card" (get recall-direction-mode-labels active-mode (name active-mode)))]
          [:div.study-toolbar
           [:label.study-preview-dir-picker
            "Direction"
@@ -2570,24 +3032,26 @@
          [:div
           [:h1 "Polish Lemma Study"]
           [:p#study-mode-subtitle.lemma-subtitle
-           (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]]
+           (glossary-prose (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles)))]]]
         [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
-         [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
-         [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
+         [:div#count-due-learning.study-stat (glossary-term "card-states" "Due learning") ": " (:due-learning counts)]
+         [:div#count-due-review.study-stat (glossary-term "card-states" "Due review") ": " (:due-review counts)]
          [:div#count-new-today.study-stat
-          (str "Today's new: " intro-today " / " eff-limit
+          (glossary-term "daily-new-limit" "Today's new")
+          (str ": " intro-today " / " eff-limit
                (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
-         [:div#count-new.study-stat (str "New: " (:new counts))]
+         [:div#count-new.study-stat (glossary-term "card-states" "New") ": " (:new counts)]
          (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
-           [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
-         [:div#count-known.study-stat (str "Known: " (:known counts))]
-         [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
+           [:div#count-buried.study-stat (glossary-term "sibling-burying" "Buried today") ": " (or (:buried counts) 0)])
+         [:div#count-known.study-stat (glossary-term "known-lemma" "Known") ": " (:known counts)]
+         [:div#count-total.study-stat (glossary-term "lemma" "Catalogue") ": " (:total-active-lemmas counts)]]
         (study-progress-and-forecast-panel data)]
        (study-stream-region (assoc data :preview? true) {:revealed revealed})
        (study-jump-popover)
        (known-lemmas-dialog known-lemmas true)
        (preview-settings-dialog)
        (inflection-guide-modal)
+       (learner-glossary-modal)
        (page-footer)])))
 
 (defn study-page
@@ -2617,11 +3081,14 @@
            (study-preview-loader)
            (study-stream-loader)
            (inflection-guide-loader)
+           (glossary-loader)
+           (glossary-data-node)
            [:div#study-sticky-chrome.study-sticky-chrome
             (top-nav-bar {:active :study :auth-claims {:email email}})
             [:div.study-sticky-controls
              [:span#study-direction-badge.lemma-pill
-              (str "Mode: " (get recall-direction-mode-labels active-mode (name active-mode)))]
+              "Mode: "
+              (glossary-term "study-card" (get recall-direction-mode-labels active-mode (name active-mode)))]
              [:div.study-toolbar
               [:button#open-known-lemmas-btn.lemma-btn.lemma-btn-sm
                {:type "button"
@@ -2664,22 +3131,24 @@
              [:div
               [:h1 "Polish Lemma Study"]
               [:p#study-mode-subtitle.lemma-subtitle
-               (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles))]]]
+               (glossary-prose (get recall-direction-subtitles active-mode (:pl-to-en recall-direction-subtitles)))]]]
             [:section#queue-counts.study-stats {:aria-label "Study queue summary"}
-             [:div#count-due-learning.study-stat (str "Due learning: " (:due-learning counts))]
-             [:div#count-due-review.study-stat (str "Due review: " (:due-review counts))]
+             [:div#count-due-learning.study-stat (glossary-term "card-states" "Due learning") ": " (:due-learning counts)]
+             [:div#count-due-review.study-stat (glossary-term "card-states" "Due review") ": " (:due-review counts)]
              [:div#count-new-today.study-stat
-              (str "Today's new: " intro-today " / " eff-limit
+              (glossary-term "daily-new-limit" "Today's new")
+              (str ": " intro-today " / " eff-limit
                    (when (pos? extra-allowance) (str " (+" extra-allowance " extra)")))]
-             [:div#count-new.study-stat (str "New: " (:new counts))]
+             [:div#count-new.study-stat (glossary-term "card-states" "New") ": " (:new counts)]
              (when (or (= :both active-mode) (pos? (or (:buried counts) 0)))
-               [:div#count-buried.study-stat (str "Buried today: " (or (:buried counts) 0))])
-             [:div#count-known.study-stat (str "Known: " (:known counts))]
-             [:div#count-total.study-stat (str "Catalogue: " (:total-active-lemmas counts))]]
+               [:div#count-buried.study-stat (glossary-term "sibling-burying" "Buried today") ": " (or (:buried counts) 0)])
+             [:div#count-known.study-stat (glossary-term "known-lemma" "Known") ": " (:known counts)]
+             [:div#count-total.study-stat (glossary-term "lemma" "Catalogue") ": " (:total-active-lemmas counts)]]
             (study-progress-and-forecast-panel data)]
            (study-stream-region data card-signals)
            (study-jump-popover)
            (known-lemmas-dialog known-lemmas false)
            (study-settings-dialog data card-signals)
            (inflection-guide-modal)
+           (learner-glossary-modal)
            (page-footer)])))))
