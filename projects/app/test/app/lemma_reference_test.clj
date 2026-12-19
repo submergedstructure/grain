@@ -726,11 +726,17 @@
       (is (= "nouns" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-tab")))
       (is (= "noun-masc-animate" (.getAttribute (.locator page "#inflection-guide-modal") "data-active-highlight")))
       (is (= "true" (.getAttribute (.locator page "#inflection-guide-modal [data-inflection-section='noun-masc-animate']") "data-inflection-highlighted")))
+      (.waitForFunction
+       page
+       "() => { const m = document.getElementById('inflection-guide-modal'); const banner = m?.querySelector('[data-inflection-highlight-banner]'); const card = m?.querySelector(\"[data-inflection-section='noun-masc-animate']\"); const other = m?.querySelector(\"[data-inflection-section='noun-masc-inanimate']\"); return banner && card && other && getComputedStyle(card).backgroundColor === getComputedStyle(banner).backgroundColor && getComputedStyle(card).backgroundColor === 'rgb(253, 242, 242)' && getComputedStyle(other).backgroundColor === 'rgb(255, 255, 255)'; }")
       (is (= "/inflections?tab=nouns&class=noun-masc-animate"
              (.getAttribute (.locator page "#inflection-overlay-expand-link") "href")))
 
       (.click (.locator page "#inflection-guide-modal [data-inflection-clear-highlight]"))
       (.waitForFunction page "() => !document.getElementById('inflection-guide-modal')?.hasAttribute('data-active-highlight')")
+      (.waitForFunction
+       page
+       "() => { const card = document.querySelector(\"#inflection-guide-modal [data-inflection-section='noun-masc-animate']\"); return card && getComputedStyle(card).backgroundColor === 'rgb(255, 255, 255)'; }")
       (is (= "/inflections?tab=nouns"
              (.getAttribute (.locator page "#inflection-overlay-expand-link") "href")))
 
@@ -758,14 +764,35 @@
     (.waitForFunction page "() => document.getElementById('inflection-guide-standalone')?.dataset.activeHighlight === 'verb-conj-2'")
     (is (str/includes? (.url page) "/inflections?tab=verbs&class=verb-conj-2"))
     (is (= "true" (.getAttribute (.locator page "#inflection-guide-standalone [data-inflection-section='verb-conj-2']") "data-inflection-highlighted")))
+    (is (false? (.evaluate page "() => (document.querySelector('main#app style')?.textContent || '').includes('&apos;')")))
+    (.waitForFunction
+     page
+     "() => { const r = document.getElementById('inflection-guide-standalone'); const banner = r?.querySelector('[data-inflection-highlight-banner]'); const card = r?.querySelector(\"[data-inflection-section='verb-conj-2']\"); return banner && card && getComputedStyle(card).backgroundColor === getComputedStyle(banner).backgroundColor && getComputedStyle(card).backgroundColor === 'rgb(253, 242, 242)'; }")
 
     (.click (.locator page "#inflection-guide-standalone [data-inflection-clear-highlight]"))
     (.waitForFunction page "() => !document.getElementById('inflection-guide-standalone')?.hasAttribute('data-active-highlight')")
+    (.waitForFunction
+     page
+     "() => { const card = document.querySelector(\"#inflection-guide-standalone [data-inflection-section='verb-conj-2']\"); return card && getComputedStyle(card).backgroundColor === 'rgb(255, 255, 255)'; }")
     (is (str/ends-with? (.url page) "/inflections?tab=verbs"))
 
-    (.evaluate page "() => { const t = document.getElementById('inflection-guide-tabs'); t.shadowRoot.getElementById('tab-1').click(); }")
-    (.waitForFunction page "() => window.location.search === '?tab=adjectives'")
-    (is (.isVisible (.locator page "[data-inflection-tab-panel='adjectives']")))
+    (.navigate page (str base-url "/inflections?tab=pronouns&class=pron-personal-on-ona-ono"))
+    (.waitFor (.locator page "#inflection-guide-standalone"))
+    (.waitForFunction page "() => document.getElementById('inflection-guide-standalone')?.dataset.activeHighlight === 'pron-personal-on-ona-ono'")
+    (.waitForFunction
+     page
+     "() => { const cell = document.querySelector(\"#inflection-guide-standalone tbody[data-inflection-section='pron-personal-on-ona-ono'] td\"); return cell && getComputedStyle(cell).backgroundColor === 'rgb(253, 242, 242)'; }")
+
+    (.navigate page (str base-url "/inflections?tab=adjectives&class=adj-velar"))
+    (.waitFor (.locator page "#inflection-guide-standalone"))
+    (.waitForFunction page "() => document.getElementById('inflection-guide-standalone')?.dataset.activeHighlight === 'adj-velar'")
+    (.waitForFunction
+     page
+     "() => { const chip = document.querySelector(\"#inflection-guide-standalone .inflect-stem-chip[data-adj-stem='velar']\"); return chip && getComputedStyle(chip).backgroundColor === 'rgb(253, 242, 242)'; }")
+
+    (.evaluate page "() => { const t = document.getElementById('inflection-guide-tabs'); t.shadowRoot.getElementById('tab-0').click(); }")
+    (.waitForFunction page "() => window.location.search === '?tab=nouns'")
+    (is (.isVisible (.locator page "[data-inflection-tab-panel='nouns']")))
 
     (.navigate page (str base-url "/inflections?tab=unknown&class=not-a-class"))
     (.waitFor (.locator page "#inflection-guide-standalone"))
