@@ -5,6 +5,7 @@
             [app.lemma-service.core.event-model]
             [app.lemma-service.core.events]
             [app.lemma-service.core.logic :as logic]
+            [app.lemma-service.core.processors]
             [app.lemma-service.core.queries :as queries]
             [app.lemma-service.core.read-models :as reads]))
 
@@ -18,6 +19,7 @@
 (def request-extra-new-cards! commands/request-extra-new-cards!)
 (def request-review-ahead! commands/request-review-ahead!)
 (def migrate-study-preview! commands/migrate-study-preview!)
+(def erase-account-data! commands/erase-account-data!)
 (def live-catalogue-resource commands/live-catalogue-resource)
 (def representative-catalogue-resource commands/representative-catalogue-resource)
 (def import-catalogue! commands/import-catalogue!)

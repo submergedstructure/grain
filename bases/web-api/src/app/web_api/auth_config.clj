@@ -1,8 +1,8 @@
 (ns app.web-api.auth-config
   (:require [clojure.string :as str]
-            [app.email.interface :as email]
-            [app.email-mailpit.interface :as mailpit]
-            [app.email-ses.interface :as ses])
+            [app.auth-provider.interface :as auth-provider]
+            [app.auth-provider-local.interface :as local-auth]
+            [app.auth-provider-stytch.interface :as stytch-auth])
   (:import [java.net URI]
            [java.security SecureRandom]
            [java.util Base64]))
@@ -12,38 +12,63 @@
     (.nextBytes (SecureRandom.) key)
     (.encodeToString (Base64/getEncoder) key)))
 
-(defn- configured-sender [config dev?]
-  (let [provider (keyword (or (:email/provider config) (if dev? :mailpit :ses)))
-        from (:email/from config)]
-    (case provider
-      :mailpit (if dev?
-                 (mailpit/sender (or from (:email/mailpit-from config)) (:email/mailpit-url config))
-                 (throw (ex-info "Mailpit delivery requires the dev environment" {})))
-      :ses (when (seq from) (ses/sender from (:email/region config)))
-      (throw (ex-info "Unknown email provider" {:provider provider})))))
+(defn- valid-origin? [^URI origin dev?]
+  (and (.getHost origin)
+       (nil? (.getUserInfo origin))
+       (nil? (.getQuery origin))
+       (nil? (.getFragment origin))
+       (contains? #{"" "/"} (.getPath origin))
+       (or (= "https" (.getScheme origin))
+           (and dev?
+                (= "http" (.getScheme origin))
+                (contains? #{"127.0.0.1" "localhost" "[::1]"} (.getHost origin))))))
 
-(defn settings [config]
+(defn- configured-provider [config dev?]
+  (let [raw (:auth/provider config)]
+    (cond
+      (auth-provider/provider? raw)
+      (do
+        (when (and (not dev?) (= :local (auth-provider/provider-kind raw)))
+          (throw (ex-info "Local authentication provider is forbidden outside the dev environment" {})))
+        raw)
+
+      (or (nil? raw) (keyword? raw) (string? raw))
+      (let [provider-key (keyword (or raw (if dev? :local :stytch)))]
+        (case provider-key
+          :local
+          (if dev?
+            (local-auth/provider)
+            (throw (ex-info "Local authentication provider is forbidden outside the dev environment" {})))
+
+          :stytch
+          (let [base-url (or (:stytch/base-url config) "https://api.stytch.com")
+                base-uri (URI. base-url)]
+            (when-not (valid-origin? base-uri dev?)
+              (throw (ex-info "Configure stytch/base-url as a valid HTTPS origin (HTTP loopback is supported in dev)" {})))
+            (stytch-auth/provider {:project-id (:stytch/project-id config)
+                                   :secret (:stytch/secret config)
+                                   :public-token (:stytch/public-token config)
+                                   :base-url (str/replace (str base-uri) #"/$" "")}))
+
+          (throw (ex-info "Unknown authentication provider" {:provider provider-key}))))
+
+      :else
+      (throw (ex-info "Configured auth/provider must implement AuthProvider or name :stytch or :local" {})))))
+
+(defn settings
+  "Validate authentication configuration and assemble the selected AuthProvider adapter."
+  [config]
   (let [dev? (= "dev" (name (:env config)))
-        origin (URI. (:auth/public-origin config))
+        origin (URI. (str (:auth/public-origin config)))
         secret (or (:auth/signing-secret config) (when dev? (dev-secret)))
-        sender (if (contains? config :email/sender)
-                 (:email/sender config)
-                 (configured-sender config dev?))]
-    (when-not (and (.getHost origin) (nil? (.getUserInfo origin))
-                   (nil? (.getQuery origin)) (nil? (.getFragment origin))
-                   (contains? #{"" "/"} (.getPath origin))
-                   (or (= "https" (.getScheme origin))
-                       (and dev? (= "http" (.getScheme origin))
-                            (contains? #{"127.0.0.1" "localhost" "[::1]"} (.getHost origin)))))
+        provider (configured-provider config dev?)]
+    (when-not (valid-origin? origin dev?)
       (throw (ex-info "Configure auth/public-origin as the application's HTTPS origin (HTTP loopback is supported in dev)" {})))
     (when-not (and (string? secret) (>= (count secret) 32))
       (throw (ex-info "Configure auth/signing-secret with at least 32 random characters" {})))
-    (when (contains? config :email/send!)
-      (throw (ex-info "Replace the email/send! callback with an Email implementation at email/sender" {})))
-    (when (and (some? sender) (not (email/sender? sender)))
-      (throw (ex-info "Configured email/sender must implement the Email protocol" {})))
-    (when (and (not dev?) (nil? sender))
-      (throw (ex-info "Configure email/from for magic-link delivery" {})))
-    {:auth/secret secret :auth/origin (str/replace (str origin) #"/$" "")
+    {:auth/secret secret
+     :auth/origin (str/replace (str origin) #"/$" "")
      :auth/secure-cookie? (= "https" (.getScheme origin))
-     :email/sender sender}))
+     :auth/dev? dev?
+     :auth/provider provider
+     :ui/asset-root (or (:ui/asset-root config) "/assets")}))

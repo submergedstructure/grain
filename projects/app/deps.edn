@@ -1,7 +1,7 @@
 {:paths []
- :deps {poly/email {:local/root "../../components/email"}
-        poly/email-mailpit {:local/root "../../components/email-mailpit"}
-        poly/email-ses {:local/root "../../components/email-ses"}
+ :deps {poly/auth-provider {:local/root "../../components/auth-provider"}
+        poly/auth-provider-local {:local/root "../../components/auth-provider-local"}
+        poly/auth-provider-stytch {:local/root "../../components/auth-provider-stytch"}
         poly/jwt {:local/root "../../components/jwt"}
         poly/lemma-service {:local/root "../../components/lemma-service"}
         poly/status-service {:local/root "../../components/status-service"}

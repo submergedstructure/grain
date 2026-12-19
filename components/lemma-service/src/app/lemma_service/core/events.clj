@@ -38,25 +38,29 @@
   "A signed-in learner reached an 'All caught up for today' milestone in their Study Stream."
   {:schema s/study-caught-up-reached-event})
 
+(defevent :lemma/account-data-erased
+  "Live study projections were erased for a permanently deleted learner account."
+  {:schema s/account-data-erased-event})
+
 (def types
   "Event types consumed by the active Lemma Profiles read model."
   #{:lemma/profile-published :lemma/profile-retired})
 
 (def schedule-types
   "Event types consumed by the per-account FSRS-6 Study Card schedules read model."
-  #{:lemma/study-card-reviewed})
+  #{:lemma/study-card-reviewed :lemma/account-data-erased})
 
 (def known-lemma-types
   "Event types consumed by the per-account Known Lemmas read model."
-  #{:lemma/known-lemma-updated})
+  #{:lemma/known-lemma-updated :lemma/account-data-erased})
 
 (def personal-note-types
   "Event types consumed by the per-account Personal Notes read model."
-  #{:lemma/personal-note-updated})
+  #{:lemma/personal-note-updated :lemma/account-data-erased})
 
 (def study-settings-types
   "Event types consumed by the per-account FSRS-6 study settings read model."
-  #{:lemma/study-settings-updated})
+  #{:lemma/study-settings-updated :lemma/account-data-erased})
 
 (def study-pacing-request-types
   "Event types emitted by study-ahead pacing commands for CAS checks."
@@ -64,7 +68,7 @@
 
 (def study-pacing-types
   "Event types consumed by the per-account same-day study pacing read model."
-  #{:lemma/extra-new-cards-requested :lemma/review-ahead-requested :lemma/study-card-reviewed})
+  #{:lemma/extra-new-cards-requested :lemma/review-ahead-requested :lemma/study-card-reviewed :lemma/account-data-erased})
 
 (def study-stream-types
   "Event types consumed by the per-account calendar-day Study Stream read model."
@@ -72,4 +76,5 @@
     :lemma/known-lemma-updated
     :lemma/study-caught-up-reached
     :lemma/extra-new-cards-requested
-    :lemma/review-ahead-requested})
+    :lemma/review-ahead-requested
+    :lemma/account-data-erased})
