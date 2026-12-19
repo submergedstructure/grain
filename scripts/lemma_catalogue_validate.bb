@@ -79,7 +79,7 @@
 
 (def impersonal-invariable-verb-slugs
   "Invariable impersonal predicates tagged :verb with no conjugation class or personal Principal Parts."
-  #{"można" "trzeba" "wiadomo" "widać" "warto" "słychać"})
+  #{"można" "trzeba" "wiadomo" "widać" "warto" "słychać" "wolno"})
 
 (def defective-classless-verb-slugs
   "Defective verbs that conjugate for person/gender but do not fit the three conjugations or core irregular tables."
@@ -148,7 +148,12 @@
 (def inherently-reflexive-lemmas
   "High-frequency inherently reflexive Polish verbs whose headwords display '<verb> się' while keeping a single-word slug."
   #{"dziać" "bać" "dowiedzieć" "podobać" "starać" "pojawić" "zgadzać" "zastanawiać" "zgodzić"
-    "spodziewać" "opiekować" "modlić" "domyślać" "troszczyć" "uśmiechać" "zdarzać"})
+    "spodziewać" "opiekować" "modlić" "domyślać" "troszczyć" "uśmiechać" "zdarzać"
+    "uśmiechnąć" "pojawiać" "przyglądać" "odezwać"})
+
+(def surface-form-polish-regex
+  "Permitted Polish surface form token (letters, optional hyphen, optional trailing reflexive 'się')."
+  #"\A[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż-]+(?:\s+się)?\z")
 
 (def single-letter-lemmas
   "Single-letter Polish function words checked against letter-name and SI unit noise."
@@ -219,10 +224,11 @@
 
 (defn- parse-args [args]
   (loop [remaining args
-         opts {:ground-truth "storage/lemma-curation/top-1000/ground_truth.edn"
-               :index "storage/lemma-curation/top-1000/index.edn"
+         opts {:ground-truth "storage/lemma-curation/kwjp100-top-1000/ground_truth.edn"
+               :index "storage/lemma-curation/kwjp100-top-1000/index.edn"
                :full? false
                :check-reciprocity? false
+               :allow-legacy-frequency? false
                :allow-warnings? true}]
     (if (empty? remaining)
       opts
@@ -234,6 +240,7 @@
           "--expected-input" (recur (rest more) (assoc opts :expected-input (first more)))
           "--full" (recur more (assoc opts :full? true :check-reciprocity? true))
           "--check-reciprocity" (recur more (assoc opts :check-reciprocity? true))
+          "--allow-legacy-frequency" (recur more (assoc opts :allow-legacy-frequency? true))
           "--strict" (recur more (assoc opts :allow-warnings? false))
           (throw (ex-info (str "Unknown flag: " flag) {:flag flag})))))))
 
@@ -531,7 +538,7 @@
       (conj (str slug ": :structural-note appears to retain unconsolidated inflectional remarks: "
                  (pr-str (subs (str/trim struct-note) 0 (min 90 (count (str/trim struct-note))))))))))
 
-(defn- validate-surface-forms [slug profile gt]
+(defn- validate-surface-forms [slug profile gt allow-legacy-frequency?]
   (let [sfs (:surface-forms profile)
         allowed (:allowed-forms gt)]
     (cond-> []
@@ -545,25 +552,45 @@
       (vector? sfs)
       (into
        (mapcat
-        (fn [{:keys [form frequency label]}]
+        (fn [{:keys [form frequency label] :as sf}]
           (let [expected-freq (get allowed form)]
             (cond-> []
               (not (non-blank-string? form))
               (conj (str slug ": blank surface form"))
 
+              (and (non-blank-string? form)
+                   (not (re-matches surface-form-polish-regex (str/trim form))))
+              (conj (str slug ": surface form " (pr-str form) " must be a valid Polish inflected form"))
+
               (not (non-blank-string? label))
               (conj (str slug ": blank label for surface form " (pr-str form)))
 
-              (not (and (integer? frequency) (>= frequency 0)))
+              (and (contains? sf :frequency) (not allow-legacy-frequency?))
+              (conj (str slug ": regenerated surface form " (pr-str form) " must omit :frequency"))
+
+              (and (some? frequency) (not (and (integer? frequency) (>= frequency 0))))
               (conj (str slug ": invalid frequency for surface form " (pr-str form)))
 
               (and allowed (nil? expected-freq))
               (conj (str slug ": surface form " (pr-str form) " does not appear in TSV for this lemma"))
 
-              (and expected-freq (not= frequency expected-freq))
+              (and expected-freq (some? frequency) (not= frequency expected-freq))
               (conj (str slug ": surface form " (pr-str form) " frequency " frequency
                          " does not match TSV ground truth " expected-freq)))))
         sfs)))))
+
+(defn- validate-cumulative-coverage [slug profile gt]
+  (let [cov (:cumulative-coverage profile)
+        expected-cov (:cumulative-coverage gt)]
+    (cond-> []
+      (and (some? expected-cov) (nil? cov))
+      (conj (str slug ": missing :cumulative-coverage (expected " expected-cov ")"))
+
+      (and (some? cov) (not (and (number? cov) (<= 0.0 (double cov) 100.0))))
+      (conj (str slug ": :cumulative-coverage must be a number in [0, 100], got " (pr-str cov)))
+
+      (and (some? expected-cov) (number? cov) (> (Math/abs (- (double cov) (double expected-cov))) 0.005))
+      (conj (str slug ": :cumulative-coverage " cov " does not match KWJP100 ground truth " expected-cov)))))
 
 (defn- validate-connections [slug profile index-slugs]
   (let [conns (or (:connections profile) [])
@@ -659,7 +686,7 @@
         (not (re-find standalone-sie-regex patterns))
         (conj (str slug ": inherently reflexive verb must include 'się' inside marked Core Sense Example Sentence spans"))))))
 
-(defn- validate-profile [profile ground-truth index-slugs]
+(defn- validate-profile [profile ground-truth index-slugs allow-legacy-frequency?]
   (let [slug (:slug profile)
         gt (get ground-truth slug)
         senses (:senses profile)
@@ -674,16 +701,16 @@
         (conj "Missing or blank :slug")
 
         (and (non-blank-string? slug) (nil? gt))
-        (conj (str slug ": slug not found in TSV ground truth"))
+        (conj (str slug ": slug not found in ground truth"))
 
         (and gt (not (contains? #{(:lemma gt) (str (:lemma gt) " się")} (:lemma profile))))
         (conj (str slug ": :lemma " (pr-str (:lemma profile))
-                   " does not match TSV headword " (pr-str (:lemma gt))
+                   " does not match ground-truth headword " (pr-str (:lemma gt))
                    " (or reflexive '" (:lemma gt) " się')"))
 
         (and gt (not= (:rank profile) (:rank gt)))
         (conj (str slug ": :rank " (pr-str (:rank profile))
-                   " does not match TSV rank " (pr-str (:rank gt))))
+                   " does not match ground-truth rank " (pr-str (:rank gt))))
 
         (not (non-blank-string? (:summary profile)))
         (conj (str slug ": missing or blank :summary"))
@@ -702,7 +729,8 @@
         (mapcat #(validate-sense slug :extended-senses %1 (str/ends-with? (str (:lemma profile)) " się") %2) (range) ext-senses))
       (validate-grammar slug profile)
       (validate-inflections slug profile)
-      (validate-surface-forms slug profile gt)
+      (validate-surface-forms slug profile gt allow-legacy-frequency?)
+      (validate-cumulative-coverage slug profile gt)
       (validate-connections slug profile index-slugs)
       (validate-leakage-and-noise slug profile)
       (validate-reflexive-foregrounding slug profile)))))
@@ -739,10 +767,22 @@
       (seq extra) (conj (str "Unexpected " (count extra) " extra slug(s): "
                              (str/join ", " (take 20 extra)))))))
 
+(defn- cumulative-coverage-monotonicity-errors [entries]
+  (let [with-cov (->> entries
+                      (filter #(and (number? (:rank %)) (number? (:cumulative-coverage %))))
+                      (sort-by (juxt :rank :slug)))]
+    (vec
+     (keep (fn [[a b]]
+             (when (< (double (:cumulative-coverage b)) (double (:cumulative-coverage a)))
+               (str "Non-monotonic :cumulative-coverage: #" (:rank a) " " (:slug a)
+                    " (" (:cumulative-coverage a) "%) > #" (:rank b) " " (:slug b)
+                    " (" (:cumulative-coverage b) "%)")))
+           (partition 2 1 with-cov)))))
+
 ;; --- Main Entrypoint ---
 
 (defn -main [& args]
-  (let [{:keys [input ground-truth index expected-input full? check-reciprocity?]} (parse-args args)
+  (let [{:keys [input ground-truth index expected-input full? check-reciprocity? allow-legacy-frequency?]} (parse-args args)
         _ (when-not input
             (throw (ex-info "Usage: bb scripts/lemma_catalogue_validate.bb --input PATH [--expected-input PATH] [--full]" {})))
         gt (edn/read-string (slurp ground-truth))
@@ -754,13 +794,14 @@
                          full? index-slugs
                          :else nil)
         cov-errors (if expected-slugs (coverage-errors entries expected-slugs) [])
-        profile-errors (vec (mapcat #(validate-profile % gt index-slugs) entries))
+        mono-errors (cumulative-coverage-monotonicity-errors entries)
+        profile-errors (vec (mapcat #(validate-profile % gt index-slugs allow-legacy-frequency?) entries))
         recip-issues (if check-reciprocity? (aspect-reciprocity-issues entries) [])
         recip-errors (mapv (fn [{:keys [from-slug to-slug]}]
                              (str "Asymmetric aspect-partner link: " from-slug " -> " to-slug
                                   " (missing reciprocal :aspect-partner on " to-slug ")"))
                            recip-issues)
-        all-errors (vec (concat cov-errors profile-errors (when full? recip-errors)))
+        all-errors (vec (concat cov-errors mono-errors profile-errors (when full? recip-errors)))
         ext-count (count (filter #(seq (:extended-senses %)) entries))
         conn-count (reduce + 0 (map #(count (:connections %)) entries))
         inf-class-count (count (filter #(seq (get-in % [:grammar :inflection-classes])) entries))
