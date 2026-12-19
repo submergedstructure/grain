@@ -2097,6 +2097,16 @@
 
 ;; --- Study Card Focus Prompts & Collapsible Card-Back Details ---
 
+(defn- hiccup-text
+  "Flatten all string leaves inside a Hiccup node in document order."
+  [node]
+  (cond
+    (string? node) node
+    (vector? node) (let [children (if (map? (second node)) (subvec node 2) (subvec node 1))]
+                     (apply str (map hiccup-text children)))
+    (sequential? node) (apply str (map hiccup-text node))
+    :else ""))
+
 (deftest study-card-focus-prompts-and-collapsible-card-back-details
   (testing "adaptive top-of-card recall focus prompt selects exact wording by direction and Core Sense count"
     (is (= "What is the meaning of this lemma?"
@@ -2201,7 +2211,8 @@
                 details-str (pr-str details-node)
                 settings-form-str (pr-str (find-by-id hiccup "fsrs-settings-form"))]
             (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
-                   (last prompt-node)))
+                   (hiccup-text prompt-node)))
+            (is (str/includes? (pr-str prompt-node) ":data-glossary-term \"lemma\""))
             (is (some? details-node))
             (is (not (:open (second details-node))))
             (is (= "Show more about this lemma" (:summary (second details-node))))
@@ -2234,7 +2245,8 @@
                 back-node (find-by-id hiccup "study-card-back")
                 answer-node (find-by-id back-node "study-card-answer")
                 details-node (find-by-id back-node "study-card-extra-details")]
-            (is (= "What lemma has these meanings?" (last prompt-node)))
+            (is (= "What lemma has these meanings?" (hiccup-text prompt-node)))
+            (is (str/includes? (pr-str prompt-node) ":data-glossary-term \"lemma\""))
             (is (true? (:open (second details-node))))
             (is (= "Hide extra details" (:summary (second details-node))))
             (is (some? answer-node))
@@ -2254,7 +2266,8 @@
           (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! signed-in "miec" true))))
           (let [en-hiccup (:datastar/hiccup (run-query signed-in :lemma/study-page {:now-ms t0}))
                 en-prompt (find-by-id en-hiccup "study-card-focus-prompt")]
-            (is (= "What lemma has this meaning?" (last en-prompt)))
+            (is (= "What lemma has this meaning?" (hiccup-text en-prompt)))
+            (is (str/includes? (pr-str en-prompt) ":data-glossary-term \"lemma\""))
             (is (nil? (find-by-id en-hiccup "study-card-extra-details-section")))
             (is (nil? (find-by-id en-hiccup "study-card-extra-details")))
             (is (some? (find-by-id en-hiccup "study-personal-note-section")))
@@ -2266,7 +2279,8 @@
                                                     :daily-new-limit 15})
           (let [pl-hiccup (:datastar/hiccup (run-query signed-in :lemma/study-page {:now-ms t0}))
                 pl-prompt (find-by-id pl-hiccup "study-card-focus-prompt")]
-            (is (= "What is the meaning of this lemma?" (last pl-prompt)))
+            (is (= "What is the meaning of this lemma?" (hiccup-text pl-prompt)))
+            (is (str/includes? (pr-str pl-prompt) ":data-glossary-term \"lemma\""))
             (is (nil? (find-by-id pl-hiccup "study-card-extra-details-section")))
             (is (str/includes? (pr-str pl-hiccup) "noun-neut-o-e"))))
 
@@ -2499,7 +2513,51 @@
             (is (some? (lemmas/glossary-entry slug))
                 (str "Broken glossary target slug in views.clj: " slug)))))
 
+      (testing "foundational catalogue and study entries exist in expected categories with required details and cross-links"
+        (let [lemma-entry (lemmas/glossary-entry "lemma")
+              surface-entry (lemmas/glossary-entry "surface-form")
+              core-entry (lemmas/glossary-entry "core-sense")
+              rank-entry (lemmas/glossary-entry "frequency-rank")
+              coverage-entry (lemmas/glossary-entry "corpus-coverage")]
+          (is (= :parts-of-speech-and-meaning (:category lemma-entry)))
+          (is (= :parts-of-speech-and-meaning (:category surface-entry)))
+          (is (= :parts-of-speech-and-meaning (:category core-entry)))
+          (is (= :study-and-spaced-repetition (:category rank-entry)))
+          (is (= :study-and-spaced-repetition (:category coverage-entry)))
+          (is (str/includes? (:polish-name lemma-entry) "lemat"))
+          (is (str/includes? (:polish-name lemma-entry) "forma podstawowa"))
+          (is (str/includes? (:lead lemma-entry) "goes, went, and gone"))
+          (is (str/includes? (:lead lemma-entry) "bać się"))
+          (is (some #(and (str/includes? % "być") (str/includes? % "dom")) (:examples lemma-entry)))
+          (is (every? (set (:related-glossary lemma-entry))
+                      ["surface-form" "core-sense" "inflection-class" "infinitive" "known-lemma" "frequency-rank"]))
+          (is (not (some #(= "lemma" %) (:related-glossary lemma-entry))))
+          (is (some #(= "lemma" %) (:related-glossary surface-entry)))
+          (is (some #(= "lemma" %) (:related-glossary core-entry)))
+          (is (some #(= "lemma" %) (:related-glossary rank-entry)))
+          (is (some #(= "corpus-coverage" %) (:related-glossary rank-entry)))
+          (is (some #(= "lemma" %) (:related-glossary coverage-entry)))
+          (is (some #(= "frequency-rank" %) (:related-glossary coverage-entry)))
+          (is (seq (lemmas/validate-glossary-catalog
+                    [(assoc lemma-entry :prose-patterns ["sense"])])))
+          (is (seq (lemmas/validate-glossary-catalog
+                    [(assoc lemma-entry :prose-patterns ["core"])])))
+          (is (seq (lemmas/validate-glossary-catalog
+                    [(assoc lemma-entry :prose-patterns ["extended"])])))
+          (is (seq (lemmas/validate-glossary-catalog
+                    [(assoc lemma-entry :related-glossary ["lemma"])])))))
+
       (testing "instant search matches titles, abbreviations, Polish grammatical names (with or without diacritics), and explanation text"
+        (doseq [alias-q ["lemma" "lemmas" "base form" "dictionary form" "headword" "citation form" "lemat"]]
+          (is (= "lemma" (:slug (first (lemmas/search-glossary-entries :all alias-q))))
+              (str "Expected lemma as top match for query: " alias-q)))
+        (doseq [sense-q ["sense" "core sense" "extended sense"]]
+          (is (= "core-sense" (:slug (first (lemmas/search-glossary-entries :all sense-q))))
+              (str "Expected core-sense as top match for query: " sense-q)))
+        (is (= "surface-form" (:slug (first (lemmas/search-glossary-entries :all "surface form")))))
+        (is (= "frequency-rank" (:slug (first (lemmas/search-glossary-entries :all "frequency rank")))))
+        (is (= "corpus-coverage" (:slug (first (lemmas/search-glossary-entries :all "corpus coverage")))))
+        (is (= "corpus-coverage" (:slug (first (lemmas/search-glossary-entries :all "pokrycie korpusu")))))
         (is (= "genitive" (:slug (first (lemmas/search-glossary-entries :all "gen.")))))
         (is (= "genitive" (:slug (first (lemmas/search-glossary-entries :all "dopełniacz")))))
         (is (= "genitive" (:slug (first (lemmas/search-glossary-entries :all "dopelniacz")))))
@@ -2542,10 +2600,21 @@
           (is (contains? linked-slugs "genitive"))
           (is (contains? linked-slugs "person-number"))
           (is (contains? linked-slugs "neuter")))
-        (let [ordinary "In this case, a good new review is not hard or easy to register by number or form, and you can stress the word again while learning a known verb or noun."
+        (let [ordinary "In this case, a good new review is not hard or easy to register by number or form, and you can stress the word again while learning a known verb or noun. A core sense-free rank check makes sense in extended form too."
               segments (lemmas/link-glossary-prose ordinary)]
           (is (= ordinary (apply str (map :text segments))))
           (is (empty? (keep :glossary-slug segments))))
+        (let [foundational "Retired lemmas and Known Lemmas share surface forms across core senses and extended senses ordered by frequency rank for fast corpus coverage; each lemma has a surface form, core sense, and extended sense."
+              segments (lemmas/link-glossary-prose foundational)
+              linked-by-slug (group-by :glossary-slug (filter :glossary-slug segments))]
+          (is (= foundational (apply str (map :text segments))))
+          (is (= ["lemmas" "lemma"] (mapv :text (get linked-by-slug "lemma"))))
+          (is (= ["Known Lemmas"] (mapv :text (get linked-by-slug "known-lemma"))))
+          (is (= ["surface forms" "surface form"] (mapv :text (get linked-by-slug "surface-form"))))
+          (is (= ["core senses" "extended senses" "core sense" "extended sense"]
+                 (mapv :text (get linked-by-slug "core-sense"))))
+          (is (= ["frequency rank"] (mapv :text (get linked-by-slug "frequency-rank"))))
+          (is (= ["corpus coverage"] (mapv :text (get linked-by-slug "corpus-coverage")))))
         (let [quoted "Use 'genitive' only inside quotes vs real genitive outside quotes."
               segments (lemmas/link-glossary-prose quoted)
               linked (filter :glossary-slug segments)]

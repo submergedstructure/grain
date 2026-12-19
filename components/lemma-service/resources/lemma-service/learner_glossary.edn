@@ -1,20 +1,20 @@
 [{:slug "lemma"
-  :title "Lemma (dictionary headword)"
+  :title "Lemma"
   :category :parts-of-speech-and-meaning
-  :polish-name "hasło / forma podstawowa"
-  :aliases ["lemma" "headword" "dictionary form" "base form" "hasło"]
-  :prose-patterns []
-  :lead "The canonical dictionary form that represents a whole family of inflected Polish word forms — infinitive for verbs, nominative singular for nouns, masculine nominative singular for adjectives."
-  :examples ["być is the lemma behind jestem, jest, był, and będę."
-             "bać się is an inherently reflexive verb lemma whose surface forms include boję się and bał się."]
-  :related-glossary ["surface-form" "frequency-rank" "core-sense" "infinitive"]
+  :polish-name "lemat / forma podstawowa"
+  :aliases ["lemma" "lemmas" "base form" "dictionary form" "headword" "citation form" "lemat" "hasło"]
+  :prose-patterns ["lemma" "lemmas"]
+  :lead "The base dictionary form that groups all inflected forms of a word under one entry — just like English 'go' represents goes, went, and gone (in Polish: infinitive for verbs, nominative singular for nouns, masculine nominative singular for adjectives). This app organizes Study and Lemma Reference by lemma, including inherently reflexive verbs whose headword carries się (like bać się)."
+  :examples ["Polish examples: być → jest, byłem, będę; dom → domu, domy."
+             "Inherently reflexive verb lemma: bać się → boję się, bał się (się belongs to the headword)."]
+  :related-glossary ["surface-form" "core-sense" "inflection-class" "infinitive" "known-lemma" "frequency-rank"]
   :inflection-links []}
 
  {:slug "surface-form"
   :title "Surface form"
   :category :parts-of-speech-and-meaning
   :polish-name "forma wyrazowa"
-  :aliases ["surface form" "surface forms" "inflected form" "common forms" "word form"]
+  :aliases ["surface form" "surface forms" "inflected form" "inflected forms" "common forms" "word form"]
   :prose-patterns ["surface form" "surface forms"]
   :lead "A concrete spelled form of a Polish lemma as it actually appears in real sentences after applying case, gender, number, person, or tense endings."
   :examples ["For the lemma być, top everyday surface forms include jest, są, jestem, był, and będzie."
@@ -23,10 +23,10 @@
   :inflection-links []}
 
  {:slug "core-sense"
-  :title "Core sense & extended sense"
+  :title "Core & extended senses"
   :category :parts-of-speech-and-meaning
   :polish-name "znaczenie podstawowe i rozszerzone"
-  :aliases ["core sense" "core senses" "extended sense" "extended senses" "sense" "everyday meanings"]
+  :aliases ["core sense" "core senses" "extended sense" "extended senses" "sense" "senses" "everyday meanings"]
   :prose-patterns ["core sense" "core senses" "extended sense" "extended senses"]
   :lead "Each distinct everyday meaning and part of speech of a lemma is a Core Sense shown by default on Study Cards and browse rows; less common, formal, literary, or specialized meanings sit under Extended Senses."
   :examples ["In Lemma Reference, browse rows and Study Cards focus on Core Senses so rare meanings do not clutter early recall."
@@ -190,18 +190,6 @@
   :examples ["znać (to know a person/place/language) vs wiedzieć (to know a fact)."
              "iść (to go on foot right now) vs chodzić (to go on foot regularly) vs jechać (to go by vehicle)."]
   :related-glossary ["aspect-partner" "fixed-expression" "lemma"]
-  :inflection-links []}
-
- {:slug "frequency-rank"
-  :title "Frequency rank"
-  :category :parts-of-speech-and-meaning
-  :polish-name "ranga frekwencyjna"
-  :aliases ["frequency rank" "rank" "rank #" "corpus rank" "top 100" "top 500" "top 1000"]
-  :prose-patterns ["frequency rank"]
-  :lead "Shows how common a Polish lemma is in everyday usage. Rank #1 is the single most frequent word in the catalogue, and Study introduces unstarted words in ascending rank order so you learn the highest-impact vocabulary first."
-  :examples ["Rank #1 (być — to be) appears far more often than Rank #900."
-             "Milestone forecasts track your progress through Top 100, Top 500, and Top 1,000 ranked lemmas."]
-  :related-glossary ["lemma" "rolling-pace-forecast" "study-card"]
   :inflection-links []}
 
  {:slug "diminutive"
@@ -877,6 +865,30 @@
   :related-glossary ["study-card" "personal-note" "recall-ratings"]
   :inflection-links []}
 
+ {:slug "frequency-rank"
+  :title "Frequency rank"
+  :category :study-and-spaced-repetition
+  :polish-name "ranga frekwencyjna"
+  :aliases ["frequency rank" "frequency ranks" "frequency rankings" "rank" "rank #" "corpus rank" "top 100" "top 500" "top 1000" "ranga frekwencyjna"]
+  :prose-patterns ["frequency rank" "frequency ranks"]
+  :lead "Shows how common a Polish lemma is in everyday usage. Rank #1 is the single most frequent word in the catalogue, and Study introduces unstarted words in ascending rank order so you learn the highest-impact vocabulary first."
+  :examples ["Rank #1 (być — to be) appears far more often in real Polish than Rank #900."
+             "Milestone forecasts track your progress through Top 100, Top 500, and Top 1,000 ranked lemmas."]
+  :related-glossary ["lemma" "corpus-coverage" "rolling-pace-forecast" "study-card"]
+  :inflection-links []}
+
+ {:slug "corpus-coverage"
+  :title "Corpus coverage"
+  :category :study-and-spaced-repetition
+  :polish-name "pokrycie korpusu"
+  :aliases ["corpus coverage" "cumulative coverage" "cumulative corpus coverage" "text coverage" "word coverage" "pokrycie korpusu"]
+  :prose-patterns ["corpus coverage"]
+  :lead "The percentage of all running words in everyday Polish text and speech accounted for by knowing the top N most frequent lemmas. Because a small core of high-frequency lemmas repeats constantly, learning early ranks unlocks a disproportionately large share of real-world reading and listening."
+  :examples ["Studying lemmas in ascending frequency rank order builds everyday corpus coverage far faster than learning words in random order."
+             "Progress milestones (Top 100, Top 500, Top 1,000) track the steepest early gains in cumulative Polish corpus coverage."]
+  :related-glossary ["frequency-rank" "lemma" "surface-form" "rolling-pace-forecast"]
+  :inflection-links []}
+
  {:slug "rolling-pace-forecast"
   :title "Progress breakdown & rolling pace forecast"
   :category :study-and-spaced-repetition
@@ -885,5 +897,5 @@
   :lead "Summarizes how many active lemmas are New, Learning, Review, or Already known and estimates completion dates for Top 100, Top 500, Top 1,000, and full catalogue milestones using your actual 14-day rolling pace (falling back to your daily new-card limit during cold start)."
   :examples ["After at least 3 active days in the last 14 days, ETAs reflect your real daily new-card pace."
              "Known Lemmas and retired lemmas are excluded from remaining milestone counts."]
-  :related-glossary ["daily-new-limit" "frequency-rank" "known-lemma" "card-states"]
+  :related-glossary ["daily-new-limit" "frequency-rank" "corpus-coverage" "known-lemma" "card-states"]
   :inflection-links []}]

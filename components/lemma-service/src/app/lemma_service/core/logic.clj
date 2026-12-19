@@ -588,7 +588,7 @@
   [{:id :parts-of-speech-and-meaning
     :slug "parts-of-speech-and-meaning"
     :label "Parts of Speech & Meaning"
-    :summary "Word classes, lemma structure, core vs. extended senses, registers, and frequency rankings."}
+    :summary "Word classes, lemmas, surface forms, core vs. extended senses, registers, and cross-lemma contrasts."}
    {:id :cases-and-gender
     :slug "cases-and-gender"
     :label "Cases & Gender"
@@ -600,7 +600,7 @@
    {:id :study-and-spaced-repetition
     :slug "study-and-spaced-repetition"
     :label "Study & Spaced Repetition"
-    :summary "FSRS-6 scheduling, recall directions, sibling burying, daily pacing, progress forecasts, and personal study tools."}])
+    :summary "FSRS-6 scheduling, recall directions, frequency rank, corpus coverage, sibling burying, daily pacing, progress forecasts, and personal study tools."}])
 
 (def ^:private glossary-category-by-id
   (into {} (map (juxt :id identity)) glossary-categories))
@@ -612,6 +612,7 @@
   "Ordinary English words excluded from automatic prose linking to preserve precision over recall."
   #{"case" "cases" "hard" "new" "good" "easy" "again" "review" "number" "register"
     "stress" "form" "forms" "known" "learning" "verb" "noun" "word" "rank"
+    "sense" "senses" "core" "extended"
     "aspect" "gender" "past" "future" "present" "stem" "root" "note" "pace"})
 
 (def pos->glossary-slug

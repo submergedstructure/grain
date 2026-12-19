@@ -483,10 +483,6 @@
 (defn- pos-label [pos]
   (get pos-labels pos (name pos)))
 
-(defn- page-footer []
-  [:footer.lemma-footer
-   [:p "Original plain-English A1–B2 Polish learner explanations. Frequency rankings and top surface forms reflect everyday Polish corpus usage."]])
-
 (defn- top-nav-bar [{:keys [active auth-claims]}]
   [:nav.app-topbar {:aria-label "Primary navigation"}
    [:div.app-nav-links
@@ -597,6 +593,14 @@
       (if glossary-slug
         (glossary-term glossary-slug text)
         text))))
+
+(defn- page-footer []
+  [:footer.lemma-footer
+   [:p "Original plain-English A1–B2 Polish learner explanations. "
+    (glossary-term "frequency-rank" "Frequency rankings")
+    " and top "
+    (glossary-term "surface-form" "surface forms")
+    " reflect everyday Polish corpus usage."]])
 
 (defn- learner-glossary-modal []
   [:sb-modal#learner-glossary-modal.glossary-modal
@@ -1500,7 +1504,7 @@
     [:header.lemma-header
      [:h1 "Polish Inflection Guide"]
      [:p.lemma-subtitle
-      (glossary-prose "Shared Polish declension and verb conjugation tables with bolded endings on everyday exemplars and concise stem-alternation notes.")]]
+      (glossary-prose "Shared Polish declension and verb conjugation tables showing how a lemma changes into everyday surface forms, with bolded endings on everyday exemplars and concise stem-alternation notes.")]]
     (when (seq notice)
       [:aside#inflection-guide-notice.inflect-notice {:role "status"} notice])
     (inflection-guide-tabs {:mode :standalone
@@ -1917,7 +1921,7 @@
         (profile-study-bar profile))]
 
      [:section {:id "lemma-senses" :class "lemma-section"}
-      [:h2 "Everyday meanings & usage"]
+      [:h2 (glossary-term "core-sense" "Everyday meanings") " & usage"]
       (sense-groups-content sense-groups)]
 
      (when (seq extended-sense-groups)
@@ -1934,7 +1938,7 @@
             :name "extended-senses"
             :data-extended-senses-slug (:slug profile)}
            [:p.lemma-extended-intro
-            (glossary-prose "Less common, formal, literary, colloquial, specialized, or secondary meanings.")]
+            (glossary-prose "Extended senses cover less common, formal, literary, colloquial, specialized, or secondary meanings.")]
            (sense-groups-content extended-sense-groups)]]))
 
      (when (seq g-rows)
@@ -1965,7 +1969,7 @@
 
      (when (seq connection-groups)
        [:section {:id "lemma-connections" :class "lemma-section"}
-        [:h2 "Related lemmas & fixed expressions"]
+        [:h2 "Related " (glossary-term "lemma" "lemmas") " & " (glossary-term "fixed-expression" "fixed expressions")]
         (for [{:keys [kind items]} connection-groups]
           [:div.lemma-pos-group
            [:h3.lemma-pos-heading
@@ -2015,7 +2019,8 @@
    [:p.lemma-summary summary]
    (when (seq top-forms)
      [:p.lemma-forms-inline
-      (str "Common forms: " (str/join ", " top-forms))])])
+      (glossary-term "surface-form" "Common forms")
+      (str ": " (str/join ", " top-forms))])])
 
 (defn- infinite-scroll-footer [{:keys [entries total has-more query]}]
   (when (seq entries)
@@ -2080,7 +2085,13 @@
        [:header.lemma-header
         [:h1 "Polish Lemma Reference"]
         [:p.lemma-subtitle
-         "Browse everyday Polish lemmas by frequency or look up any Polish headword, inflected surface form, or English meaning."]]
+         "Browse everyday Polish "
+         (glossary-term "lemma" "lemmas")
+         " by "
+         (glossary-term "frequency-rank" "frequency rank")
+         " or look up any Polish headword, inflected "
+         (glossary-term "surface-form" "surface form")
+         ", or English meaning."]]
        [:form.lemma-search-bar
         {:method "get"
          :action "/reference"
@@ -2489,7 +2500,7 @@
              (autoplay-toggle)])]
          [:p#study-card-focus-prompt.study-focus-prompt
           {:data-core-sense-count (str core-sense-count)}
-          focus-prompt]
+          (glossary-prose focus-prompt)]
          (if production?
            (production-prompt-body production-prompt)
            (list
@@ -2544,7 +2555,7 @@
                   [:p (glossary-prose (:pitfall profile))]])
                (when (seq connections)
                  [:div#study-card-connections.study-back-block
-                  [:h3.study-back-heading "Related lemmas"]
+                  [:h3.study-back-heading "Related " (glossary-term "lemma" "lemmas")]
                   [:div.study-lookup-row
                    (for [conn connections]
                      (study-connection-chip conn slug))]])]]])
@@ -2737,7 +2748,7 @@
           [:li.known-lemma-item {:data-known-lemma-slug slug}
            [:div
             [:div.known-lemma-meta
-             [:span.lemma-rank (str "#" rank)]
+             (glossary-term "frequency-rank" (str "#" rank) {:class "lemma-rank"})
              [:a.lemma-connection-link {:href (profile-href slug "/study")} lemma]
              [:span.lemma-pill.lemma-pill-muted
               (if (pos? reps)

@@ -423,10 +423,17 @@ contract PolishLearnerGlossary {
         -- Gender, Verbs & Inflection, and Study & Spaced Repetition) and provide
         -- 100% coverage of all structured linguistic and study labels surfaced
         -- across Study, Study Preview, Lemma Reference, Lemma Profiles, and the
-        -- Inflection Guide, plus recurring linguistic terms used in curated notes
-        -- (such as fleeting vowel, palatalization, stem alternation, case
-        -- government, reflexive, plural-only, and penultimate stress), with zero
-        -- broken UI label targets or broken cross-links. Each Glossary Entry
+        -- Inflection Guide, plus foundational catalogue and study concepts
+        -- (Lemma — with an English analogy, concrete Polish examples, Polish
+        -- grammatical name 'lemat / forma podstawowa', and a concise app note
+        -- covering inherently reflexive 'się' headwords — alongside Surface Form
+        -- and a combined Core & Extended Senses entry under Parts of Speech &
+        -- Meaning, and Frequency Rank and Corpus Coverage under Study & Spaced
+        -- Repetition) and recurring linguistic terms used in curated notes (such
+        -- as fleeting vowel, palatalization, stem alternation, case government,
+        -- reflexive, plural-only, and penultimate stress), with zero broken UI
+        -- label targets, zero broken cross-links, and no self-linking inside any
+        -- Glossary Entry's own explanation or related links. Each Glossary Entry
         -- includes a quick-glance plain-English explanation tailored to English
         -- speakers learning Polish, 1-2 concrete Polish/English or app examples
         -- (with illustrative Polish words rendered as plain non-navigating text),
@@ -445,24 +452,31 @@ contract PolishLearnerGlossary {
 
     @invariant InContextLookupAndSpoilerSafety
         -- Subtle, keyboard- and touch-accessible dotted/underlined term triggers
-        -- (without '?' icon clutter) attach to structured linguistic and study
-        -- labels, headings, and badges across Study (active cards, completed Study
-        -- Stream cards, Study settings, progress/forecast labels, and signed-out
-        -- Study Preview), Lemma Reference (browse/search rows, Lemma Profiles,
-        -- surface-form labels, and cross-Lemma connection headings), and the
-        -- Inflection Guide (case names, gender subtypes, and stem/conjugation
-        -- headings), as well as to unambiguous linguistic and study terms inside
-        -- grammar, Inflection Note, pitfall, surface-form, and Inflection Guide
-        -- prose notes. Prose auto-linking enforces strict precision over recall,
-        -- excluding Polish Example Sentences, Polish headwords, English glosses
-        -- and translations, Personal Notes, and ambiguous ordinary English words.
+        -- (without '?' icon clutter) attach to "lemma" inside Study Card front
+        -- recall focus questions across both signed-in Study and signed-out Study
+        -- Preview, to structured linguistic and study labels, headings, helper
+        -- copy, and badges across Study (active cards, completed Study Stream
+        -- cards, Study settings, progress/forecast labels, and signed-out Study
+        -- Preview), Lemma Reference (browse/search rows, helper copy, Lemma
+        -- Profiles, surface-form labels, and cross-Lemma connection headings),
+        -- and the Inflection Guide (case names, gender subtypes, helper copy, and
+        -- stem/conjugation headings), as well as to unambiguous linguistic and
+        -- study terms (including lemma/lemmas, surface form/surface forms, core
+        -- sense/core senses, extended sense/extended senses, frequency rank, and
+        -- corpus coverage) inside grammar, Inflection Note, pitfall, surface-form,
+        -- and Inflection Guide prose notes. Prose auto-linking enforces strict
+        -- precision over recall, excluding Polish Example Sentences, Polish
+        -- headwords, English glosses and translations, Personal Notes, Glossary
+        -- Entry bodies, and ambiguous bare ordinary English words (such as sense,
+        -- form, rank, core, extended, case, hard, new, good, or review).
         -- Unrevealed PL -> EN and EN -> PL Study Card fronts allow glossary lookup
-        -- strictly for labels already displayed on that front without ever leaking
-        -- hidden EN -> PL headwords, Inflection Classes, Principal Parts,
-        -- Inflection Notes, or card-specific translations. Existing interactive
-        -- controls (Inflection Class links, related Lemma links, audio play
-        -- controls, and rating or Known Lemma actions) retain their primary
-        -- behaviour untouched.
+        -- strictly for labels and recall prompt wording already displayed on that
+        -- front without ever leaking hidden EN -> PL headwords, Inflection
+        -- Classes, Principal Parts, Inflection Notes, or card-specific
+        -- translations. Top-level navigation links, action buttons, and existing
+        -- interactive controls (Inflection Class links, related Lemma links, audio
+        -- play controls, and rating or Known Lemma actions) retain their primary
+        -- behaviour untouched with no nested glossary triggers.
 
     @invariant ContextPreservingOverlayAndChainedNavigation
         -- Activating any in-context glossary trigger opens a context-preserving
