@@ -105,9 +105,8 @@
                       verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                   (is (some? verify-path))
                   (.navigate page (str origin verify-path))
-                  (.waitFor (.locator page "a[href='/study']"))
-                  (.click (.locator page "a[href='/study']"))
                   (.waitFor (.locator page "#study-card"))
+                  (is (str/ends-with? (.url page) "/study"))
                   (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-toggle') && window.__lemmaAudioControllerInitialized")
                   (is (= "być" (.textContent (.locator page "#study-card-headword"))))
                   (is (= "Rank #1" (.textContent (.locator page "#study-card-rank"))))
@@ -461,8 +460,6 @@
                             verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                         (is (some? verify-path))
                         (.navigate page (str origin verify-path))
-                        (.waitFor (.locator page "a[href='/study']"))
-                        (.click (.locator page "a[href='/study']"))
                         (.waitFor (.locator page "#study-migration-summary"))
                         (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
                           (is (str/includes? summary-text "2 preview reviews"))
@@ -511,8 +508,6 @@
                             verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                         (is (some? verify-path))
                         (.navigate page (str origin verify-path))
-                        (.waitFor (.locator page "a[href='/study']"))
-                        (.click (.locator page "a[href='/study']"))
                         (.waitFor (.locator page "#study-migration-summary"))
                         (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
                           (is (str/includes? summary-text "1 preview review"))
@@ -656,8 +651,6 @@
                           verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                       (is (some? verify-path))
                       (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
                       (.waitFor (.locator page "#study-card"))
                       (.waitForFunction page "() => !!window.__lemmaStudyStream && !!window.__lemmaAudioControllerInitialized"))
 
@@ -945,8 +938,6 @@
                         verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                     (is (some? verify-path))
                     (.navigate page (str origin verify-path))
-                    (.waitFor (.locator page "a[href='/study']"))
-                    (.click (.locator page "a[href='/study']"))
                     (.waitFor (.locator page "#study-card"))
                     (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide")
 
@@ -1036,10 +1027,8 @@
                             verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                         (is (some? verify-path))
                         (.navigate page (str origin verify-path))
-                        (.waitFor (.locator page "a[href='/study']"))
-                        (reset! session-cookies (.cookies context))
-                        (.click (.locator page "a[href='/study']"))
                         (.waitFor (.locator page "#study-card"))
+                        (reset! session-cookies (.cookies context))
                         (.waitForFunction page "() => !!customElements.get('sb-details') && !!window.__lemmaStudyStream"))
 
                     (is (= "być" (.textContent (.locator page "#study-card-headword"))))
@@ -1172,8 +1161,6 @@
                           verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                       (is (some? verify-path))
                       (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
                       (.waitFor (.locator page "#study-migration-summary"))
                       (.waitForFunction page "() => document.querySelector('main#app')?.dataset.expandCardBackDetails === 'true'")
                       (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null"))
@@ -1207,8 +1194,6 @@
                           verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                       (is (some? verify-path))
                       (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
                       (.waitFor (.locator page "#study-migration-summary"))
                       (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null"))
                     (is (str/includes? (.textContent (.locator page "#study-migration-summary-text"))
@@ -1287,8 +1272,6 @@
                           verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                       (is (some? verify-path))
                       (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
                       (.waitFor (.locator page "#study-card"))
                       (.waitForFunction page "() => !!window.__lemmaStudyStream"))
 
@@ -1531,8 +1514,6 @@
                         verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                     (is (some? verify-path))
                     (.navigate page (str origin verify-path))
-                    (.waitFor (.locator page "a[href='/study']"))
-                    (.click (.locator page "a[href='/study']"))
                     (.waitFor (.locator page "#study-card"))
                     (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary")
 
@@ -1612,8 +1593,6 @@
                   (let [message (.poll mail 30 TimeUnit/SECONDS)
                         verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
                     (.navigate page (str origin verify-path))
-                    (.waitFor (.locator page "a[href='/study']"))
-                    (.click (.locator page "a[href='/study']"))
                     (.waitFor (.locator page "#study-card"))
                     (.waitForFunction page "() => !!window.__lemmaStudyStream && !!customElements.get('sb-details')"))
 
@@ -1754,12 +1733,152 @@
                   (let [msg (.poll mail 30 TimeUnit/SECONDS)
                         verify-path (re-find #"/auth/verify\?jwt=\S+" (:text msg))]
                     (.navigate page (str origin verify-path))
-                    (.waitFor (.locator page "a[href='/study']"))
-                    (.click (.locator page "a[href='/study']"))
                     (.waitFor (.locator page "#study-migration-summary"))
                     (.waitForFunction page "() => document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
                     (is (= ["być" "w"]
                            (vec (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-study-history-card]')).map(el => el.dataset.lemmaSlug)")))))
+                  (is (empty? @errors))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+;; --- Public Landing Page Browser & Signed-In Routing ---
+
+(defn- http-get-no-redirect [url]
+  (let [client (-> (HttpClient/newBuilder)
+                   (.followRedirects HttpClient$Redirect/NEVER)
+                   (.connectTimeout (Duration/ofSeconds 5))
+                   .build)
+        request (-> (HttpRequest/newBuilder (URI/create url))
+                    (.timeout (Duration/ofSeconds 5))
+                    (.GET)
+                    .build)
+        response (.send client request (HttpResponse$BodyHandlers/ofString))]
+    {:status (.statusCode response)
+     :location (.orElse (.firstValue (.headers response) "location") "")
+     :body (.body response)}))
+
+(deftest public-landing-page-and-signed-in-routing-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "lemma-landing-browser-" (make-array FileAttribute 0)))
+        mail (LinkedBlockingQueue.)
+        settings (config/load-env
+                  {:env "dev"
+                   :nrepl-port nil
+                   :webserver/http-host "127.0.0.1"
+                   :webserver/http-port 0
+                   :event-store-conn/type :sqlite
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
+                   :email/sender (recording-sender mail)})]
+    (try
+      (let [system (app/start settings)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "landing-learner@example.org"))))
+
+          (testing "signed-out GET / serves public landing page and landing-charts.js asset"
+            (let [home (http-get-no-redirect (str origin "/"))
+                  asset (http-get-no-redirect (str origin "/assets/landing-charts.js"))]
+              (is (= 200 (:status home)))
+              (is (= "" (:location home)))
+              (is (= 200 (:status asset)))
+              (is (str/includes? (:body asset) "__lemmaLandingChartsInitialized"))))
+
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))]
+            (testing "signed-out visitor explores KWJP100 graph, conceptual forgetting curve, glossary overlays, CTAs, and migrates preview on sign-in"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (.navigate page (str origin "/"))
+                  (.waitFor (.locator page "#landing-hero"))
+                  (.waitFor (.locator page "#kwjp100-coverage-svg"))
+                  (.waitForFunction page "() => !!window.__lemmaLandingChartsInitialized && !!window.__lemmaGlossary && !!customElements.get('sb-modal')")
+
+                  (is (str/ends-with? (.url page) "/"))
+                  (is (.isVisible (.locator page "#landing-hero-start-cta")))
+                  (is (= "/study" (.getAttribute (.locator page "#landing-hero-start-cta") "href")))
+                  (is (= "/auth/sign-in" (.getAttribute (.locator page "#landing-hero-sign-in-cta") "href")))
+                  (is (= "/study" (.getAttribute (.locator page "#landing-bottom-start-cta") "href")))
+                  (is (= "/reference" (.getAttribute (.locator page "a[data-landing-ref='reference']") "href")))
+                  (is (= "/inflections" (.getAttribute (.locator page "a[data-landing-ref='inflections']") "href")))
+                  (is (= "/glossary" (.getAttribute (.locator page "a[data-landing-ref='glossary']") "href")))
+
+                  (is (= "42.4%" (.getAttribute (.locator page "button[data-milestone-rank='100']") "data-milestone-coverage")))
+                  (is (= "58.4%" (.getAttribute (.locator page "button[data-milestone-rank='500']") "data-milestone-coverage")))
+                  (is (= "66.3%" (.getAttribute (.locator page "button[data-milestone-rank='1000']") "data-milestone-coverage")))
+                  (is (str/includes? (.textContent (.locator page "#landing-kwjp100-attribution")) "KWJP100"))
+                  (is (str/includes? (.textContent (.locator page "#landing-kwjp100-attribution")) "CC-BY 4.0"))
+
+                  (.click (.locator page "button[data-milestone-rank='500']"))
+                  (.waitForFunction page "() => document.getElementById('kwjp100-chart-readout')?.textContent.includes('58.4%')")
+                  (.evaluate page "() => { const el = document.getElementById('kwjp100-rank-slider'); el.value = '1000'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+                  (.waitForFunction page "() => document.getElementById('kwjp100-chart-readout')?.textContent.includes('66.3%')")
+
+                  (is (.isVisible (.locator page "#forgetting-curve-diagram")))
+                  (is (str/includes? (.textContent (.locator page "#forgetting-curve-diagram")) "Conceptual illustration"))
+                  (is (str/includes? (.textContent (.locator page "#landing-method-section")) "forgetting curve"))
+                  (is (str/includes? (.textContent (.locator page "#landing-real-world-section")) "face-to-face or group"))
+
+                  (.click (.first (.locator page "#landing-coverage-section button[data-glossary-term='corpus-coverage']")))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "corpus-coverage" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (is (str/ends-with? (.url page) "/"))
+                  (.click (.locator page "#learner-glossary-modal button[data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+
+                  (.click (.first (.locator page "#landing-method-section button[data-glossary-term='fsrs-6']")))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "fsrs-6" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (.click (.locator page "#learner-glossary-modal button[data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+
+                  (.click (.locator page "#landing-hero-start-cta"))
+                  (.waitFor (.locator page "#study-preview-notice"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!window.__lemmaStudyPreview && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#rate-good"))
+                  (.waitForFunction page "() => document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+
+                  (http-post-form origin "/auth/magic-link" "email-address=landing-learner%40example.org")
+                  (let [msg (.poll mail 30 TimeUnit/SECONDS)
+                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text msg))]
+                    (is (some? verify-path))
+                    (.navigate page (str origin verify-path))
+                    (.waitFor (.locator page "#study-migration-summary"))
+                    (is (str/ends-with? (.url page) "/study")))
+
+                  (testing "visiting / while signed in routes directly to /study without showing the landing page"
+                    (.navigate page (str origin "/"))
+                    (.waitFor (.locator page "#study-card"))
+                    (is (str/ends-with? (.url page) "/study"))
+                    (is (= 0 (.count (.locator page "#landing-hero")))))
+
+                  (is (empty? @errors)))))
+
+            (testing "landing page renders cleanly on small mobile viewport with reduced motion"
+              (with-open [mobile-ctx (.newContext browser (-> (Browser$NewContextOptions.)
+                                                              (.setViewportSize 390 844)
+                                                              (.setReducedMotion ReducedMotion/REDUCE)))
+                          mobile-page (.newPage mobile-ctx)]
+                (let [errors (atom [])]
+                  (.onPageError mobile-page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout mobile-page 15000)
+                  (.navigate mobile-page (str origin "/"))
+                  (.waitFor (.locator mobile-page "#landing-hero"))
+                  (.waitFor (.locator mobile-page "#kwjp100-coverage-svg"))
+                  (.waitFor (.locator mobile-page "#forgetting-curve-diagram"))
+                  (is (<= (.evaluate mobile-page "() => document.documentElement.scrollWidth")
+                          (+ 2 (.evaluate mobile-page "() => window.innerWidth"))))
                   (is (empty? @errors))))))
           (finally (app/stop system))))
       (finally

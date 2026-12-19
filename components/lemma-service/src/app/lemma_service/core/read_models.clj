@@ -156,6 +156,18 @@
   [ctx]
   (into [] (map :key) (rmp/values ctx :lemma/profiles {:index :rank})))
 
+(defn landing-coverage-snapshot
+  "Build the 1..1,000 KWJP100 cumulative corpus coverage dataset for the public landing page from active Lemma Profiles."
+  ([ctx] (landing-coverage-snapshot ctx {}))
+  ([ctx params]
+   (rmp/read-session
+    ctx
+    [:lemma/profiles]
+    (fn [session]
+      (let [profiles (into [] (map :value)
+                           (rmp/values session :lemma/profiles {:index :rank}))]
+        (logic/build-landing-coverage-data profiles params))))))
+
 (defn- enrich-reference-page
   "Attach signed-in learner study status badges to a page of Reference entries within an active read session."
   [session user-id page-result]

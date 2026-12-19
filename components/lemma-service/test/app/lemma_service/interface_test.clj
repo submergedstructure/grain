@@ -2958,3 +2958,89 @@
             (is (str/includes? study-html "data-milestone-coverage"))
             (is (str/includes? study-html "42.4%"))
             (is (str/includes? study-html "58.4%"))))))))
+
+;; --- Public Landing Page Coverage & Routing ---
+
+(deftest public-landing-page-coverage-curve-and-view-obligations
+  (testing "build-landing-coverage-data caps ranks at 1,000, uses live coverage when present, and falls back to KWJP100 1..1,000 reference data"
+    (let [fallback (lemmas/build-landing-coverage-data [] {})
+          ms-by-rank (into {} (map (juxt :rank identity)) (:milestones fallback))]
+      (is (= :kwjp100-reference (:source fallback)))
+      (is (= 1000 (:max-rank fallback)))
+      (is (= 1000 (:point-count fallback)))
+      (is (= "42.4%" (:formatted (get ms-by-rank 100))))
+      (is (= "58.4%" (:formatted (get ms-by-rank 500))))
+      (is (= "66.3%" (:formatted (get ms-by-rank 1000))))
+      (is (every? #(<= 1 (:rank %) 1000) (:curve-points fallback)))
+      (is (apply <= (map :coverage (:curve-points fallback)))))
+
+    (let [custom (lemmas/build-landing-coverage-data
+                  [{:rank 1 :lemma "w" :cumulative-coverage 3.0}
+                   {:rank 100 :lemma "czas" :cumulative-coverage 42.36}
+                   {:rank 500 :lemma "nos" :cumulative-coverage 58.4}
+                   {:rank 1000 :lemma "ostatni" :cumulative-coverage 66.26}
+                   {:rank 1500 :lemma "poza" :cumulative-coverage 72.1}]
+                  {})]
+      (is (= :live-catalogue (:source custom)))
+      (is (= 1000 (:max-rank custom)))
+      (is (= 4 (:point-count custom)))
+      (is (not (some #(> (:rank %) 1000) (:curve-points custom))))))
+
+  (testing ":lemma/landing-page query registration wires / and gates signed-in learners to /study"
+    (let [entry (get @qp/query-registry* :lemma/landing-page)
+          gate-check (get-in entry [:datastar/gate :check])]
+      (is (= "/" (:datastar/path entry)))
+      (is (= "/study" (get-in entry [:datastar/gate :redirect])))
+      (is (= {:lemma/profiles 1} (:grain/read-models entry)))
+      (is (fn? gate-check))
+      (is (true? (gate-check {})))
+      (is (false? (gate-check {:auth-claims {:user-id (random-uuid)}})))))
+
+  (testing "landing query and Datastar page render KWJP100 graph, conceptual forgetting curve, real-world guidance, valid glossary triggers, and CTAs"
+    (with-context
+      (fn [ctx]
+        (let [data-res (lemmas/landing ctx)
+              page-res (run-query ctx :lemma/landing-page {})
+              hiccup (:datastar/hiccup page-res)
+              rendered (pr-str hiccup)
+              glossary-terms (->> (tree-seq coll? seq hiccup)
+                                  (filter map?)
+                                  (keep :data-glossary-term)
+                                  set)
+              external-hrefs (->> (tree-seq coll? seq hiccup)
+                                  (filter map?)
+                                  (keep :href)
+                                  (filter #(or (str/starts-with? % "http://")
+                                               (str/starts-with? % "https://")))
+                                  set)]
+          (is (nil? (:cognitect.anomalies/category data-res)))
+          (is (= 1000 (get-in data-res [:query/result :max-rank])))
+          (is (str/includes? rendered "landing-hero-start-cta"))
+          (is (str/includes? rendered "landing-hero-sign-in-cta"))
+          (is (str/includes? rendered "landing-bottom-start-cta"))
+          (is (str/includes? rendered "landing-bottom-sign-in-cta"))
+          (is (str/includes? rendered "/study"))
+          (is (str/includes? rendered "/auth/sign-in"))
+          (is (str/includes? rendered "/reference"))
+          (is (str/includes? rendered "/inflections"))
+          (is (str/includes? rendered "/glossary"))
+          (is (str/includes? rendered "kwjp100-coverage-svg"))
+          (is (str/includes? rendered "42.4%"))
+          (is (str/includes? rendered "58.4%"))
+          (is (str/includes? rendered "66.3%"))
+          (is (str/includes? rendered "KWJP100"))
+          (is (str/includes? rendered "CC-BY 4.0"))
+          (is (str/includes? rendered "forgetting-curve-diagram"))
+          (is (str/includes? rendered "Conceptual illustration"))
+          (is (str/includes? rendered "forgetting curve"))
+          (is (str/includes? rendered "best-proven methods for fact learning"))
+          (is (str/includes? rendered "face-to-face or group"))
+          (is (str/includes? rendered "insights from a teacher"))
+          (is (contains? glossary-terms "lemma"))
+          (is (contains? glossary-terms "corpus-coverage"))
+          (is (contains? glossary-terms "frequency-rank"))
+          (is (contains? glossary-terms "fsrs-6"))
+          (is (every? #(some? (lemmas/glossary-entry %)) glossary-terms))
+          (is (nil? (lemmas/glossary-entry "forgetting-curve")))
+          (is (= #{"https://kwjp.pl" "https://creativecommons.org/licenses/by/4.0/"}
+                 external-hrefs)))))))

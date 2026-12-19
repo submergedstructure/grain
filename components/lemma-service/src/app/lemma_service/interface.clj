@@ -38,6 +38,9 @@
 (def study-queue queries/study-queue)
 (def inflection-guide queries/inflection-guide)
 (def glossary queries/glossary)
+(def landing queries/landing)
+(def landing-coverage-snapshot reads/landing-coverage-snapshot)
+(def build-landing-coverage-data logic/build-landing-coverage-data)
 (def audio-routes reads/audio-routes)
 (def pronunciation-clip-response reads/pronunciation-clip-response)
 

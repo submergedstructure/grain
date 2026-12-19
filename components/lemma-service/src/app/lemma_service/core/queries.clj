@@ -103,6 +103,29 @@
     {:query/result resolved
      :datastar/hiccup (ui/hiccup (views/glossary-page view-data) opts)}))
 
+(defquery :lemma landing
+  {:authorized? (constantly true)
+   :grain.event-model/reads #{:lemma/profiles}}
+  "Return the 1..1,000 KWJP100 cumulative corpus coverage curve and rank milestone highlights for the public landing page."
+  [{:keys [query] :as ctx}]
+  {:query/result (reads/landing-coverage-snapshot ctx query)})
+
+(defquery :lemma landing-page
+  {:authorized? (constantly true)
+   :datastar/path "/"
+   :datastar/title "Polish High-Frequency Vocabulary & Spaced Repetition"
+   :datastar/gate {:check (complement logic/authenticated?)
+                   :redirect "/study"}
+   :grain/read-models {:lemma/profiles 1}
+   :grain.event-model/reads #{:lemma/profiles}}
+  "Render the public landing page at / for signed-out visitors while routing signed-in learners straight to /study."
+  [{:keys [query query-registry auth-claims] :as ctx}]
+  (let [coverage (reads/landing-coverage-snapshot ctx query)
+        view-data {:coverage coverage :auth-claims auth-claims}
+        opts (cond-> {} query-registry (assoc :query-registry query-registry))]
+    {:query/result coverage
+     :datastar/hiccup (ui/hiccup (views/landing-page view-data) opts)}))
+
 ;; --- Spaced Repetition Study Queries ---
 
 (defn- load-study-data
@@ -169,5 +192,15 @@
    (qp/process-query
     (assoc ctx :query (assoc params
                              :query/name :lemma/glossary
+                             :query/id (random-uuid)
+                             :query/timestamp (time/now))))))
+
+(defn landing
+  "Execute the :lemma/landing query through the Grain query processor."
+  ([ctx] (landing ctx {}))
+  ([ctx params]
+   (qp/process-query
+    (assoc ctx :query (assoc params
+                             :query/name :lemma/landing
                              :query/id (random-uuid)
                              :query/timestamp (time/now))))))

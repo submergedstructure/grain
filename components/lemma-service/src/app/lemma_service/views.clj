@@ -2,7 +2,8 @@
   (:require [ai.obney.grain.datastar.ui :as ui]
             [clojure.string :as str]
             [app.lemma-service.core.logic :as logic])
-  (:import [java.time Instant]))
+  (:import [java.time Instant]
+           [java.util Locale]))
 
 ;; --- Labels & Shared Styling ---
 
@@ -502,6 +503,87 @@
    "padding: 0.75rem 0.85rem; border: 1px solid var(--border); border-radius: 0.55rem; background: #faf9f6; }"
    ".known-lemma-meta { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; }"
    ".known-lemma-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; flex-shrink: 0; }"
+   ".landing-shell { max-width: 56rem; }"
+   ".landing-hero { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; "
+   "padding: 2rem 1.85rem 1.75rem; margin-bottom: 1.35rem; }"
+   ".landing-eyebrow { margin: 0 0 0.55rem; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; "
+   "letter-spacing: 0.06em; color: var(--accent); }"
+   ".landing-hero h1 { margin: 0 0 0.75rem; font-size: clamp(1.75rem, 3.6vw, 2.35rem); line-height: 1.18; "
+   "letter-spacing: -0.025em; color: var(--ink); max-width: 34ch; }"
+   ".landing-hero-lead { margin: 0 0 1.25rem; font-size: 1.05rem; line-height: 1.62; color: #363b44; max-width: 58ch; }"
+   ".landing-cta-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }"
+   ".landing-cta-primary { padding: 0.72rem 1.25rem; font-size: 1rem; font-weight: 600; border-radius: 0.55rem; "
+   "background: var(--accent); border: 1px solid var(--accent); color: #ffffff; text-decoration: none; "
+   "display: inline-flex; align-items: center; gap: 0.35rem; }"
+   ".landing-cta-primary:hover { background: #7f1b1f; border-color: #7f1b1f; }"
+   ".landing-cta-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+   ".landing-cta-secondary { padding: 0.72rem 1.15rem; font-size: 0.98rem; font-weight: 600; border-radius: 0.55rem; "
+   "background: #faf9f6; border: 1px solid #d7d2c5; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; }"
+   ".landing-cta-secondary:hover { background: #f1efe8; border-color: #bfb8a8; }"
+   ".landing-cta-secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+   ".landing-cta-note { margin: 0.7rem 0 0; font-size: 0.86rem; color: var(--muted); }"
+   ".landing-ref-strip { display: flex; align-items: center; gap: 0.5rem 0.95rem; flex-wrap: wrap; "
+   "margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.88rem; color: var(--muted); }"
+   ".landing-ref-link { color: var(--accent); font-weight: 600; text-decoration: none; }"
+   ".landing-ref-link:hover { text-decoration: underline; }"
+   ".landing-section { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; "
+   "padding: 1.65rem 1.75rem; margin-top: 1.25rem; }"
+   ".landing-section-kicker { margin: 0 0 0.35rem; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; "
+   "letter-spacing: 0.06em; color: var(--muted); }"
+   ".landing-section h2 { margin: 0 0 0.65rem; font-size: clamp(1.28rem, 2.4vw, 1.55rem); line-height: 1.25; "
+   "letter-spacing: -0.015em; color: var(--ink); }"
+   ".landing-prose { margin: 0 0 0.85rem; font-size: 0.98rem; line-height: 1.62; color: #363b44; max-width: 64ch; }"
+   ".landing-prose:last-child { margin-bottom: 0; }"
+   ".landing-chart-card { margin-top: 1.15rem; padding: 1.1rem 1.15rem 1rem; border-radius: 0.7rem; "
+   "background: #faf9f6; border: 1px solid var(--border); }"
+   ".landing-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }"
+   ".landing-chart-title { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--ink); }"
+   ".landing-chart-sub { margin: 0; font-size: 0.82rem; color: var(--muted); }"
+   ".landing-chart-svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }"
+   ".landing-chart-controls { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.8rem; "
+   "padding-top: 0.75rem; border-top: 1px solid var(--border); }"
+   ".landing-chart-slider-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }"
+   ".landing-chart-slider-label { font-size: 0.84rem; font-weight: 600; color: var(--muted); white-space: nowrap; }"
+   ".landing-chart-slider { flex: 1 1 14rem; accent-color: var(--accent); cursor: pointer; }"
+   ".landing-chart-readout { margin: 0; font-size: 0.9rem; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }"
+   ".landing-milestone-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.95rem; }"
+   ".landing-milestone-card { text-align: left; width: 100%; background: var(--surface); border: 1px solid var(--border); "
+   "border-radius: 0.6rem; padding: 0.78rem 0.9rem; cursor: pointer; font: inherit; color: inherit; "
+   "transition: border-color 140ms ease, background-color 140ms ease; }"
+   ".landing-milestone-card:hover { border-color: #d98d91; background: #fffdfd; }"
+   ".landing-milestone-card[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }"
+   ".landing-milestone-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+   ".landing-milestone-label { display: block; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; "
+   "letter-spacing: 0.04em; color: var(--muted); }"
+   ".landing-milestone-value { display: block; font-size: 1.48rem; font-weight: 700; color: var(--accent); "
+   "font-variant-numeric: tabular-nums; line-height: 1.25; margin: 0.15rem 0; }"
+   ".landing-milestone-desc { display: block; font-size: 0.82rem; color: var(--muted); line-height: 1.38; }"
+   ".landing-attribution { margin: 0.85rem 0 0; font-size: 0.8rem; color: var(--muted); line-height: 1.5; }"
+   ".landing-attribution a { color: var(--muted); text-decoration: underline; text-underline-offset: 0.16em; }"
+   ".landing-attribution a:hover { color: var(--accent); }"
+   ".landing-method-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr); gap: 1.25rem; align-items: start; margin-top: 0.35rem; }"
+   ".landing-concept-figure { margin: 0; padding: 0.85rem 0.95rem 0.75rem; border-radius: 0.65rem; "
+   "background: #faf9f6; border: 1px dashed #d7d2c5; }"
+   ".landing-concept-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem; }"
+   ".landing-concept-badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.72rem; "
+   "font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; background: #edeae2; color: var(--muted); }"
+   ".landing-concept-caption { margin: 0.45rem 0 0; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }"
+   ".landing-concept-svg { display: block; width: 100%; height: auto; }"
+   ".landing-pillars-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin-top: 1rem; }"
+   ".landing-pillar-card { padding: 1rem 1.1rem; border-radius: 0.65rem; background: #faf9f6; border: 1px solid var(--border); }"
+   ".landing-pillar-card h3 { margin: 0 0 0.45rem; font-size: 1rem; color: var(--ink); }"
+   ".landing-pillar-card p { margin: 0; font-size: 0.92rem; line-height: 1.58; color: #363b44; }"
+   ".landing-bottom-cta { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; "
+   "padding: 1.55rem 1.75rem; margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; }"
+   ".landing-bottom-cta h2 { margin: 0; font-size: 1.28rem; color: var(--ink); }"
+   ".landing-bottom-cta p { margin: 0; font-size: 0.95rem; color: var(--muted); max-width: 58ch; }"
+   "@media (max-width: 760px) { "
+   ".landing-hero, .landing-section, .landing-bottom-cta { padding: 1.25rem 1.1rem; } "
+   ".landing-milestone-grid { grid-template-columns: 1fr; } "
+   ".landing-method-layout { grid-template-columns: 1fr; } "
+   ".landing-pillars-grid { grid-template-columns: 1fr; } }"
+   "@media (prefers-reduced-motion: reduce) { "
+   ".landing-milestone-card { transition: none; } }"
    "@media (max-width: 600px) { "
    ".study-card { padding: 1.15rem 1rem; } "
    ".study-rating-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } "
@@ -566,6 +648,11 @@
   [:span {:hidden true
           :aria-hidden "true"
           :data-init "window.__lemmaGlossaryInitialized || import('/assets/learner-glossary.js').catch(() => {})"}])
+
+(defn- landing-charts-loader []
+  [:span {:hidden true
+          :aria-hidden "true"
+          :data-init "window.__lemmaLandingChartsInitialized || import('/assets/landing-charts.js').catch(() => {})"}])
 
 (defn- glossary-data-node []
   [:div#learner-glossary-data
@@ -3524,3 +3611,348 @@
            (inflection-guide-modal)
            (learner-glossary-modal)
            (page-footer)])))))
+
+;; --- Public Landing Page ---
+
+(defn- fmt-coord [v]
+  (String/format Locale/ROOT "%.1f" (object-array [(double v)])))
+
+(defn- fmt-rank [n]
+  (String/format Locale/ROOT "%,d" (object-array [(long n)])))
+
+(defn- kwjp100-point-coords
+  [{:keys [rank coverage]} max-rank]
+  (let [left 54.0
+        right 656.0
+        top 24.0
+        bottom 266.0
+        plot-w (- right left)
+        plot-h (- bottom top)
+        denom (max 1.0 (double (dec max-rank)))
+        x-ratio (if (<= max-rank 1) 0.0 (/ (double (dec rank)) denom))
+        x (+ left (* x-ratio plot-w))
+        y (- bottom (* (/ (max 0.0 (min 100.0 (double coverage))) 100.0) plot-h))]
+    [x y]))
+
+(defn- kwjp100-coverage-chart [{:keys [max-rank curve-points milestones chart-json]}]
+  (let [effective-max (max 1 (or max-rank 1000))
+        coords (mapv #(kwjp100-point-coords % effective-max) curve-points)
+        line-path (when (seq coords)
+                    (str "M "
+                         (str/join " L "
+                                   (map (fn [[x y]] (str (fmt-coord x) " " (fmt-coord y)))
+                                        coords))))
+        area-path (when (seq coords)
+                    (let [[x0 _] (first coords)
+                          [xn _] (peek coords)]
+                      (str line-path
+                           " L " (fmt-coord xn) " 266.0"
+                           " L " (fmt-coord x0) " 266.0 Z")))
+        y-ticks [0 20 40 60 80 100]
+        x-ticks (filterv #(<= % effective-max) [1 100 250 500 750 1000])
+        default-milestone (or (first milestones) (last curve-points))
+        default-rank (or (:actual-rank default-milestone) (:rank default-milestone) 1)
+        default-cov (or (:formatted default-milestone)
+                        (logic/format-cumulative-coverage (:coverage default-milestone))
+                        "—")
+        default-lemma (:lemma default-milestone)
+        [default-x default-y] (if default-milestone
+                                (kwjp100-point-coords {:rank default-rank
+                                                       :coverage (:coverage default-milestone)}
+                                                      effective-max)
+                                [54.0 266.0])
+        milestone-summary-text
+        (str/join ", "
+                  (map (fn [{:keys [label formatted]}]
+                         (str label " lemmas cover " formatted))
+                       milestones))]
+    [:div#kwjp100-coverage-chart.landing-chart-card
+     {:data-coverage-chart-wrap "true"
+      :data-selected-rank (str default-rank)
+      :data-max-rank (str effective-max)
+      :data-coverage-chart-json chart-json}
+     [:div.landing-chart-head
+      [:h3.landing-chart-title "Cumulative Polish corpus coverage across ranks 1–" (fmt-rank effective-max)]
+      [:p.landing-chart-sub "Share of running everyday Polish words accounted for by the top N lemmas"]]
+     [:svg#kwjp100-coverage-svg.landing-chart-svg
+      {:viewBox "0 0 680 315"
+       :role "img"
+       :aria-labelledby "kwjp100-chart-svg-title kwjp100-chart-svg-desc"}
+      [:title {:id "kwjp100-chart-svg-title"}
+       (str "KWJP100 cumulative Polish corpus coverage curve for ranks 1 to " (fmt-rank effective-max))]
+      [:desc {:id "kwjp100-chart-svg-desc"}
+       (str "Line graph showing cumulative Polish word-token coverage across frequency ranks 1 through "
+            (fmt-rank effective-max)
+            " from the fikcja-up-weighted KWJP100 dataset. "
+            milestone-summary-text ".")]
+      [:defs
+       [:linearGradient {:id "kwjp100-area-grad" :x1 "0" :y1 "0" :x2 "0" :y2 "1"}
+        [:stop {:offset "0%" :stop-color "#9b2226" :stop-opacity "0.22"}]
+        [:stop {:offset "100%" :stop-color "#9b2226" :stop-opacity "0.02"}]]]
+      (for [pct y-ticks
+            :let [y (- 266.0 (* (/ (double pct) 100.0) 242.0))]]
+        [:g
+         [:line {:x1 "54" :y1 (fmt-coord y) :x2 "656" :y2 (fmt-coord y)
+                 :stroke (if (zero? pct) "#c8c3b6" "#e8e4da")
+                 :stroke-width (if (zero? pct) "1.2" "1")}]
+         [:text {:x "46" :y (fmt-coord (+ y 4.0))
+                 :text-anchor "end"
+                 :font-size "11"
+                 :fill "#5a606c"}
+          (str pct "%")]])
+      [:line {:x1 "54" :y1 "24" :x2 "54" :y2 "266" :stroke "#c8c3b6" :stroke-width "1.2"}]
+      (for [r x-ticks
+            :let [[x _] (kwjp100-point-coords {:rank r :coverage 0} effective-max)]]
+        [:g
+         [:line {:x1 (fmt-coord x) :y1 "266" :x2 (fmt-coord x) :y2 "271"
+                 :stroke "#c8c3b6" :stroke-width "1.2"}]
+         [:text {:x (fmt-coord x) :y "286"
+                 :text-anchor (cond (= r 1) "start" (= r effective-max) "end" :else "middle")
+                 :font-size "11"
+                 :fill "#5a606c"}
+          (fmt-rank r)]])
+      [:text {:x "355" :y "306" :text-anchor "middle" :font-size "11.5" :font-weight "600" :fill "#5a606c"}
+       "Polish lemma frequency rank (KWJP100, 1–" (fmt-rank effective-max) ")"]
+      (when area-path
+        [:path {:id "kwjp100-coverage-area" :d area-path :fill "url(#kwjp100-area-grad)"}])
+      (when line-path
+        [:path {:id "kwjp100-coverage-curve" :d line-path :fill "none"
+                :stroke "#9b2226" :stroke-width "2.75" :stroke-linecap "round" :stroke-linejoin "round"}])
+      [:line {:id "kwjp100-hover-line"
+              :x1 (fmt-coord default-x) :y1 (fmt-coord default-y)
+              :x2 (fmt-coord default-x) :y2 "266.0"
+              :stroke "#9b2226" :stroke-width "1.2" :stroke-dasharray "3 3" :opacity "0.7"}]
+      (for [{:keys [rank actual-rank label formatted coverage]} milestones
+            :let [[mx my] (kwjp100-point-coords {:rank actual-rank :coverage coverage} effective-max)
+                  label-y (max 38.0 (- my 32.0))
+                  anchor (cond
+                           (<= actual-rank 160) "start"
+                           (>= actual-rank 820) "end"
+                           :else "middle")
+                  label-x (cond
+                            (<= actual-rank 160) (+ mx 8.0)
+                            (>= actual-rank 820) (- mx 8.0)
+                            :else mx)]]
+        [:g {:data-coverage-milestone-marker (str rank)}
+         [:line {:x1 (fmt-coord mx) :y1 (fmt-coord my)
+                 :x2 (fmt-coord mx) :y2 (fmt-coord (+ label-y 6.0))
+                 :stroke "#9b2226" :stroke-width "1" :opacity "0.45"}]
+         [:circle {:cx (fmt-coord mx) :cy (fmt-coord my) :r "4.5"
+                   :fill "#ffffff" :stroke "#9b2226" :stroke-width "2.2"}]
+         [:text {:x (fmt-coord label-x) :y (fmt-coord (- label-y 1.0))
+                 :text-anchor anchor
+                 :font-size "11.5" :font-weight "700" :fill "#6e1518"}
+          (str label ": " formatted)]])
+      [:circle {:id "kwjp100-hover-dot"
+                :cx (fmt-coord default-x) :cy (fmt-coord default-y) :r "5.5"
+                :fill "#9b2226" :stroke "#ffffff" :stroke-width "2"}]]
+     [:div.landing-chart-controls
+      [:div.landing-chart-slider-row
+       [:label.landing-chart-slider-label {:for "kwjp100-rank-slider"} "Inspect rank:"]
+       [:input#kwjp100-rank-slider.landing-chart-slider
+        {:type "range"
+         :min "1"
+         :max (str effective-max)
+         :value (str default-rank)
+         :aria-label (str "Inspect cumulative Polish corpus coverage by frequency rank from 1 to " (fmt-rank effective-max))}]]
+      [:p#kwjp100-chart-readout.landing-chart-readout {:aria-live "polite"}
+       (str "Rank #" (fmt-rank default-rank)
+            (when default-lemma (str " (" default-lemma ")"))
+            ": top " (fmt-rank default-rank)
+            (if (= 1 default-rank) " lemma accounts" " lemmas account")
+            " for " default-cov " of running everyday Polish words.")]]
+     (when (seq milestones)
+       [:div#landing-coverage-milestones.landing-milestone-grid {:role "group" :aria-label "Key corpus coverage milestones"}
+        (for [{:keys [rank actual-rank label context formatted]} milestones]
+          [:button.landing-milestone-card
+           {:type "button"
+            :data-coverage-milestone-btn (str actual-rank)
+            :data-milestone-rank (str rank)
+            :data-milestone-coverage formatted
+            :aria-pressed (if (= actual-rank default-rank) "true" "false")}
+           [:span.landing-milestone-label (str label " lemmas")]
+           [:span.landing-milestone-value formatted]
+           [:span.landing-milestone-desc context]])])]))
+
+(defn- conceptual-forgetting-curve-diagram []
+  [:figure#forgetting-curve-diagram.landing-concept-figure
+   {:data-conceptual-diagram "forgetting-curve"}
+   [:div.landing-concept-head
+    [:span.landing-concept-badge "Conceptual illustration"]
+    [:span {:style "font-size: 0.78rem; color: #5a606c;"} "Not measured data"]]
+   [:svg#forgetting-curve-svg.landing-concept-svg
+    {:viewBox "0 0 540 205"
+     :role "img"
+     :aria-labelledby "forgetting-curve-title forgetting-curve-desc"}
+    [:title {:id "forgetting-curve-title"}
+     "Conceptual forgetting curve comparing natural memory decay against spaced repetition reviews"]
+    [:desc {:id "forgetting-curve-desc"}
+     "A simple conceptual sketch showing that without review, memory fades steeply over time, whereas timely spaced-repetition reviews reset recall and make each subsequent forgetting slope flatter over widening intervals."]
+    [:line {:x1 "46" :y1 "24" :x2 "46" :y2 "162" :stroke "#c8c3b6" :stroke-width "1.1"}]
+    [:line {:x1 "46" :y1 "162" :x2 "518" :y2 "162" :stroke "#c8c3b6" :stroke-width "1.1"}]
+    [:text {:x "40" :y "34" :text-anchor "end" :font-size "10.5" :fill "#5a606c"} "High"]
+    [:text {:x "40" :y "160" :text-anchor "end" :font-size "10.5" :fill "#5a606c"} "Low"]
+    [:text {:x "14" :y "98" :text-anchor "middle" :font-size "10.5" :font-weight "600" :fill "#5a606c"
+            :transform "rotate(-90 14 98)"}
+     "Recall"]
+    [:line {:x1 "132" :y1 "34" :x2 "132" :y2 "162" :stroke "#d7d2c5" :stroke-width "1" :stroke-dasharray "3 3"}]
+    [:line {:x1 "266" :y1 "32" :x2 "266" :y2 "162" :stroke "#d7d2c5" :stroke-width "1" :stroke-dasharray "3 3"}]
+    [:line {:x1 "434" :y1 "30" :x2 "434" :y2 "162" :stroke "#d7d2c5" :stroke-width "1" :stroke-dasharray "3 3"}]
+    [:text {:x "52" :y "178" :text-anchor "start" :font-size "10.5" :fill "#5a606c"} "Day 1"]
+    [:text {:x "132" :y "178" :text-anchor "middle" :font-size "10.5" :fill "#5a606c"} "Review 1"]
+    [:text {:x "266" :y "178" :text-anchor "middle" :font-size "10.5" :fill "#5a606c"} "Review 2"]
+    [:text {:x "434" :y "178" :text-anchor "middle" :font-size "10.5" :fill "#5a606c"} "Review 3"]
+    [:text {:x "518" :y "178" :text-anchor "end" :font-size "10.5" :fill "#5a606c"} "Time →"]
+    [:path {:d "M 52 38 C 82 96, 114 126, 162 141 C 236 154, 354 157, 506 159"
+            :fill "none" :stroke "#8b919d" :stroke-width "2" :stroke-dasharray "5 4"}]
+    [:path {:d "M 52 38 C 76 58, 102 70, 132 78 L 132 38 C 174 53, 218 63, 266 70 L 266 36 C 322 47, 376 55, 434 61 L 434 34 C 464 39, 486 43, 506 47"
+            :fill "none" :stroke "#9b2226" :stroke-width "2.2" :stroke-linecap "round" :stroke-linejoin "round" :opacity "0.9"}]
+    [:circle {:cx "132" :cy "38" :r "3.2" :fill "#9b2226"}]
+    [:circle {:cx "266" :cy "36" :r "3.2" :fill "#9b2226"}]
+    [:circle {:cx "434" :cy "34" :r "3.2" :fill "#9b2226"}]
+    [:g {:transform "translate(230, 190)"}
+     [:line {:x1 "0" :y1 "4" :x2 "18" :y2 "4" :stroke "#9b2226" :stroke-width "2.2"}]
+     [:text {:x "24" :y "8" :font-size "10.5" :fill "#1d1f23"} "With spaced repetition"]
+     [:line {:x1 "152" :y1 "4" :x2 "170" :y2 "4" :stroke "#8b919d" :stroke-width "2" :stroke-dasharray "5 4"}]
+     [:text {:x "176" :y "8" :font-size "10.5" :fill "#5a606c"} "Without review"]]]
+   [:figcaption.landing-concept-caption
+    "A conceptual sketch of the forgetting curve: memory fades when a word goes unseen, while timely spaced reviews tell your mind to hold onto it for longer stretches."]])
+
+(defn landing-page
+  "Render the public landing page at / for signed-out learners."
+  [{:keys [coverage auth-claims]}]
+  (let [milestones (:milestones coverage)
+        top-100 (some #(when (= 100 (:rank %)) (:formatted %)) milestones)
+        top-1000 (some #(when (= 1000 (:rank %)) (:formatted %)) milestones)]
+    [:main#app.lemma-shell.landing-shell {:data-page "landing"}
+     [:style page-css]
+     (landing-charts-loader)
+     (inflection-guide-loader)
+     (glossary-loader)
+     (glossary-data-node)
+     (top-nav-bar {:active :landing :auth-claims auth-claims})
+     [:section#landing-hero.landing-hero {:aria-labelledby "landing-hero-heading"}
+      [:p.landing-eyebrow "Everyday Polish, built steadily"]
+      [:h1#landing-hero-heading "Build a foundation for efficient, rapid Polish learning."]
+      [:p.landing-hero-lead
+       "A calm daily practice combining the highest-frequency Polish "
+       (glossary-term "lemma" "lemmas")
+       " with "
+       (glossary-term "fsrs-6" "spaced repetition")
+       "—so you focus first on the words you will meet everywhere in real Polish."]
+      [:div.landing-cta-row
+       [:a#landing-hero-start-cta.landing-cta-primary
+        {:href (ui/href :lemma/study-page {})}
+        "Try Study Preview"]
+       [:a#landing-hero-sign-in-cta.landing-cta-secondary
+        {:href "/auth/sign-in"}
+        "Sign in"]]
+      [:p.landing-cta-note
+       "Start studying immediately with no account required. If you sign in later, your local preview progress carries over conservatively into your Study Stream."]
+      [:div#landing-reference-links.landing-ref-strip {:aria-label "Public Polish learning references"}
+       [:span "Explore public references:"]
+       [:a.landing-ref-link {:href (ui/href :lemma/catalogue-page {}) :data-landing-ref "reference"}
+        "Polish Lemma Reference"]
+       [:span {:aria-hidden "true"} "·"]
+       [:a.landing-ref-link {:href (ui/href :lemma/inflection-guide-page {}) :data-landing-ref "inflections"}
+        "Inflection Guide"]
+       [:span {:aria-hidden "true"} "·"]
+       [:a.landing-ref-link {:href (ui/href :lemma/glossary-page {}) :data-landing-ref "glossary"}
+        "Learner Glossary"]]]
+
+     [:section#landing-coverage-section.landing-section {:aria-labelledby "landing-coverage-heading"}
+      [:p.landing-section-kicker "1 · High-frequency vocabulary"]
+      [:h2#landing-coverage-heading "Start with the words that matter most"]
+      [:p.landing-prose
+       "Real Polish is heavily concentrated in a relatively small core of everyday words. Studying in ascending "
+       (glossary-term "frequency-rank" "frequency rank")
+       " order gives you rapid gains in "
+       (glossary-term "corpus-coverage" "corpus coverage")
+       "—the share of running Polish words you can recognize when reading and listening."
+       (when (and top-100 top-1000)
+         (str " In the everyday Polish mix behind this catalogue, just the top 100 lemmas account for "
+              top-100
+              " of running words, and the top 1,000 reach "
+              top-1000
+              "."))]
+      [:p.landing-prose
+       "Each entry groups a word's inflected "
+       (glossary-term "surface-form" "surface forms")
+       " under one "
+       (glossary-term "lemma" "lemma")
+       ", with plain-English meanings, example sentences, grammar essentials, and audio—so your daily practice focuses on real usage rather than isolated word lists."]
+      (kwjp100-coverage-chart coverage)
+      [:p#landing-kwjp100-attribution.landing-attribution
+       "Cumulative "
+       (glossary-term "corpus-coverage" "corpus coverage")
+       " for ranks 1–" (fmt-rank (:max-rank coverage))
+       " is computed from the "
+       [:em "fikcja"]
+       "-up-weighted "
+       [:a {:href "https://kwjp.pl" :target "_blank" :rel "noopener noreferrer"} "KWJP100"]
+       " balanced Corpus of Contemporary Polish (2011–2020, IPI PAN), licensed under "
+       [:a {:href "https://creativecommons.org/licenses/by/4.0/" :target "_blank" :rel "noopener noreferrer"} "CC-BY 4.0"]
+       "."]]
+
+     [:section#landing-method-section.landing-section {:aria-labelledby "landing-method-heading"}
+      [:p.landing-section-kicker "2 · How memory works"]
+      [:h2#landing-method-heading "Daily practice built around how memory works"]
+      [:div.landing-method-layout
+       [:div
+        [:p.landing-prose
+         "Consistent daily practice with high-frequency vocabulary and "
+         (glossary-term "fsrs-6" "spaced repetition")
+         "—one of the best-proven methods for fact learning—creates a reliable, time-efficient foundation for rapid Polish progress. Instead of cramming in long bursts, a realistic "
+         (glossary-term "daily-new-limit" "daily new-card limit")
+         " keeps reviews manageable every day."]
+        [:p.landing-prose
+         "Your mind is designed to let go of things it rarely encounters—a pattern known as the "
+         [:strong "forgetting curve"]
+         ". When you meet a Polish word again right before it fades, that repeated exposure acts as a clear cue telling your mind this is something you want to remember. Over time, each successful recall makes the memory sturdier and stretches the gap until your next review."]
+        [:p.landing-prose
+         "This app schedules every "
+         (glossary-term "study-card" "Study Card")
+         " with "
+         (glossary-term "fsrs-6" "FSRS-6")
+         ", adapting intervals to how well you actually recall each word."]]
+       (conceptual-forgetting-curve-diagram)]]
+
+     [:section#landing-real-world-section.landing-section {:aria-labelledby "landing-real-world-heading"}
+      [:p.landing-section-kicker "3 · Beyond daily flashcards"]
+      [:h2#landing-real-world-heading "A foundation for the rest of your Polish"]
+      [:p.landing-prose
+       "Daily vocabulary practice is a strong foundation, not the whole journey. Remembering high-frequency "
+       (glossary-term "lemma" "lemmas")
+       " makes real Polish far less intimidating—and it pays off fastest when you pair it with live, natural language outside the app."]
+      [:div.landing-pillars-grid
+       [:article.landing-pillar-card
+        [:h3 "Real Polish matched to your current stage"]
+        [:p
+         "Spend regular time with real Polish you can mostly follow—graded readers, learner podcasts, short videos, everyday articles, and natural listening or reading. Seeing familiar "
+         (glossary-term "lemma" "lemmas")
+         " and "
+         (glossary-term "surface-form" "surface forms")
+         " in real sentences turns vocabulary recognition into intuitive comprehension."]]
+       [:article.landing-pillar-card
+        [:h3 "Face-to-face or group classes"]
+        [:p
+         "Consider combining self-study with a face-to-face or group Polish class. A good class adds steady motivation, authentic real-language exposure, live speaking practice, and direct insights from a teacher who can answer questions and guide your habits."]]]]
+
+     [:section#landing-bottom-cta.landing-bottom-cta {:aria-labelledby "landing-bottom-cta-heading"}
+      [:h2#landing-bottom-cta-heading "Ready to try a few Polish cards?"]
+      [:p
+       "Jump straight into the interactive Study Preview with no sign-up required, or sign in to keep your daily Study Stream synced across devices."]
+      [:div.landing-cta-row
+       [:a#landing-bottom-start-cta.landing-cta-primary
+        {:href (ui/href :lemma/study-page {})}
+        "Try Study Preview"]
+       [:a#landing-bottom-sign-in-cta.landing-cta-secondary
+        {:href "/auth/sign-in"}
+        "Sign in"]
+       [:a.landing-ref-link {:href (ui/href :lemma/catalogue-page {})} "Browse Lemma Reference"]
+       [:a.landing-ref-link {:href (ui/href :lemma/inflection-guide-page {})} "Inflection Guide"]
+       [:a.landing-ref-link {:href (ui/href :lemma/glossary-page {})} "Learner Glossary"]]]
+
+     (inflection-guide-modal)
+     (learner-glossary-modal)
+     (page-footer)]))

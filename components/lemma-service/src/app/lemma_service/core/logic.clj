@@ -3640,3 +3640,121 @@
                                   :tags #{[:user user-id]}
                                   :predicate-fn cas-predicate})
       base)))
+
+;; --- Public Landing Page KWJP100 Coverage Curve ---
+
+(def landing-coverage-max-rank
+  "Maximum frequency rank plotted on the public landing page KWJP100 coverage curve."
+  1000)
+
+(def ^:private landing-coverage-resource
+  "Classpath resource carrying the regenerated KWJP100 top-1,000 catalogue."
+  "lemma-service/top_1000_catalogue.edn")
+
+(def ^:private landing-milestone-specs
+  "Canonical frequency-rank milestones highlighted on the public landing page."
+  [{:rank 100
+    :label "Top 100"
+    :context "Over two in five running words"}
+   {:rank 500
+    :label "Top 500"
+    :context "Nearly three in five running words"}
+   {:rank 1000
+    :label "Top 1,000"
+    :context "Roughly two-thirds of everyday Polish"}])
+
+(def ^:private landing-axis-ranks
+  "Notable x-axis ranks always preserved in the sampled coverage curve."
+  #{1 10 25 50 100 250 500 750 1000})
+
+(def ^:private kwjp100-reference-points-delay
+  (delay
+    (when-let [url (io/resource landing-coverage-resource)]
+      (->> (edn/read-string (slurp url))
+           (keep (fn [{:keys [rank lemma cumulative-coverage]}]
+                   (when (and (int? rank)
+                              (<= 1 rank landing-coverage-max-rank)
+                              (number? cumulative-coverage))
+                     {:rank rank
+                      :lemma lemma
+                      :coverage (double cumulative-coverage)})))
+           (sort-by :rank)
+           vec))))
+
+(defn- sample-landing-curve-points
+  "Downsample up to 1,000 rank-coverage points into a crisp, faithful SVG curve while keeping steep early ranks and milestones exact."
+  [points required-ranks]
+  (let [n (count points)]
+    (if (<= n 150)
+      (vec points)
+      (let [first-rank (:rank (first points))
+            last-rank (:rank (peek points))
+            keep-ranks (set/union #{first-rank last-rank}
+                                  landing-axis-ranks
+                                  required-ranks)]
+        (into []
+              (filter (fn [{:keys [rank]}]
+                        (or (contains? keep-ranks rank)
+                            (<= rank 50)
+                            (and (<= rank 200) (zero? (mod rank 2)))
+                            (zero? (mod rank 5)))))
+              points)))))
+
+(defn build-landing-coverage-data
+  "Derive the 1..1,000 KWJP100 cumulative corpus coverage curve and key rank milestones for the public landing page."
+  ([active-profiles]
+   (build-landing-coverage-data active-profiles {}))
+  ([active-profiles {:keys [max-rank]}]
+   (let [effective-max-rank (max 1 (min landing-coverage-max-rank (or max-rank landing-coverage-max-rank)))
+         live-points (->> active-profiles
+                          (keep (fn [{:keys [rank lemma cumulative-coverage]}]
+                                  (when (and (int? rank)
+                                             (<= 1 rank effective-max-rank)
+                                             (number? cumulative-coverage))
+                                    {:rank rank
+                                     :lemma lemma
+                                     :coverage (double cumulative-coverage)})))
+                          (sort-by :rank)
+                          vec)
+         [source raw-points] (if (seq live-points)
+                               [:live-catalogue live-points]
+                               [:kwjp100-reference
+                                (filterv #(<= (:rank %) effective-max-rank)
+                                         (or @kwjp100-reference-points-delay []))])
+         highest-rank (if (seq raw-points) (:rank (peek raw-points)) effective-max-rank)
+         milestones (into []
+                          (keep (fn [{:keys [rank label context]}]
+                                  (when (<= rank highest-rank)
+                                    (when-let [pt (last (filter #(<= (:rank %) rank) raw-points))]
+                                      {:rank rank
+                                       :actual-rank (:rank pt)
+                                       :label label
+                                       :context context
+                                       :lemma (:lemma pt)
+                                       :coverage (:coverage pt)
+                                       :formatted (format-cumulative-coverage (:coverage pt))}))))
+                          landing-milestone-specs)
+         curve-points (sample-landing-curve-points raw-points (into #{} (map :actual-rank) milestones))
+         chart-payload {:maxRank highest-rank
+                        :points (mapv (fn [{:keys [rank lemma coverage]}]
+                                        {:rank rank
+                                         :lemma lemma
+                                         :coverage coverage
+                                         :formatted (format-cumulative-coverage coverage)})
+                                      curve-points)
+                        :milestones (mapv (fn [{:keys [rank actual-rank label lemma coverage formatted]}]
+                                            {:rank rank
+                                             :actualRank actual-rank
+                                             :label label
+                                             :lemma lemma
+                                             :coverage coverage
+                                             :formatted formatted})
+                                          milestones)}]
+     {:source source
+      :max-rank highest-rank
+      :point-count (count raw-points)
+      :milestones milestones
+      :curve-points curve-points
+      :first-point (first raw-points)
+      :last-point (peek raw-points)
+      :chart-json (encode-json chart-payload)})))

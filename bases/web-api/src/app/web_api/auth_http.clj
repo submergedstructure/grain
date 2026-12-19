@@ -36,10 +36,6 @@
          (if-let [session (users/redeem! ctx (get-in request [:query-params :jwt]))]
            (assoc-in (redirect "/") [:cookies "auth-token"] (cookie ctx session 86400))
            (page 400 users/invalid-link-page))) :route-name ::verify]
-      ["/" :get (fn [request]
-                  (if (:auth-claims request)
-                    (page 200 users/signed-in-page)
-                    (redirect "/auth/sign-in"))) :route-name ::home]
       ["/auth/logout" :post
        (fn [{:keys [auth-claims]}]
          (let [result (when auth-claims (users/logout! (assoc ctx :auth-claims auth-claims)))]

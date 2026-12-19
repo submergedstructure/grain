@@ -474,8 +474,9 @@ contract PolishLearnerGlossary {
         -- cards, Study settings, progress/forecast labels, and signed-out Study
         -- Preview), Lemma Reference (browse/search rows, helper copy, Lemma
         -- Profiles, surface-form labels, and cross-Lemma connection headings),
-        -- and the Inflection Guide (case names, gender subtypes, helper copy, and
-        -- stem/conjugation headings), as well as to unambiguous linguistic and
+        -- the Inflection Guide (case names, gender subtypes, helper copy, and
+        -- stem/conjugation headings), and naturally occurring terms on the public
+        -- landing page (/), as well as to unambiguous linguistic and
         -- study terms (including lemma/lemmas, surface form/surface forms, core
         -- sense/core senses, extended sense/extended senses, frequency rank, and
         -- corpus coverage) inside grammar, Inflection Note, pitfall, surface-form,
@@ -618,8 +619,89 @@ surface LearnerGlossary {
         -- Glossary from top-level navigation or direct shareable entry URLs,
         -- filter by category, follow cross-links to related Glossary Entries and
         -- Inflection Guide sections, and open any Glossary Entry in a
-        -- context-preserving overlay from Study, Study Preview, Lemma Reference,
-        -- Lemma Profiles, and the Inflection Guide without signing in.
+        -- context-preserving overlay from the public landing page (/), Study,
+        -- Study Preview, Lemma Reference, Lemma Profiles, and the Inflection Guide
+        -- without signing in.
+}
+
+-- Public landing page
+
+contract PublicLandingPage {
+    @invariant SignedOutLandingExperience
+        -- Signed-out Learners visiting the root URL (/) see a dedicated public
+        -- landing page rather than a sign-in wall or temporary redirect. The page
+        -- opens with a focused hero explaining how daily practice builds a
+        -- foundation for efficient and rapid Polish learning, pairing a clear
+        -- primary call-to-action straight into the interactive signed-out Study
+        -- Preview (/study), a secondary Sign In call-to-action (/auth/sign-in,
+        -- returning signed-in Learners to Study so local preview progress migrates
+        -- conservatively), navigation links to the public Polish Lemma Reference,
+        -- Inflection Guide, and Learner Glossary, and a repeat primary CTA at the
+        -- bottom of the page.
+
+    @invariant Kwjp100CoverageGraph
+        -- Below the hero, the first narrative section explains why learning
+        -- high-frequency Polish Lemmas first unlocks everyday Polish quickly and
+        -- renders a cumulative corpus coverage graph across ranks 1..1,000 derived
+        -- from the fikcja-up-weighted KWJP100 cumulative coverage dataset (never
+        -- plotting ranks beyond 1,000), highlighting concrete rank milestones
+        -- (Top 100, Top 500, and Top 1,000 Lemmas) with accessible labels,
+        -- responsive layout, reduced-motion respect, and subtle CC-BY 4.0 source
+        -- attribution for KWJP100 (Corpus of Contemporary Polish, 2011-2020,
+        -- IPI PAN).
+
+    @invariant DailyPracticeAndConceptualForgettingCurve
+        -- The second narrative section explains how a consistent daily habit with
+        -- high-frequency vocabulary and spaced repetition — framed plainly as one
+        -- of the best-proven methods for fact learning — builds an efficient,
+        -- rapid foundation, pairing a self-contained intuitive explanation of the
+        -- forgetting curve (the mind naturally lets go of things it rarely
+        -- encounters, and repeated exposure cues what to remember) with a simple,
+        -- clearly labelled conceptual forgetting-curve diagram contrasting natural
+        -- decay against spaced-repetition review intervals that stays visually
+        -- subordinate to the real KWJP100 data graph.
+
+    @invariant ComplementaryRealWorldPolish
+        -- The third narrative section provides honest, principle-based guidance
+        -- that daily vocabulary practice is a foundation rather than the entire
+        -- journey, recommending complementary exposure to real Polish content
+        -- matched to the Learner's current stage (such as graded reading,
+        -- podcasts, videos, and everyday listening or reading) and face-to-face or
+        -- group classes (for motivation, real-language exposure, and teacher
+        -- insights) without linking to specific third-party courses, schools, apps,
+        -- podcasts, or books.
+
+    @invariant LandingInContextGlossaryLookup
+        -- Existing curated Learner Glossary terms appearing naturally on / (such
+        -- as Lemma, Corpus Coverage, Frequency Rank, Surface Form, and Spaced
+        -- Repetition / FSRS-6) expose subtle keyboard- and touch-accessible
+        -- in-context Learner Glossary overlay triggers without leaving / and
+        -- without adding new Glossary Entries.
+
+    @invariant SignedInZeroFrictionRouting
+        -- Visiting / while already signed in automatically routes the Learner
+        -- straight to their active Study Stream (/study) without showing the
+        -- landing page.
+}
+
+surface LearnerLandingPage {
+    facing learner: Learner
+    exposes:
+        for profile in LemmaProfiles where profile.active:
+            profile.rank
+            profile.lemma
+            profile.cumulative_coverage
+    @guarantee PublicLandingAndSignedInRedirect
+        -- Signed-out Learners visiting the root URL (/) see the public landing
+        -- page with immediate Study Preview and Sign In calls to action, links to
+        -- the public Polish Lemma Reference, Inflection Guide, and Learner
+        -- Glossary, the 1..1,000 KWJP100 cumulative corpus coverage graph with
+        -- milestone highlights and subtle CC-BY 4.0 attribution, the daily-practice
+        -- spaced-repetition and conceptual forgetting-curve section, honest
+        -- complementary real-world Polish guidance, subtle in-context Learner
+        -- Glossary overlay triggers, and a repeat bottom CTA. Signed-in Learners
+        -- visiting / route automatically to their active Study Stream without
+        -- seeing the landing page.
 }
 
 -- Polish lemma spaced repetition study

@@ -230,6 +230,11 @@
    [:category {:optional true} [:maybe :string]]
    [:q {:optional true} [:maybe :string]]])
 
+(def landing-page-query
+  "Inputs for the public landing page and 1..1,000 KWJP100 cumulative corpus coverage curve query."
+  [:map
+   [:max-rank {:optional true} [:int {:min 1 :max 1000}]]])
+
 ;; --- Polish Lemma Spaced Repetition Schemas ---
 
 (def study-direction
@@ -593,6 +598,8 @@
    :lemma/glossary-category glossary-category
    :lemma/glossary glossary-query
    :lemma/glossary-page glossary-query
+   :lemma/landing landing-page-query
+   :lemma/landing-page landing-page-query
    :lemma/study-direction study-direction
    :lemma/recall-direction-mode recall-direction-mode
    :lemma/timezone-id timezone-id

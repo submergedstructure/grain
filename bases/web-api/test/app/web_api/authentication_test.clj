@@ -25,6 +25,7 @@
     (let [response (.send client (.build builder) (HttpResponse$BodyHandlers/ofString))]
       {:status (.statusCode response)
        :body (.body response)
+       :location (.orElse (.firstValue (.headers response) "location") "")
        :cookie (.orElse (.firstValue (.headers response) "set-cookie") "")})))
 
 (deftest magic-link-only-sign-in
@@ -61,9 +62,13 @@
                     cookie (first (str/split (:cookie success "") #";"))]
                 (is (= [303 400] (sort (map :status attempts))))
                 (is (str/includes? (str/lower-case (:cookie success "")) "httponly"))
-                (is (= 200 (:status (request "/" nil cookie))))
+                (let [signed-in-home (request "/" nil cookie)]
+                  (is (= 302 (:status signed-in-home)))
+                  (is (= "/study" (:location signed-in-home))))
                 (is (= 303 (:status (request "/auth/logout" "" cookie))))
-                (is (= 303 (:status (request "/" nil cookie)))))))
+                (let [signed-out-home (request "/" nil cookie)]
+                  (is (= 200 (:status signed-out-home)))
+                  (is (= "" (:location signed-out-home)))))))
           (users/provision! ctx "inactive@example.org")
           (request "/auth/magic-link" "email-address=inactive%40example.org" nil)
           (let [message (.poll mail 25 TimeUnit/SECONDS)]

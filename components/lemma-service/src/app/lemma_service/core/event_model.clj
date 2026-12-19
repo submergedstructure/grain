@@ -222,6 +222,16 @@
      :schema s/glossary-query
      :reads #{}}
 
+    :lemma/landing
+    {:description "Return the 1..1,000 KWJP100 cumulative corpus coverage curve and milestone highlights for the public landing page."
+     :schema s/landing-page-query
+     :reads #{:lemma/profiles}}
+
+    :lemma/landing-page
+    {:description "Render the public landing page at / for signed-out visitors (with the 1..1,000 KWJP100 coverage graph, learning method, conceptual forgetting curve, and in-context glossary triggers) while gating signed-in learners straight to /study."
+     :schema s/landing-page-query
+     :reads #{:lemma/profiles}}
+
     :lemma/study-queue
     {:description "Prioritized FSRS-6 Study Queue, calendar-day Study Stream, caught-up milestones, daily pacing, study-ahead status, progress breakdown, rolling milestone forecast, Known Lemmas, Personal Notes, and Learner settings for the signed-in account."
      :schema s/study-queue-query
@@ -265,6 +275,14 @@
      :grain/allium [{:spec "app.allium"
                      :kind :surface
                      :name "LearnerGlossary"}]}
+
+    :lemma/landing-screen
+    {:description "Public landing page at / featuring the 1..1,000 KWJP100 cumulative corpus coverage graph, daily-practice spaced-repetition method with conceptual forgetting-curve diagram, complementary real-world Polish guidance, in-context Learner Glossary lookup, and zero-friction redirect to Study for signed-in learners."
+     :queries #{:lemma/landing-page}
+     :commands #{}
+     :grain/allium [{:spec "app.allium"
+                     :kind :surface
+                     :name "LearnerLandingPage"}]}
 
     :lemma/study-screen
     {:description "Catalogue-backed Polish Lemma FSRS-6 scrollable Study Stream screen with varied card entrance transitions, chronological locked scroll-back history, non-spoiling jump-to-current popover, reachable top controls, interactive signed-out preview, conservative sign-in migration, daily pacing, explicit study-ahead batches, above-stream rolling milestone forecast, configurable recall directions, Pronunciation Clips, Known Lemma controls, private Personal Notes, and direct Lemma Profile links."
@@ -311,6 +329,11 @@
     {:description "Learners browse and search the public four-category Learner Glossary directly or via shareable per-entry links."
      :steps [{:from nil :to [:query :lemma/glossary-page]}
              {:from [:query :lemma/glossary-page] :to [:screen :lemma/glossary-screen]}]}
+
+    :lemma/landing-entry
+    {:description "Signed-out visitors explore the 1..1,000 KWJP100 cumulative corpus coverage graph and learning method at / before jumping into Study Preview or Sign In, while signed-in learners route automatically to Study."
+     :steps [{:from [:read-model :lemma/profiles] :to [:query :lemma/landing-page]}
+             {:from [:query :lemma/landing-page] :to [:screen :lemma/landing-screen]}]}
 
     :lemma/study-lifecycle
     {:description "Learners preview Study locally when signed out, conservatively migrate preview progress on sign-in, and review directional Study Cards, pace daily new cards and study-ahead batches, mark or restore Known Lemmas, edit private Personal Notes, and update FSRS-6 and recall direction settings, projecting into the live Study and Reference screens."
