@@ -45,6 +45,7 @@
 (def validate-catalogue-entries logic/validate-catalogue-entries)
 (def fold-polish logic/fold-polish)
 (def lemma->slug logic/lemma->slug)
+(def format-cumulative-coverage logic/format-cumulative-coverage)
 (def pronunciation-clip-available? logic/pronunciation-clip-available?)
 (def pronunciation-clip-path logic/pronunciation-clip-path)
 (def recognition-prompt logic/recognition-prompt)

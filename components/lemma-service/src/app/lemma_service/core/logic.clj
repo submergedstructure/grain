@@ -273,6 +273,18 @@
        distinct
        (str/join " ")))
 
+(defn- clean-surface-form
+  "Normalize a Surface Form map, preserving optional :frequency only when non-nil."
+  [{:keys [form frequency label]}]
+  (cond-> {:form form :label label}
+    (some? frequency) (assoc :frequency frequency)))
+
+(defn format-cumulative-coverage
+  "Format an optional cumulative corpus coverage percentage to 1 decimal place (e.g. \"42.4%\")."
+  [coverage]
+  (when (number? coverage)
+    (String/format Locale/ROOT "%.1f%%" (object-array [(double coverage)]))))
+
 (defn profile-state
   "Pure keyed read-model reducer folding lemma publication and retirement events."
   [state event]
@@ -288,11 +300,12 @@
                          :senses (vec (:senses event))
                          :extended-senses extended-senses
                          :grammar (:grammar event)
-                         :surface-forms (vec (:surface-forms event))
+                         :surface-forms (mapv clean-surface-form (:surface-forms event))
                          :connections connections
                          :active true
                          :folded-lemma (fold-polish (:lemma event))
                          :search-text (build-search-text event)}
+                  (some? (:cumulative-coverage event)) (assoc :cumulative-coverage (double (:cumulative-coverage event)))
                   (some? (:pitfall event)) (assoc :pitfall (:pitfall event)))]
        base)
 
@@ -303,7 +316,9 @@
 (defn clean-profile-payload
   "Strip command envelope keys and normalize optional collections for event emission."
   [command]
-  (cond-> (select-keys command [:slug :lemma :rank :summary :senses :grammar :surface-forms])
+  (cond-> (-> (select-keys command [:slug :lemma :rank :summary :senses :grammar])
+              (assoc :surface-forms (mapv clean-surface-form (:surface-forms command))))
+    (some? (:cumulative-coverage command)) (assoc :cumulative-coverage (double (:cumulative-coverage command)))
     (some? (:pitfall command)) (assoc :pitfall (:pitfall command))
     (contains? command :extended-senses) (assoc :extended-senses (vec (or (:extended-senses command) [])))
     (contains? command :connections) (assoc :connections (vec (or (:connections command) [])))))
@@ -1532,6 +1547,24 @@
                 :reason "Inherently reflexive verb Core Senses must include 'się' inside marked target Lemma spans."}])))]
     (vec (concat core-errors ext-errors reflexive-core-missing-sie))))
 
+(defn- coverage-monotonicity-errors
+  "Verify that any :cumulative-coverage values across entries ordered by ascending :rank are non-decreasing."
+  [entries]
+  (let [with-cov (->> entries
+                      (filter #(and (number? (:rank %)) (number? (:cumulative-coverage %))))
+                      (sort-by (juxt :rank :slug)))]
+    (vec
+     (keep (fn [[a b]]
+             (when (< (double (:cumulative-coverage b)) (double (:cumulative-coverage a)))
+               {:slug (:slug b)
+                :rank (:rank b)
+                :cumulative-coverage (:cumulative-coverage b)
+                :previous-slug (:slug a)
+                :previous-rank (:rank a)
+                :previous-cumulative-coverage (:cumulative-coverage a)
+                :reason "Cumulative corpus coverage must be monotonically non-decreasing across ascending ranks."}))
+           (partition 2 1 with-cov)))))
+
 (defn validate-catalogue-entries
   "Validate a batch of Lemma Profile maps before Operator import, returning {:valid? bool :errors [...]}."
   [entries]
@@ -1561,7 +1594,8 @@
         self-links (vec (mapcat self-referential-connections entries))
         inflection-errors (vec (mapcat inflection-validation-errors entries))
         example-errors (vec (mapcat example-sentence-validation-errors entries))
-        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links inflection-errors example-errors))]
+        coverage-errors (coverage-monotonicity-errors entries)
+        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links inflection-errors example-errors coverage-errors))]
     {:valid? (empty? errors)
      :count (count entries)
      :errors errors}))
@@ -2431,81 +2465,94 @@
        :paused? true
        :pace-label "Paused — daily new limit is 0 with no recent pace"})))
 
+(defn- milestone-cumulative-coverage
+  "Return the cumulative corpus coverage percentage of the highest-ranked active profile within max-rank, or nil."
+  [active-profiles max-rank]
+  (let [eligible (cond->> (filter #(number? (:cumulative-coverage %)) active-profiles)
+                   max-rank (filter #(<= (:rank %) max-rank)))]
+    (when (seq eligible)
+      (double (:cumulative-coverage (apply max-key :rank eligible))))))
+
 (defn compute-milestone-forecast
-  "Compute completion ETAs for upcoming rank milestones (Top 100, Top 500, Top 1,000, and overall active catalogue)."
-  [studyable-profiles schedules-by-key directions pace-info new-remaining-today at-ms ^ZoneId zone]
-  (let [today (local-date-for at-ms zone)
-        pace (double (:effective-pace pace-info))
-        paused? (:paused? pace-info)]
-    (mapv (fn [{:keys [id label max-rank]}]
-            (let [matching (if max-rank
-                             (filter #(<= (:rank %) max-rank) studyable-profiles)
-                             studyable-profiles)
-                  total-lemmas (count matching)
-                  total-cards (* total-lemmas (count directions))
-                  remaining-cards (reduce
-                                   (fn [acc {:keys [slug]}]
-                                     (+ acc
-                                        (count (filter (fn [dir]
-                                                         (let [s (get schedules-by-key [slug dir])]
-                                                           (or (nil? s) (= :new (:state s)))))
-                                                       directions))))
-                                   0
-                                   matching)
-                  remaining-lemmas (count
-                                    (filter (fn [{:keys [slug]}]
-                                              (some (fn [dir]
-                                                      (let [s (get schedules-by-key [slug dir])]
-                                                        (or (nil? s) (= :new (:state s)))))
-                                                    directions))
-                                            matching))
-                  started-cards (- total-cards remaining-cards)]
-              (cond
-                (zero? remaining-cards)
-                {:id id
-                 :label label
-                 :max-rank max-rank
-                 :status :complete
-                 :total-lemmas total-lemmas
-                 :remaining-lemmas 0
-                 :total-cards total-cards
-                 :started-cards started-cards
-                 :remaining-new-cards 0
-                 :eta-days 0
-                 :eta-date (str today)}
+  "Compute completion ETAs and cumulative corpus coverage for upcoming rank milestones (Top 100, Top 500, Top 1,000, and overall active catalogue)."
+  ([studyable-profiles schedules-by-key directions pace-info new-remaining-today at-ms ^ZoneId zone]
+   (compute-milestone-forecast studyable-profiles studyable-profiles schedules-by-key directions pace-info new-remaining-today at-ms zone))
+  ([studyable-profiles active-profiles schedules-by-key directions pace-info new-remaining-today at-ms ^ZoneId zone]
+   (let [today (local-date-for at-ms zone)
+         pace (double (:effective-pace pace-info))
+         paused? (:paused? pace-info)]
+     (mapv (fn [{:keys [id label max-rank]}]
+             (let [matching (if max-rank
+                              (filter #(<= (:rank %) max-rank) studyable-profiles)
+                              studyable-profiles)
+                   coverage (milestone-cumulative-coverage active-profiles max-rank)
+                   total-lemmas (count matching)
+                   total-cards (* total-lemmas (count directions))
+                   remaining-cards (reduce
+                                    (fn [acc {:keys [slug]}]
+                                      (+ acc
+                                         (count (filter (fn [dir]
+                                                          (let [s (get schedules-by-key [slug dir])]
+                                                            (or (nil? s) (= :new (:state s)))))
+                                                        directions))))
+                                    0
+                                    matching)
+                   remaining-lemmas (count
+                                     (filter (fn [{:keys [slug]}]
+                                               (some (fn [dir]
+                                                       (let [s (get schedules-by-key [slug dir])]
+                                                         (or (nil? s) (= :new (:state s)))))
+                                                     directions))
+                                             matching))
+                   started-cards (- total-cards remaining-cards)
+                   base (cond
+                          (zero? remaining-cards)
+                          {:id id
+                           :label label
+                           :max-rank max-rank
+                           :status :complete
+                           :total-lemmas total-lemmas
+                           :remaining-lemmas 0
+                           :total-cards total-cards
+                           :started-cards started-cards
+                           :remaining-new-cards 0
+                           :eta-days 0
+                           :eta-date (str today)}
 
-                (or paused? (<= pace 0.0))
-                {:id id
-                 :label label
-                 :max-rank max-rank
-                 :status :paused
-                 :total-lemmas total-lemmas
-                 :remaining-lemmas remaining-lemmas
-                 :total-cards total-cards
-                 :started-cards started-cards
-                 :remaining-new-cards remaining-cards
-                 :eta-days nil
-                 :eta-date nil}
+                          (or paused? (<= pace 0.0))
+                          {:id id
+                           :label label
+                           :max-rank max-rank
+                           :status :paused
+                           :total-lemmas total-lemmas
+                           :remaining-lemmas remaining-lemmas
+                           :total-cards total-cards
+                           :started-cards started-cards
+                           :remaining-new-cards remaining-cards
+                           :eta-days nil
+                           :eta-date nil}
 
-                :else
-                (let [eta-days (long (Math/ceil (/ (double remaining-cards) pace)))
-                      extra-after-today (max 0 (- remaining-cards (long new-remaining-today)))
-                      days-ahead (if (zero? extra-after-today)
-                                   0
-                                   (long (Math/ceil (/ (double extra-after-today) pace))))
-                      eta-date (str (.plusDays today days-ahead))]
-                  {:id id
-                   :label label
-                   :max-rank max-rank
-                   :status :in-progress
-                   :total-lemmas total-lemmas
-                   :remaining-lemmas remaining-lemmas
-                   :total-cards total-cards
-                   :started-cards started-cards
-                   :remaining-new-cards remaining-cards
-                   :eta-days eta-days
-                   :eta-date eta-date}))))
-          forecast-rank-milestones)))
+                          :else
+                          (let [eta-days (long (Math/ceil (/ (double remaining-cards) pace)))
+                                extra-after-today (max 0 (- remaining-cards (long new-remaining-today)))
+                                days-ahead (if (zero? extra-after-today)
+                                             0
+                                             (long (Math/ceil (/ (double extra-after-today) pace))))
+                                eta-date (str (.plusDays today days-ahead))]
+                            {:id id
+                             :label label
+                             :max-rank max-rank
+                             :status :in-progress
+                             :total-lemmas total-lemmas
+                             :remaining-lemmas remaining-lemmas
+                             :total-cards total-cards
+                             :started-cards started-cards
+                             :remaining-new-cards remaining-cards
+                             :eta-days eta-days
+                             :eta-date eta-date}))]
+               (cond-> base
+                 (some? coverage) (assoc :cumulative-coverage coverage))))
+           forecast-rank-milestones))))
 
 (defn- enrich-study-card
   "Prepare the active Study Card with live-resolved connections, Pronunciation Clip metadata, Personal Note, and card key."
@@ -2665,7 +2712,7 @@
          breakdown (compute-progress-breakdown active-profiles schedules-by-key known-set recall-direction)
          pace-info (compute-rolling-pace schedules-by-key daily-new-limit at-ms zone)
          milestones (compute-milestone-forecast
-                     studyable-profiles schedules-by-key directions pace-info new-remaining-today at-ms zone)
+                     studyable-profiles active-profiles schedules-by-key directions pace-info new-remaining-today at-ms zone)
          known-lemmas (mapv (fn [profile]
                               (let [slug (:slug profile)
                                     pl-sched (get schedules-by-key [slug :pl-to-en])

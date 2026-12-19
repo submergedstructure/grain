@@ -74,6 +74,7 @@
    ".lemma-pill-muted { background: #f3f2ee; color: #5a606c; }"
    ".lemma-pill-link { background: #fdf2f2; color: #9b2226; }"
    ".lemma-rank { font-size: 0.8rem; font-weight: 600; color: #5a606c; font-variant-numeric: tabular-nums; }"
+   ".lemma-coverage-badge { font-size: 0.8rem; color: #5a606c; font-variant-numeric: tabular-nums; }"
    ".lemma-summary { margin: 0.25rem 0 0.45rem; font-size: 0.98rem; color: #1d1f23; }"
    ".lemma-cue { margin: 0.2rem 0 0.35rem; color: #5a606c; font-size: 0.92rem; }"
    ".lemma-forms-inline { margin: 0.35rem 0 0; color: #5a606c; font-size: 0.86rem; }"
@@ -328,6 +329,8 @@
    "@keyframes lemma-spin { to { transform: rotate(360deg); } }"
    ".lemma-infinite-status[hidden] { display: none; }"
    ".lemma-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.84rem; }"
+   ".lemma-footer a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }"
+   ".lemma-footer a:hover { color: var(--accent); }"
    ".app-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; "
    "padding-bottom: 0.9rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--border); }"
    ".app-nav-links { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
@@ -596,11 +599,18 @@
 
 (defn- page-footer []
   [:footer.lemma-footer
-   [:p "Original plain-English A1–B2 Polish learner explanations. "
+   [:p {:id "lemma-corpus-attribution"}
+    "Original plain-English A1–B2 Polish learner explanations. "
     (glossary-term "frequency-rank" "Frequency rankings")
-    " and top "
+    " and "
+    (glossary-term "corpus-coverage" "corpus coverage")
+    " are derived from the "
+    [:a {:href "https://kwjp.pl" :target "_blank" :rel "noopener noreferrer"} "KWJP100"]
+    " balanced Corpus of Contemporary Polish (2011–2020, IPI PAN), licensed under "
+    [:a {:href "https://creativecommons.org/licenses/by/4.0/" :target "_blank" :rel "noopener noreferrer"} "CC-BY 4.0"]
+    "; everyday "
     (glossary-term "surface-form" "surface forms")
-    " reflect everyday Polish corpus usage."]])
+    " are editorially curated for learners."]])
 
 (defn- learner-glossary-modal []
   [:sb-modal#learner-glossary-modal.glossary-modal
@@ -1906,6 +1916,11 @@
      [:header.lemma-header
       [:div.lemma-card-head
        (glossary-term "frequency-rank" (str "Rank #" (:rank profile)) {:class "lemma-rank"})
+       (when-let [cov-text (logic/format-cumulative-coverage (:cumulative-coverage profile))]
+         [:span#lemma-profile-coverage.lemma-coverage-badge
+          {:data-cumulative-coverage (str (:cumulative-coverage profile))}
+          (str "· Top " (:rank profile) ": " cov-text " ")
+          (glossary-term "corpus-coverage" "corpus coverage")])
        (for [{:keys [pos]} sense-groups]
          (pos-pill pos))]
       [:div.lemma-headword-row
@@ -2710,27 +2725,33 @@
         (when (pos? (:new breakdown))
           [:div.study-bar-new {:style (str "width: " (pct (:new breakdown)))}])]
        (when forecast
-         [:div#study-forecast
-          [:p#study-forecast-pace.study-forecast-pace
-           {:data-pace-source (name (:pace-source forecast))}
-           (str "Pace: " (:pace-label forecast))]
-          [:p.study-forecast-note
-           (glossary-prose "Retired lemmas and Known Lemmas are excluded from milestone counts.")]
-          [:table#study-forecast-milestones.study-milestone-table
-           [:thead
-            [:tr
-             [:th "Milestone"]
-             [:th "New cards remaining"]
-             [:th "Estimated completion"]]]
-           [:tbody
-            (for [{:keys [id label remaining-new-cards total-cards status] :as m} (:milestones forecast)]
-              [:tr {:data-milestone-id (name id)
-                    :data-milestone-status (name status)}
-               [:td [:strong label]]
-               [:td (if (zero? remaining-new-cards)
-                      (str "0 / " total-cards)
-                      (str remaining-new-cards " / " total-cards))]
-               [:td (format-milestone-eta m)]])]]])])))
+         (let [show-coverage? (boolean (some #(some? (:cumulative-coverage %)) (:milestones forecast)))]
+           [:div#study-forecast
+            [:p#study-forecast-pace.study-forecast-pace
+             {:data-pace-source (name (:pace-source forecast))}
+             (str "Pace: " (:pace-label forecast))]
+            [:p.study-forecast-note
+             (glossary-prose "Retired lemmas and Known Lemmas are excluded from milestone counts.")]
+            [:table#study-forecast-milestones.study-milestone-table
+             [:thead
+              [:tr
+               [:th "Milestone"]
+               (when show-coverage?
+                 [:th (glossary-term "corpus-coverage" "Coverage")])
+               [:th "New cards remaining"]
+               [:th "Estimated completion"]]]
+             [:tbody
+              (for [{:keys [id label remaining-new-cards total-cards status cumulative-coverage] :as m} (:milestones forecast)]
+                [:tr {:data-milestone-id (name id)
+                      :data-milestone-status (name status)}
+                 [:td [:strong label]]
+                 (when show-coverage?
+                   [:td {:data-milestone-coverage (or (some-> cumulative-coverage str) "")}
+                    (or (logic/format-cumulative-coverage cumulative-coverage) "—")])
+                 [:td (if (zero? remaining-new-cards)
+                        (str "0 / " total-cards)
+                        (str remaining-new-cards " / " total-cards))]
+                 [:td (format-milestone-eta m)]])]]]))])))
 
 (defn- known-lemmas-dialog [known-lemmas preview?]
   [:sb-modal#known-lemmas-modal.study-modal

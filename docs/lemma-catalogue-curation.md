@@ -1,40 +1,51 @@
 # Polish Lemma Catalogue Curation Workflow
 
-This guide documents the repeatable 3-pass parallel curation workflow used to build, validate, and publish the Polish **Lemma Profile** catalogue from `top_5000_lemmas.tsv` without context rot or FreeDict/IPA leakage. It can be re-run for future catalogue expansions (such as ranks 1,001–5,000).
+This guide documents the repeatable 3-pass parallel curation workflow used to rank, curate, validate, archive, and publish the Polish **Lemma Profile** catalogue from **KWJP100** without context rot or FreeDict/IPA leakage. It can be re-run for future catalogue expansions (such as ranks 1,001–5,000).
+
+## Corpus Source & Attribution
+
+Frequency rankings and per-rank cumulative corpus coverage percentages are derived from **KWJP100** (*Korpus Współczesnego Języka Polskiego*, 2011–2020, Institute of Computer Science, Polish Academy of Sciences / IPI PAN), distributed via [`ipipan/kwjp100-varia`](https://github.com/ipipan/kwjp100-varia) under **[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)**.
+
+Locked ranking calibration:
+- **Genre weights:** `60% fikcja` / `20% fakt` / `20% publicystyka` (up-weighting fiction to preserve conversational everyday Polish register)
+- **Dispersion metric:** normalized `ARF` (`sum_g w_g * ARF_g / word_tokens_g`)
+- **Mechanical filters:** excludes punctuation, digits, symbols, Roman numerals, abbreviations (`brev`), foreign/unknown/fragment tags (`xxs`, `xxx`, `frag`, `numcomp`), Morfeusz agglutinative verb-ending clitics (`aglt`), single-letter noise outside `{w, i, z, o, a, u}`, Morfeusz adverbial splits `tym` and `samo`, and capitalized proper nouns except whitelisted `Polska` and `Polak`; merges Morfeusz `siebie` into `się`.
+- **Cumulative corpus coverage:** per-rank `1..n` percentage of running Polish word tokens on the same `60/20/20` genre distribution (excluding punctuation, digits, symbols, and `aglt`).
 
 ## Overview
 
 All **Lemma Profiles** follow the behavioural contract in [`app.allium`](../app.allium) and the Malli schema in [`components/lemma-service/src/app/lemma_service/interface/schemas.clj`](../components/lemma-service/src/app/lemma_service/interface/schemas.clj).
 
 - **Live catalogue resource:** `components/lemma-service/resources/lemma-service/top_1000_catalogue.edn`
+- **Live audio clips:** `components/lemma-service/resources/lemma-service/audio/<slug>.wav`
+- **Archived retired profiles & audio pool:** `archive/lemma-catalogue/retired_profiles.edn` and `archive/lemma-catalogue/audio/<slug>.wav`
 - **Fast automated test fixture:** `components/lemma-service/resources/lemma-service/representative_catalogue.edn`
 - **Local resumable checkpoint workspace (gitignored):** `storage/lemma-curation/<run-name>/`
 
-## Step 1: Prepare Grounded Batch Inputs
+## Step 1: Compute KWJP100 Ranking, Preserve Kept Profiles & Archive Retired Assets
 
-Generate clean, FreeDict-free batch inputs and exact corpus **Surface Form** frequencies from the TSV:
+Download the KWJP100 genre lemma frequency lists (`kwjp100-slowa-lemma-{fikcja,fakt,publicystyka}.csv.gz` from `ipipan/kwjp100-varia/freqlists/`) into `storage/lemma-curation/kwjp100-source/`, then run:
 
 ```sh
-bb scripts/lemma_catalogue_prepare.bb \
-  --tsv /Users/jamiep/Documents/subtlex/outputs/top-5000-lemmas/top_5000_lemmas.tsv \
-  --start-rank 1 \
-  --end-rank 1000 \
-  --batch-size 25 \
-  --out-dir storage/lemma-curation/top-1000
+bb scripts/lemma_catalogue_kwjp100.bb \
+  --kwjp-dir storage/lemma-curation/kwjp100-source \
+  --out-dir storage/lemma-curation/kwjp100-top-1000 \
+  --archive-audio
 ```
 
 This script:
-- Discards `in_freedict` and `freedict_translations` completely.
-- Preserves exact TSV ranks, canonical single-word Polish headwords (`:lemma`), and deterministic slugs (`:slug`).
-- Computes exact integer corpus frequencies (`max(1, round(combined_occurrences * pct / 100))`) and selects 1–6 candidate **Surface Forms** with `pct >= 0.5%` (filtering out rare homograph/letter-name corpus noise such as `jak -> jaków` or `w -> wu`).
-- Writes `index.edn` (all canonical slugs in scope), `ground_truth.edn`, `inputs/batch-01.edn`..`batch-NN.edn`, and `pilot/input.edn` (25 diverse calibration lemmas).
+- Computes the dispersion-weighted, `60/20/20` `fikcja`-boosted KWJP100 ranking and exact per-rank `:cumulative-coverage` percentages.
+- Preserves existing curated **Lemma Profiles** for kept **Lemmas** (`kept_profiles.edn`), updating `:rank`, `:cumulative-coverage`, and cross-catalogue `:connections` while uniformly omitting surface-form `:frequency` counts.
+- Archives retired **Lemma Profiles** into `archive/lemma-catalogue/retired_profiles.edn` and moves their `.wav` **Pronunciation Clips** to `archive/lemma-catalogue/audio/` for future top-5,000 expansion.
+- Writes `index.edn` (all 1,000 canonical slugs and coverage figures), `ground_truth.edn`, `calibration_report.md`, `inputs/batch-01.edn`..`batch-NN.edn` (newly entering lemmas in batches of 25), and `pilot/input.edn` (~20 diverse newly entering calibration lemmas).
 
 ## Step 2: Pilot Calibration Batch
 
-Before fanning out across the full rank range, run the 25-lemma `pilot/input.edn` batch through Pass 1 → Pass 2 → Pass 3 and inspect the output for:
+Before fanning out across all newly entering lemmas, run `pilot/input.edn` through Pass 1 → Pass 2 → Pass 3 and inspect the output for:
 - Plain-English A1–B2 learner tone and concise summaries.
 - Clean separation between **Core Senses** (everyday A1–B2 usages) and **Extended Senses** (optional B2–C1 less common, formal, literary, specialized, colloquial, or secondary-POS usages).
-- Inherently reflexive verbs (such as `bać się`, `starać się`, `dziać się`) displaying `<verb> się` in `:lemma` (and in cross-Lemma connection labels targeting them) while retaining their canonical single-word `:slug` and foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and marked **Example Sentences** (`:patterns`).
+- Inherently reflexive verbs (such as `bać się`, `uśmiechnąć się`, `pojawiać się`, `spodziewać się`, `przyglądać się`, `zdarzać się`, `odezwać się`) displaying `<verb> się` in `:lemma` (and in cross-Lemma connection labels targeting them) while retaining their canonical single-word `:slug` and foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and marked **Example Sentences** (`:patterns`).
+- 1–6 editorially chosen everyday **Surface Forms** (`{:form "..." :label "..."}`) with plain-English role labels and **no** `:frequency` counts.
 - Natural, self-contained **Example Sentences** across every **Core Sense** and **Extended Sense** with every occurrence of the inflected **Lemma** (including obligatory `się` for inherently reflexive verbs) explicitly marked with `**...**`.
 - Accurate Polish grammar cues (verb aspect, noun gender, case government, fleeting vowels, plural-only nouns), verified **Inflection Class**(es), verb **Principal Parts**, concise spoiler-free **Inflection Notes**, consolidated `:structural-note` fields, and zero FreeDict/IPA leakage.
 
@@ -42,24 +53,24 @@ Validate the pilot output after each pass:
 
 ```sh
 bb scripts/lemma_catalogue_validate.bb \
-  --input storage/lemma-curation/top-1000/pilot/pass3.edn \
-  --expected-input storage/lemma-curation/top-1000/pilot/input.edn
+  --input storage/lemma-curation/kwjp100-top-1000/pilot/pass3.edn \
+  --expected-input storage/lemma-curation/kwjp100-top-1000/pilot/input.edn
 ```
 
 ## Step 3: Three-Pass Parallel Batch Execution
 
-Process batches of 25 lemmas in parallel waves, writing each batch to its own resumable checkpoint file (`pass1/batch-XX.edn` → `pass2/batch-XX.edn` → `pass3/batch-XX.edn`) and validating each batch immediately after writing.
+Process batches of 25 newly entering lemmas in parallel waves, writing each batch to its own resumable checkpoint file (`pass1/batch-XX.edn` → `pass2/batch-XX.edn` → `pass3/batch-XX.edn`) and validating each batch immediately after writing.
 
 Check checkpoint progress at any time:
 
 ```sh
-bb scripts/lemma_catalogue_merge.bb --work-dir storage/lemma-curation/top-1000 --status
+bb scripts/lemma_catalogue_merge.bb --work-dir storage/lemma-curation/kwjp100-top-1000 --status
 ```
 
 ### Editorial Rubric: Pass 1 (Core Profile Generation)
 
 For each lemma in `inputs/batch-XX.edn`, produce a complete **Lemma Profile** map in `pass1/batch-XX.edn`:
-- `:slug`, `:rank`: copy verbatim from input. Copy `:lemma` verbatim from input except for inherently reflexive verbs, which display `<verb> się` as `:lemma` while retaining the single-word `:slug`.
+- `:slug`, `:rank`, `:cumulative-coverage`: copy verbatim from input. Copy `:lemma` verbatim from input except for inherently reflexive verbs (`:inherently-reflexive? true`), which display `<verb> się` as `:lemma` while retaining the single-word `:slug`. Capitalized whitelisted proper nouns (`Polska`, `Polak`) keep their capitalized `:lemma` and lowercase `:slug`.
 - `:summary`: one crisp plain-English glanceable line naming the core translation(s) and key grammatical takeaway. For inherently reflexive verbs (e.g. `bać`, `starać`, `dziać`), foreground `się` immediately (e.g. `"to be afraid of (bać się) — obligatory reflexive verb governing the genitive case"`).
 - `:senses`: 1–3 everyday A1–B2 **Core Senses**, ordered by everyday usefulness and grouped naturally by learner `:pos`. Each sense has:
   - `:pos` in `{:verb :noun :adjective :adverb :preposition :pronoun :conjunction :particle :numeral :interjection :expression}`
@@ -91,7 +102,7 @@ Every **Lemma** with at least one inflecting Core Sense `:pos` (`:noun`, `:adjec
 - `:inflection-note` (required on all inflecting Lemmas, <= 240 chars, target 1 crisp sentence): **strictly spoiler-free** Polish morphological summary shown directly on `PL → EN` Study Card fronts. **Never** include English translations, `= "..."` glosses, `"means ..."`, or English gloss words from the Lemma's senses—only Polish forms and grammatical terminology.
 - **Consolidating `:structural-note` and `:number-note`**: move all pure conjugation, declension, fleeting-vowel, and stem-alternation remarks out of `:structural-note` into `:inflection-note`. Clear `:structural-note` when nothing non-inflectional remains, and retain only non-duplicating syntax, agreement, derivation, or usage remarks (for example polite 3rd-person agreement on `pan`/`pani` or fixed adverbial phrases like `po polsku`). Avoid repeating `:inflection-note` inside `:number-note`.
 - `:pitfall`: optional English-speaker pitfall, false friend, or irregular stress note; omit when not genuinely helpful.
-- `:surface-forms`: 1–6 forms copied **verbatim** (`:form` and exact `:frequency`) from the batch input, dropping any corpus homograph/noise form that does not belong to the lemma's valid senses, paired with a plain-English `:label` (e.g. `"I am afraid (present 1st sg, with 'się')"`).
+- `:surface-forms`: 1–6 editorially chosen everyday Polish inflected/variant forms (`{:form "..." :label "..."}`) with plain-English role labels (e.g. `{:form "boję" :label "I am afraid (present 1st sg; used with 'się')"}`). Omit `:frequency` uniformly across all regenerated profiles.
 - `:connections`: 0–3 high-value cross-**Lemma** links (`:aspect-partner`, `:confusable-contrast`, `:fixed-expression`), never targeting the profile itself, with `:in-catalogue` and `:target-slug` checked against `index.edn`.
 - Strictly **zero** FreeDict text and **zero** IPA symbols.
 
@@ -109,8 +120,8 @@ First run the cross-catalogue reciprocity audit across all completed Pass 2 batc
 
 ```sh
 bb scripts/lemma_catalogue_merge.bb \
-  --work-dir storage/lemma-curation/top-1000 \
-  --pass-dir storage/lemma-curation/top-1000/pass2 \
+  --work-dir storage/lemma-curation/kwjp100-top-1000 \
+  --pass-dir storage/lemma-curation/kwjp100-top-1000/pass2 \
   --audit-reciprocity
 ```
 
@@ -124,11 +135,11 @@ Then review every Pass 2 batch in parallel to write `pass3/batch-XX.edn`:
 
 ## Step 4: Merge, Validate, and Publish
 
-Merge all Pass 3 batches into the live classpath EDN and run the full strict validator:
+Merge kept profiles and all Pass 3 newly curated batches into the live classpath EDN and run the full strict validator:
 
 ```sh
 bb scripts/lemma_catalogue_merge.bb \
-  --work-dir storage/lemma-curation/top-1000 \
+  --work-dir storage/lemma-curation/kwjp100-top-1000 \
   --out components/lemma-service/resources/lemma-service/top_1000_catalogue.edn
 
 bb scripts/lemma_catalogue_validate.bb \
@@ -136,7 +147,9 @@ bb scripts/lemma_catalogue_validate.bb \
   --full
 ```
 
-Load or refresh the live catalogue in an application context via the operator API:
+Generate and audit matching 24 kHz mono 16-bit PCM `.wav` **Pronunciation Clips** for all newly entering **Lemmas** and commit them under `components/lemma-service/resources/lemma-service/audio/<slug>.wav` so 100% of active top-1,000 **Lemmas** have audio playback.
+
+Load or refresh the live catalogue in an application context via the operator API (which publishes new and updated profiles and cleanly retires dropped slugs while preserving prior learner study history):
 
 ```clojure
 (require '[app.lemma-service.interface :as lemmas])

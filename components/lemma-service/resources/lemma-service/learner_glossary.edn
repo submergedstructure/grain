@@ -872,7 +872,7 @@
   :aliases ["frequency rank" "frequency ranks" "frequency rankings" "rank" "rank #" "corpus rank" "top 100" "top 500" "top 1000" "ranga frekwencyjna"]
   :prose-patterns ["frequency rank" "frequency ranks"]
   :lead "Shows how common a Polish lemma is in everyday usage. Rank #1 is the single most frequent word in the catalogue, and Study introduces unstarted words in ascending rank order so you learn the highest-impact vocabulary first."
-  :examples ["Rank #1 (być — to be) appears far more often in real Polish than Rank #900."
+  :examples ["Rank #1 (w — in) appears far more often in real Polish than Rank #900."
              "Milestone forecasts track your progress through Top 100, Top 500, and Top 1,000 ranked lemmas."]
   :related-glossary ["lemma" "corpus-coverage" "rolling-pace-forecast" "study-card"]
   :inflection-links []}

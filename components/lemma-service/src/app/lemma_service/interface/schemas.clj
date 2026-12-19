@@ -121,11 +121,15 @@
    [:inflection-note {:optional true} [:maybe :lemma/non-empty-string]]])
 
 (def surface-form
-  "Frequent inflected or variant Surface Form paired with corpus frequency and plain-English label."
+  "Everyday inflected or variant Surface Form paired with a plain-English label and optional legacy frequency count."
   [:map
    [:form :lemma/non-empty-string]
-   [:frequency [:int {:min 0}]]
+   [:frequency {:optional true} [:maybe [:int {:min 0}]]]
    [:label :lemma/non-empty-string]])
+
+(def cumulative-coverage
+  "Optional cumulative corpus coverage percentage (0 to 100) for ranks 1..n in the KWJP100 distribution."
+  [:and [:or :double :int] [:>= 0] [:<= 100]])
 
 (def lemma-connection
   "Structured cross-Lemma reference for aspect partners, confusable contrasts and fixed expressions."
@@ -143,6 +147,7 @@
    [:slug :lemma/slug]
    [:lemma :lemma/non-empty-string]
    [:rank [:int {:min 1}]]
+   [:cumulative-coverage {:optional true} [:maybe :lemma/cumulative-coverage]]
    [:summary :lemma/non-empty-string]
    [:senses [:vector {:min 1} :lemma/sense]]
    [:extended-senses {:optional true} [:vector :lemma/sense]]
@@ -161,6 +166,7 @@
    [:slug :lemma/slug]
    [:lemma :lemma/non-empty-string]
    [:rank [:int {:min 1}]]
+   [:cumulative-coverage {:optional true} [:maybe :lemma/cumulative-coverage]]
    [:summary :lemma/non-empty-string]
    [:senses [:vector {:min 1} :lemma/sense]]
    [:extended-senses [:vector :lemma/sense]]
@@ -496,6 +502,7 @@
    :lemma/verb-principal-parts verb-principal-parts
    :lemma/grammar-essentials grammar-essentials
    :lemma/surface-form surface-form
+   :lemma/cumulative-coverage cumulative-coverage
    :lemma/connection lemma-connection
    :lemma/profile-payload profile-payload
    :lemma/publish-profile profile-payload

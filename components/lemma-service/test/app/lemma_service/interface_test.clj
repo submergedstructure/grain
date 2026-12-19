@@ -549,22 +549,29 @@
           [slug target-slug])]
     (is (= 1000 (count entries)))
     (is (= (vec (range 1 1001)) (mapv :rank entries)))
-    (is (= "być" (:lemma (first entries))))
-    (is (= "spotykać" (:lemma (last entries))))
+    (is (= "w" (:lemma (first entries))))
+    (is (= "drogi" (:lemma (last entries))))
     (is (:valid? verdict) (pr-str (take 10 (:errors verdict))))
     (is (empty? asymmetric-aspects) (pr-str asymmetric-aspects))
+    (is (every? #(every? (fn [sf] (not (contains? sf :frequency))) (:surface-forms %)) entries))
+    (is (every? #(and (number? (:cumulative-coverage %)) (<= 0.0 (double (:cumulative-coverage %)) 100.0)) entries))
+    (is (every? (fn [[a b]] (<= (double (:cumulative-coverage a)) (double (:cumulative-coverage b))))
+                (partition 2 1 entries)))
+    (is (= "Polska" (:lemma (get by-slug "polska"))))
+    (is (= "Polak" (:lemma (get by-slug "polak"))))
     (is (pos? (count (filter #(seq (:extended-senses %)) entries))))
     (is (pos? (count (filter #(empty? (:extended-senses %)) entries))))
     (is (not (str/includes? (str/lower-case (pr-str (get by-slug "jak"))) "yak")))
     (testing "inherently reflexive verbs display '<verb> się' headwords with single-word slugs and matching audio clips"
       (let [reflexive-slugs ["dziać" "bać" "dowiedzieć" "podobać" "starać"
-                             "pojawić" "zgadzać" "zastanawiać" "zgodzić"]]
+                             "pojawić" "zastanawiać" "zgodzić"
+                             "uśmiechnąć" "pojawiać" "spodziewać" "przyglądać" "zdarzać" "odezwać"]]
         (doseq [slug reflexive-slugs]
           (let [entry (get by-slug slug)]
             (is (= (str slug " się") (:lemma entry)) slug)
             (is (true? (lemmas/pronunciation-clip-available? slug)) slug)))
         (is (= "bać się" (:lemma bac)))
-        (is (= 363 (:rank bac)))
+        (is (= 328 (:rank bac)))
         (is (str/includes? (str/lower-case (:summary bac)) "się"))
         (is (str/includes? (str/lower-case (get-in bac [:grammar :reflexive-note])) "się"))
         (is (some #(str/includes? (str/lower-case (:polish %)) "się")
@@ -576,7 +583,7 @@
           (is (= (str target-slug " się") target-lemma)))))
     (testing "top-1,000 catalogue carries complete verified inflection classifications, verb Principal Parts, and spoiler-free Inflection Notes"
       (let [inflecting-pos #{:noun :adjective :pronoun :numeral :verb}
-            impersonal-invar-verbs #{"można" "trzeba" "wiadomo" "widać" "warto"}
+            impersonal-invar-verbs #{"można" "trzeba" "wiadomo" "widać" "warto" "wolno"}
             classless-allowed (into impersonal-invar-verbs #{"powinien" "więcej" "mało" "pół"})
             inflecting-entries (filter #(some inflecting-pos (map :pos (:senses %))) entries)
             non-inflecting-entries (remove #(some inflecting-pos (map :pos (:senses %))) entries)
@@ -613,8 +620,8 @@
                (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "być"))))))
         (is (= [:num-jeden :adj-hard]
                (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "jeden"))))))
-        (is (= [:invariable]
-               (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "ego"))))))))))
+        (is (= [:noun-fem-a]
+               (mapv :class (:classes (lemmas/resolve-profile-inflections (get by-slug "polska"))))))))))
 
 (deftest live-1000-catalogue-loading-and-reflexive-verb-lookup
   (with-context
@@ -633,8 +640,8 @@
               page20 (:query/result (run-query ctx :lemma/browse {:page 20 :limit 50}))]
           (is (= 1000 (:total page1)))
           (is (= 20 (:total-pages page1)))
-          (is (= "być" (-> page1 :entries first :lemma)))
-          (is (= "spotykać" (-> page20 :entries last :lemma)))))
+          (is (= "w" (-> page1 :entries first :lemma)))
+          (is (= "drogi" (-> page20 :entries last :lemma)))))
 
       (testing "inherently reflexive verbs match with or without się while displaying '<verb> się'"
         (let [by-headword (:query/result (run-query ctx :lemma/search {:q "bać"}))
@@ -669,18 +676,18 @@
               zrobic (lemmas/profile ctx "zrobić")
               bac (lemmas/profile ctx "bać")
               sie (lemmas/profile ctx "się")
-              zgadzac (lemmas/profile ctx "zgadzać")
+              pojawiac (lemmas/profile ctx "pojawiać")
               robic-ap (first (filter #(= "zrobić" (:target-lemma %)) (:connections robic)))
               zrobic-ap (first (filter #(= "robić" (:target-lemma %)) (:connections zrobic)))
               sie-bac (first (filter #(= "bać" (:target-slug %)) (:connections sie)))
-              zgadzac-ap (first (filter #(= "zgodzić" (:target-slug %)) (:connections zgadzac)))
+              pojawiac-ap (first (filter #(= "pojawić" (:target-slug %)) (:connections pojawiac)))
               out-conn (first (filter #(false? (:in-catalogue %)) (:connections bac)))]
           (is (true? (:in-catalogue robic-ap)))
           (is (= "zrobić" (:target-slug robic-ap)))
           (is (true? (:in-catalogue zrobic-ap)))
           (is (= "robić" (:target-slug zrobic-ap)))
           (is (= "bać się" (:target-lemma sie-bac)))
-          (is (= "zgodzić się" (:target-lemma zgadzac-ap)))
+          (is (= "pojawić się" (:target-lemma pojawiac-ap)))
           (is (some? out-conn))
           (is (nil? (:target-slug out-conn)))))))
 
@@ -2628,3 +2635,101 @@
           (is (some? (:datastar/hiccup page-res)))
           (is (str/includes? (pr-str (:datastar/hiccup page-res)) "Polish Learner Glossary"))
           (is (str/includes? (pr-str (:datastar/hiccup page-res)) "Sibling burying")))))))
+
+(deftest kwjp100-optional-surface-form-frequencies-cumulative-coverage-and-attribution
+  (testing "surface-form :frequency is optional while legacy profiles with :frequency remain valid"
+    (let [count-free (sample-profile {:slug "kawa"
+                                      :lemma "kawa"
+                                      :rank 877
+                                      :cumulative-coverage 64.92
+                                      :summary "coffee — feminine noun"
+                                      :senses [{:pos :noun
+                                                :gloss "coffee"
+                                                :when-to-use "The hot drink or coffee beans."
+                                                :patterns [{:polish "Piję czarną **kawę** rano."
+                                                            :english "I drink black coffee in the morning."}]}]
+                                      :grammar {:noun-gender :feminine
+                                                :inflection-classes [{:class :noun-fem-a}]
+                                                :inflection-note "Regular feminine -a declension: genitive sg 'kawy', accusative sg 'kawę'."}
+                                      :surface-forms [{:form "kawa" :label "coffee (nom sg)"}
+                                                      {:form "kawy" :label "of coffee (gen sg)"}
+                                                      {:form "kawę" :label "coffee (acc sg)"}]})
+          legacy (sample-profile {:slug "dom" :rank 95})]
+      (is (m/validate s/profile-payload count-free))
+      (is (m/validate s/profile-payload legacy))
+      (is (:valid? (lemmas/validate-catalogue-entries [legacy count-free])))
+      (is (not (m/validate s/profile-payload (assoc count-free :cumulative-coverage -0.1))))
+      (is (not (m/validate s/profile-payload (assoc count-free :cumulative-coverage 100.5))))))
+
+  (testing "validate-catalogue-entries rejects non-monotonic :cumulative-coverage across ascending ranks"
+    (let [p1 (sample-profile {:slug "w" :lemma "w" :rank 1 :cumulative-coverage 3.5
+                              :surface-forms [{:form "w" :label "in"}]})
+          p2 (sample-profile {:slug "na" :lemma "na" :rank 2 :cumulative-coverage 2.9
+                              :surface-forms [{:form "na" :label "on"}]})
+          verdict (lemmas/validate-catalogue-entries [p1 p2])]
+      (is (not (:valid? verdict)))
+      (is (some #(str/includes? (str (:reason %)) "monotonically non-decreasing") (:errors verdict)))))
+
+  (testing "profile publishing, Study milestone coverage, subtle profile coverage, and KWJP100 CC-BY 4.0 attribution render cleanly"
+    (with-context
+      (fn [ctx]
+        (let [user-id (random-uuid)
+              authed (assoc ctx :auth-claims {:user-id user-id})
+              p1 (sample-profile {:slug "w" :lemma "w" :rank 1 :cumulative-coverage 2.94
+                                  :surface-forms [{:form "w" :label "in"}
+                                                  {:form "we" :label "in (before consonant clusters)"}]})
+              p100 (sample-profile {:slug "czas" :lemma "czas" :rank 100 :cumulative-coverage 42.36
+                                    :summary "time — masculine inanimate noun"
+                                    :senses [{:pos :noun
+                                              :gloss "time"
+                                              :when-to-use "Duration, clock time, or era."
+                                              :patterns [{:polish "Nie mam teraz **czasu**."
+                                                          :english "I don't have time right now."}]}]
+                                    :grammar {:noun-gender :masculine-inanimate}
+                                    :surface-forms [{:form "czas" :label "time (nom/acc sg)"}
+                                                    {:form "czasu" :label "of time (gen sg)"}]})
+              p500 (sample-profile {:slug "nos" :lemma "nos" :rank 500 :cumulative-coverage 58.35
+                                    :summary "nose — masculine inanimate noun"
+                                    :senses [{:pos :noun
+                                              :gloss "nose"
+                                              :when-to-use "Part of the face."
+                                              :patterns [{:polish "Boli mnie **nos**."
+                                                          :english "My nose hurts."}]}]
+                                    :grammar {:noun-gender :masculine-inanimate}
+                                    :surface-forms [{:form "nos" :label "nose (nom/acc sg)"}
+                                                    {:form "nosa" :label "of the nose (gen sg)"}]})
+              p-no-cov (sample-profile {:slug "stary" :lemma "stary" :rank 900
+                                        :surface-forms [{:form "stary" :label "old (masc sg)"}]})]
+          (is (= {:published 4 :retired 0 :total 4}
+                 (lemmas/import-catalogue! ctx [p1 p100 p500 p-no-cov])))
+          (let [loaded (lemmas/profile ctx "czas")
+                no-cov-loaded (lemmas/profile ctx "stary")]
+            (is (= 42.36 (:cumulative-coverage loaded)))
+            (is (every? #(not (contains? % :frequency)) (:surface-forms loaded)))
+            (is (nil? (:cumulative-coverage no-cov-loaded))))
+
+          (testing "marking rank 100 as Known Lemma excludes it from remaining counts while preserving Top 100 coverage"
+            (lemmas/set-known-lemma! authed "czas" true)
+            (let [q (:query/result (lemmas/study-queue authed {:now-ms 1700000000000}))
+                  milestones (into {} (map (juxt :id identity)) (get-in q [:forecast :milestones]))]
+              (is (= 42.36 (:cumulative-coverage (:top-100 milestones))))
+              (is (= 58.35 (:cumulative-coverage (:top-500 milestones))))
+              (is (= 58.35 (:cumulative-coverage (:top-1000 milestones))))
+              (is (= 58.35 (:cumulative-coverage (:overall milestones))))
+              (is (= "42.4%" (lemmas/format-cumulative-coverage (:cumulative-coverage (:top-100 milestones)))))))
+
+          (let [cat-html (pr-str (:datastar/hiccup (run-query ctx :lemma/catalogue-page {})))
+                prof-html (pr-str (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "czas"})))
+                no-cov-html (pr-str (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "stary"})))
+                study-html (pr-str (:datastar/hiccup (run-query authed :lemma/study-page {:now-ms 1700000000000})))]
+            (is (str/includes? cat-html "KWJP100"))
+            (is (str/includes? cat-html "CC-BY 4.0"))
+            (is (str/includes? cat-html "https://kwjp.pl"))
+            (is (str/includes? cat-html "https://creativecommons.org/licenses/by/4.0/"))
+            (is (str/includes? prof-html "lemma-profile-coverage"))
+            (is (str/includes? prof-html "42.4%"))
+            (is (str/includes? prof-html "corpus-coverage"))
+            (is (not (str/includes? no-cov-html "lemma-profile-coverage")))
+            (is (str/includes? study-html "data-milestone-coverage"))
+            (is (str/includes? study-html "42.4%"))
+            (is (str/includes? study-html "58.4%"))))))))

@@ -13,8 +13,9 @@
 
 (defn- parse-args [args]
   (loop [remaining args
-         opts {:work-dir "storage/lemma-curation/top-1000"
+         opts {:work-dir "storage/lemma-curation/kwjp100-top-1000"
                :out "components/lemma-service/resources/lemma-service/top_1000_catalogue.edn"
+               :kept-profiles nil
                :status? false
                :audit-reciprocity? false
                :normalize-links? true}]
@@ -24,6 +25,7 @@
         (case flag
           "--work-dir" (recur (rest more) (assoc opts :work-dir (first more)))
           "--pass-dir" (recur (rest more) (assoc opts :pass-dir (first more)))
+          "--kept-profiles" (recur (rest more) (assoc opts :kept-profiles (first more)))
           "--out" (recur (rest more) (assoc opts :out (first more)))
           "--status" (recur more (assoc opts :status? true))
           "--audit-reciprocity" (recur more (assoc opts :audit-reciprocity? true))
@@ -39,7 +41,7 @@
         (str/replace #"/" "-")
         (str/replace #"\s+" "-"))))
 
-(defn- normalize-profile-links [profile index-slugs]
+(defn- normalize-profile-links [profile index-slugs lemma-by-slug]
   (let [own-slug (:slug profile)
         cleaned-conns
         (->> (or (:connections profile) [])
@@ -50,11 +52,16 @@
                      (let [derived (lemma->slug target-lemma)
                            in-cat? (contains? index-slugs derived)]
                        (if in-cat?
-                         (assoc conn :in-catalogue true :target-slug derived)
+                         (assoc conn
+                                :in-catalogue true
+                                :target-slug derived
+                                :target-lemma (get lemma-by-slug derived target-lemma))
                          (-> conn
                              (assoc :in-catalogue false)
                              (dissoc :target-slug)))))))]
-    (cond-> (assoc profile :connections cleaned-conns)
+    (cond-> (-> profile
+                (assoc :connections cleaned-conns)
+                (update :surface-forms (fn [sfs] (mapv #(select-keys % [:form :label]) sfs))))
       (nil? (:extended-senses profile)) (assoc :extended-senses []))))
 
 (defn- load-batch-dir [dir]
@@ -63,6 +70,18 @@
        (mapcat #(edn/read-string (slurp (str %))))
        (sort-by :rank)
        vec))
+
+(defn- load-combined-entries [work-dir source-dir kept-profiles-opt]
+  (let [kept-path (or kept-profiles-opt
+                      (let [default-kept (fs/path work-dir "kept_profiles.edn")]
+                        (when (fs/exists? default-kept) (str default-kept))))
+        kept (if kept-path (edn/read-string (slurp kept-path)) [])
+        curated (load-batch-dir source-dir)
+        by-slug (merge (into {} (map (juxt :slug identity)) kept)
+                       (into {} (map (juxt :slug identity)) curated))]
+    (->> (vals by-slug)
+         (sort-by :rank)
+         vec)))
 
 (defn- print-status! [work-dir]
   (let [input-files (sort (map fs/file-name (fs/glob (fs/path work-dir "inputs") "batch-*.edn")))]
@@ -78,7 +97,8 @@
                            "")))))))
 
 (defn- print-reciprocity-audit! [entries index-slugs]
-  (let [normalized (mapv #(normalize-profile-links % index-slugs) entries)
+  (let [lemma-by-slug (into {} (map (juxt :slug :lemma)) entries)
+        normalized (mapv #(normalize-profile-links % index-slugs lemma-by-slug) entries)
         by-slug (into {} (map (juxt :slug identity)) normalized)
         missing-back
         (for [{:keys [slug lemma rank grammar connections]} normalized
@@ -105,7 +125,7 @@
 ;; --- Main Entrypoint ---
 
 (defn -main [& args]
-  (let [{:keys [work-dir pass-dir out status? audit-reciprocity? normalize-links?]} (parse-args args)
+  (let [{:keys [work-dir pass-dir kept-profiles out status? audit-reciprocity? normalize-links?]} (parse-args args)
         source-dir (or pass-dir (str (fs/path work-dir "pass3")))
         idx (edn/read-string (slurp (str (fs/path work-dir "index.edn"))))
         index-slugs (set (map :slug (:lemmas idx)))]
@@ -114,12 +134,13 @@
       (print-status! work-dir)
 
       audit-reciprocity?
-      (print-reciprocity-audit! (load-batch-dir source-dir) index-slugs)
+      (print-reciprocity-audit! (load-combined-entries work-dir source-dir kept-profiles) index-slugs)
 
       :else
-      (let [entries (load-batch-dir source-dir)
+      (let [entries (load-combined-entries work-dir source-dir kept-profiles)
+            lemma-by-slug (into {} (map (juxt :slug :lemma)) entries)
             merged (if normalize-links?
-                     (mapv #(normalize-profile-links % index-slugs) entries)
+                     (mapv #(normalize-profile-links % index-slugs lemma-by-slug) entries)
                      entries)]
         (fs/create-dirs (fs/parent out))
         (spit out

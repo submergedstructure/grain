@@ -196,7 +196,7 @@ value GrammarEssentials {
 
 value SurfaceForm {
     form: String
-    frequency: Integer
+    frequency: Integer?
     label: String
 }
 
@@ -213,6 +213,7 @@ entity LemmaProfile {
     slug: String
     lemma: String
     rank: Integer
+    cumulative_coverage: Decimal?
     summary: String
     senses: List<Sense>
     extended_senses: List<Sense>
@@ -244,14 +245,20 @@ contract LemmaCatalogueQuality {
     @invariant GrammarAndForms
         -- Every Lemma Profile includes POS-tailored Polish grammar essentials, an
         -- optional English-speaker pitfall or stress note shown only when helpful,
-        -- up to 6 top corpus Surface Forms with plain-English labels (typically 3-6
-        -- for inflecting words, or all available forms for invariable words), and
-        -- optional structured cross-Lemma connections that explicitly identify each
-        -- target Lemma and whether it belongs to the catalogue. Inherently reflexive
-        -- verbs display '<verb> się' as their Lemma headword (and in cross-Lemma
-        -- connection labels targeting them) while retaining their canonical
-        -- single-word slug without 'się', and foreground 'się' in their summary,
-        -- reflexive grammar note and marked Example Sentences.
+        -- 1-6 editorially chosen everyday Surface Forms with plain-English labels
+        -- (typically 3-6 for inflecting words, or all useful everyday forms for
+        -- invariable words; per-Surface Form frequency counts are optional for
+        -- historical compatibility and omitted uniformly across the regenerated
+        -- catalogue), an optional cumulative_coverage percentage (0 to 100,
+        -- monotonically non-decreasing across ascending ranks in the curated
+        -- catalogue, representing the share of running Polish words accounted for
+        -- by ranks 1..n in the fikcja-up-weighted KWJP100 word-token distribution),
+        -- and optional structured cross-Lemma connections that explicitly identify
+        -- each target Lemma and whether it belongs to the catalogue. Inherently
+        -- reflexive verbs display '<verb> się' as their Lemma headword (and in
+        -- cross-Lemma connection labels targeting them) while retaining their
+        -- canonical single-word slug without 'się', and foreground 'się' in their
+        -- summary, reflexive grammar note and marked Example Sentences.
 
     @invariant InflectionClassificationsAndNotes
         -- Inflecting Lemma Profiles may carry one validated Inflection Class
@@ -324,6 +331,14 @@ contract LemmaLookupAndRanking {
         -- Each active Lemma Profile has a direct stable URL derived from its slug
         -- (retaining the single-word verb slug for inherently reflexive verbs).
         -- Unknown or retired slugs render a clear not-found state.
+
+    @invariant CorpusCoverageAndAttribution
+        -- Opening a full Lemma Profile subtly displays its per-rank cumulative
+        -- corpus coverage percentage (rounded to 1 decimal place) linked to the
+        -- Learner Glossary's Corpus Coverage entry whenever cumulative_coverage is
+        -- present, omitting it cleanly when absent. The public Lemma Reference
+        -- displays a subtle CC-BY 4.0 source attribution credit for KWJP100
+        -- (Corpus of Contemporary Polish, 2011-2020, IPI PAN).
 }
 
 contract LemmaPronunciationPlayback {
@@ -495,13 +510,15 @@ contract PolishLearnerGlossary {
 }
 
 rule PublishLemmaProfile {
-    when: OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, extended_senses, grammar, pitfall, surface_forms, connections)
+    when: OperatorPublishesLemmaProfile(operator, slug, lemma, rank, cumulative_coverage, summary, senses, extended_senses, grammar, pitfall, surface_forms, connections)
     let existing = LemmaProfile{slug: slug}
     requires: rank >= 1
+    requires: cumulative_coverage = null or (cumulative_coverage >= 0 and cumulative_coverage <= 100)
     ensures:
         if exists existing:
             existing.lemma = lemma
             existing.rank = rank
+            existing.cumulative_coverage = cumulative_coverage
             existing.summary = summary
             existing.senses = senses
             existing.extended_senses = extended_senses
@@ -515,6 +532,7 @@ rule PublishLemmaProfile {
                 slug: slug,
                 lemma: lemma,
                 rank: rank,
+                cumulative_coverage: cumulative_coverage,
                 summary: summary,
                 senses: senses,
                 extended_senses: extended_senses,
@@ -529,9 +547,9 @@ rule PublishLemmaProfile {
         -- learner catalogue. Reject profiles whose connections target the profile's
         -- own slug or lemma, whose inflection_classes target unknown Inflection
         -- Classes, that assign 'invariable' outside noun or adjective parts of
-        -- speech, or whose Example Sentences lack valid marked target Lemma spans,
-        -- are not self-contained sentences, or leave obligatory 'się' unblanked on
-        -- inherently reflexive verbs.
+        -- speech, whose cumulative_coverage falls outside 0..100, or whose Example
+        -- Sentences lack valid marked target Lemma spans, are not self-contained
+        -- sentences, or leave obligatory 'się' unblanked on inherently reflexive verbs.
 }
 
 rule RetireLemmaProfile {
@@ -547,7 +565,7 @@ rule RetireLemmaProfile {
 surface OperatorCatalogueManagement {
     facing operator: Operator
     provides:
-        OperatorPublishesLemmaProfile(operator, slug, lemma, rank, summary, senses, extended_senses, grammar, pitfall, surface_forms, connections)
+        OperatorPublishesLemmaProfile(operator, slug, lemma, rank, cumulative_coverage, summary, senses, extended_senses, grammar, pitfall, surface_forms, connections)
         OperatorRetiresLemmaProfile(operator, profile)
 }
 
@@ -558,6 +576,7 @@ surface LearnerLemmaReference {
             profile.slug
             profile.lemma
             profile.rank
+            profile.cumulative_coverage
             profile.summary
             profile.senses
             profile.extended_senses
@@ -573,13 +592,15 @@ surface LearnerLemmaReference {
         -- English gloss, play available Pronunciation Clips, follow interactive
         -- in-catalogue cross-Lemma references, inspect compact linked Inflection
         -- Class badges on browse/search rows (or unlinked Invariable badges for
-        -- indeclinable nouns/adjectives), and open any active Lemma Profile showing
-        -- its linked Inflection Class(es), verb Principal Parts, and spoiler-free
-        -- Inflection Note without signing in and with no signed-in study status
-        -- clutter. Signed-in Learners additionally see live study-status badges
-        -- (with per-direction detail on Lemma Profiles in both mode), toggle Known
-        -- Lemmas inline on browse/search rows and Lemma Profiles, and view or edit
-        -- private Personal Notes on Lemma Profiles.
+        -- indeclinable nouns/adjectives), view the subtle KWJP100 CC-BY 4.0 corpus
+        -- attribution on the public Lemma Reference, and open any active Lemma
+        -- Profile showing its subtle per-rank cumulative corpus coverage (when
+        -- present), linked Inflection Class(es), verb Principal Parts, and
+        -- spoiler-free Inflection Note without signing in and with no signed-in
+        -- study status clutter. Signed-in Learners additionally see live
+        -- study-status badges (with per-direction detail on Lemma Profiles in both
+        -- mode), toggle Known Lemmas inline on browse/search rows and Lemma
+        -- Profiles, and view or edit private Personal Notes on Lemma Profiles.
 }
 
 surface LearnerInflectionGuide {
@@ -728,17 +749,21 @@ contract LemmaSpacedRepetition {
         -- The Study view displays a compact per-Lemma progress breakdown (New,
         -- Learning, Review, Already known) using the conservative Both-mode
         -- status rollup across enabled directions, together with completion ETAs
-        -- for upcoming rank milestones (Top 100, Top 500, Top 1,000, and overall
-        -- active catalogue). Completion ETAs use the Account's rolling actual
-        -- daily new-card pace over the last config.forecast_rolling_window_days
-        -- local calendar days once at least config.forecast_min_active_days
-        -- distinct active days have accumulated in that window. During cold start
-        -- (fewer than config.forecast_min_active_days active days in the rolling
-        -- window), ETAs fall back to the Account's configured daily_new_limit
-        -- clearly labeled "estimated from your daily limit", or show a clear
-        -- paused state when daily_new_limit is 0 with no established rolling pace.
-        -- Retired Lemma Profiles and Known Lemmas are excluded from forecast
-        -- milestone counts.
+        -- and cumulative corpus coverage percentages (rounded to 1 decimal place
+        -- and linked to the Learner Glossary's Corpus Coverage entry when coverage
+        -- data is present) for upcoming rank milestones (Top 100, Top 500,
+        -- Top 1,000, and overall active catalogue). Completion ETAs use the
+        -- Account's rolling actual daily new-card pace over the last
+        -- config.forecast_rolling_window_days local calendar days once at least
+        -- config.forecast_min_active_days distinct active days have accumulated in
+        -- that window. During cold start (fewer than
+        -- config.forecast_min_active_days active days in the rolling window), ETAs
+        -- fall back to the Account's configured daily_new_limit clearly labeled
+        -- "estimated from your daily limit", or show a clear paused state when
+        -- daily_new_limit is 0 with no established rolling pace. Retired Lemma
+        -- Profiles and Known Lemmas are excluded from forecast milestone counts
+        -- while each milestone's cumulative corpus coverage reflects the full
+        -- active catalogue up to that rank threshold.
 
     @invariant BidirectionalReferenceIntegration
         -- Signed-in Learners viewing Lemma Reference browse and search rows see a
