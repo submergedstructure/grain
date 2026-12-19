@@ -20,8 +20,14 @@
 (rmp/defreadmodel :lemma study-schedules
   {:events events/schedule-types
    :version 1
-   :key (fn [{:keys [user-id slug direction]}] [user-id slug direction])
+   :route (fn [event]
+            (if (= :lemma/account-data-erased (:event/type event))
+              (mapv (fn [[slug direction]]
+                      [[(:user-id event) slug direction] event])
+                    (:schedule-keys event))
+              [[[(:user-id event) (:slug event) (:direction event)] event]]))
    :state-schema s/study-schedule-state
+   :include? (fn [state] (not (:erased state)))
    :indexes {:by-user :user-id
              :by-user-slug (fn [{:keys [user-id slug]}] [user-id slug])}}
   "Per-account FSRS-6 scheduling state for directional Polish Lemma Study Cards."
@@ -31,7 +37,12 @@
 (rmp/defreadmodel :lemma known-lemmas
   {:events events/known-lemma-types
    :version 1
-   :key (fn [{:keys [user-id slug]}] [user-id slug])
+   :route (fn [event]
+            (if (= :lemma/account-data-erased (:event/type event))
+              (mapv (fn [slug]
+                      [[(:user-id event) slug] event])
+                    (:known-slugs event))
+              [[[(:user-id event) (:slug event)] event]]))
    :state-schema s/known-lemma-state
    :include? :known
    :indexes {:by-user :user-id}}
@@ -42,7 +53,12 @@
 (rmp/defreadmodel :lemma personal-notes
   {:events events/personal-note-types
    :version 1
-   :key (fn [{:keys [user-id slug]}] [user-id slug])
+   :route (fn [event]
+            (if (= :lemma/account-data-erased (:event/type event))
+              (mapv (fn [slug]
+                      [[(:user-id event) slug] event])
+                    (:note-slugs event))
+              [[[(:user-id event) (:slug event)] event]]))
    :state-schema s/personal-note-state
    :include? (fn [state] (some? (:note state)))
    :indexes {:by-user :user-id}}
@@ -53,8 +69,14 @@
 (rmp/defreadmodel :lemma study-settings
   {:events events/study-settings-types
    :version 1
-   :key :user-id
-   :state-schema s/study-settings-state}
+   :route (fn [event]
+            (if (= :lemma/account-data-erased (:event/type event))
+              (if (:has-settings event)
+                [[(:user-id event) event]]
+                [])
+              [[(:user-id event) event]]))
+   :state-schema s/study-settings-state
+   :include? (fn [state] (not (:erased state)))}
   "Per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
   [state event]
   (logic/study-settings-state state event))
@@ -62,7 +84,12 @@
 (rmp/defreadmodel :lemma study-pacing
   {:events events/study-pacing-types
    :version 1
-   :key :user-id
+   :route (fn [event]
+            (if (= :lemma/account-data-erased (:event/type event))
+              (if (:has-pacing event)
+                [[(:user-id event) event]]
+                [])
+              [[(:user-id event) event]]))
    :state-schema s/study-pacing-state
    :include? (fn [state] (some? (:local-day state)))}
   "Per-account same-day extra-new and review-ahead study pacing allowances."
@@ -375,3 +402,25 @@
                          (rmp/values session :lemma/known-lemmas
                                      {:index :by-user :equals user-id}))
       :settings (rmp/value session :lemma/study-settings user-id)})))
+
+(defn account-erasure-keys
+  "Collect all live study projection keys owned by user-id so deletion erases them in one event."
+  [ctx user-id]
+  (rmp/read-session
+   ctx
+   [:lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing]
+   (fn [session]
+     {:schedule-keys (into []
+                           (map (fn [{:keys [value]}] [(:slug value) (:direction value)]))
+                           (rmp/values session :lemma/study-schedules
+                                       {:index :by-user :equals user-id}))
+      :known-slugs (into []
+                         (map (comp :slug :value))
+                         (rmp/values session :lemma/known-lemmas
+                                     {:index :by-user :equals user-id}))
+      :note-slugs (into []
+                        (map (comp :slug :value))
+                        (rmp/values session :lemma/personal-notes
+                                    {:index :by-user :equals user-id}))
+      :has-settings (some? (rmp/value session :lemma/study-settings user-id))
+      :has-pacing (some? (rmp/value session :lemma/study-pacing user-id))})))

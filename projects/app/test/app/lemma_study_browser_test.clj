@@ -4,39 +4,35 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [config.core :as config]
-            [app.email.interface.protocol :as email-protocol]
             [app.lemma-service.interface :as lemmas]
             [app.user-service.interface :as users]
             [app.web-api.core :as app])
   (:import [com.microsoft.playwright Browser$NewContextOptions Playwright]
            [com.microsoft.playwright.options AriaRole ReducedMotion]
-           [java.net URI]
-           [java.net.http HttpClient HttpClient$Redirect HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
+           [java.net URLEncoder]
+           [java.nio.charset StandardCharsets]
            [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]
-           [java.time Duration]
-           [java.util.concurrent LinkedBlockingQueue TimeUnit]
            [java.util.function Consumer]))
 
-(defn- recording-sender [queue]
-  (reify email-protocol/Email
-    (send! [_ message]
-      (.put queue message)
-      {:message-id "recorded"})))
+(defn- sign-in-browser!
+  "Complete self-serve Email 6-digit OTP sign-in inside the current browser tab."
+  ([page origin email] (sign-in-browser! page origin email "/study"))
+  ([page origin email return-to]
+   (let [encoded-return (URLEncoder/encode return-to StandardCharsets/UTF_8)]
+     (.navigate page (str origin "/auth/sign-in?return-to=" encoded-return))
+     (.waitFor (.locator page "#auth-email-input"))
+     (.fill (.locator page "#auth-email-input") email)
+     (.click (.locator page "#send-otp-btn"))
+     (.waitFor (.locator page "#dev-otp-code"))
+     (let [code (str/trim (.textContent (.locator page "#dev-otp-code")))]
+       (.fill (.locator page "#otp-code-input") code)
+       (.click (.locator page "#verify-otp-btn"))))))
 
-(defn- http-post-form [origin path form-body]
-  (let [client (-> (HttpClient/newBuilder)
-                   (.followRedirects HttpClient$Redirect/NEVER)
-                   (.connectTimeout (Duration/ofSeconds 5))
-                   .build)
-        request (-> (HttpRequest/newBuilder (URI/create (str origin path)))
-                    (.timeout (Duration/ofSeconds 5))
-                    (.header "Content-Type" "application/x-www-form-urlencoded")
-                    (.POST (HttpRequest$BodyPublishers/ofString form-body))
-                    .build)
-        response (.send client request (HttpResponse$BodyHandlers/ofString))]
-    {:status (.statusCode response)
-     :body (.body response)}))
+(defn- create-account!
+  "Create a self-serve account directly in user-service for test pre-seeding."
+  [ctx email]
+  (users/authenticate! ctx {:email-address email :auth-method :email-otp}))
 
 (def ^:private stub-audio-js
   "(() => {
@@ -59,15 +55,13 @@
 
 (deftest catalogue-backed-polish-lemma-study-browser-journey
   (let [dir (.toFile (Files/createTempDirectory "lemma-study-browser-" (make-array FileAttribute 0)))
-        mail (LinkedBlockingQueue.)
         settings (config/load-env
                   {:env "dev"
                    :nrepl-port nil
                    :webserver/http-host "127.0.0.1"
                    :webserver/http-port 0
                    :event-store-conn/type :sqlite
-                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
-                   :email/sender (recording-sender mail)})]
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
       (let [system (app/start settings)
             ctx (::app/context system)
@@ -75,7 +69,6 @@
             origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
         (try
           (lemmas/load-representative-catalogue! ctx)
-          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "learner@example.org"))))
 
           (with-open [playwright (Playwright/create)
                       browser (.launch (.chromium playwright))
@@ -100,20 +93,14 @@
                 (is (= 0 (.count (.locator page "[data-toggle-known-lemma]")))))
 
               (testing "signed-in learner enters Study and sees rank #1 Polish Lemma with Pronunciation Clip autoplay"
-                (http-post-form origin "/auth/magic-link" "email-address=learner%40example.org")
-                (let [message (.poll mail 30 TimeUnit/SECONDS)
-                      verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                  (is (some? verify-path))
-                  (.navigate page (str origin verify-path))
-                  (.waitFor (.locator page "a[href='/study']"))
-                  (.click (.locator page "a[href='/study']"))
-                  (.waitFor (.locator page "#study-card"))
-                  (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-toggle') && window.__lemmaAudioControllerInitialized")
-                  (is (= "być" (.textContent (.locator page "#study-card-headword"))))
-                  (is (= "Rank #1" (.textContent (.locator page "#study-card-rank"))))
-                  (is (= "New: 30" (.textContent (.locator page "#count-new"))))
-                  (.waitForFunction page "() => window.__playedClips.length === 1")
-                  (is (str/includes? (first (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio"))))
+                (sign-in-browser! page origin "learner@example.org" "/study")
+                (.waitFor (.locator page "#study-card"))
+                (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-toggle') && window.__lemmaAudioControllerInitialized")
+                (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                (is (= "Rank #1" (.textContent (.locator page "#study-card-rank"))))
+                (is (= "New: 30" (.textContent (.locator page "#count-new"))))
+                (.waitForFunction page "() => window.__playedClips.length === 1")
+                (is (str/includes? (first (.evaluate page "() => window.__playedClips")) "/lemmas/by%C4%87/audio")))
 
               (testing "revealing card back does not re-autoplay, shows Core Senses, allows manual replay, and links directly to Full Profile and related Lemma Profiles"
                 (.click (.locator page "#reveal-answer-btn"))
@@ -348,15 +335,13 @@
 
 (deftest signed-out-study-preview-and-conservative-migration-browser-journey
   (let [dir (.toFile (Files/createTempDirectory "lemma-preview-migration-" (make-array FileAttribute 0)))
-        mail (LinkedBlockingQueue.)
         settings (config/load-env
                   {:env "dev"
                    :nrepl-port nil
                    :webserver/http-host "127.0.0.1"
                    :webserver/http-port 0
                    :event-store-conn/type :sqlite
-                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
-                   :email/sender (recording-sender mail)})]
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
       (let [system (app/start settings)
             ctx (::app/context system)
@@ -364,9 +349,8 @@
             origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
         (try
           (lemmas/load-representative-catalogue! ctx)
-          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "brandnew@example.org"))))
-          (let [returning-res (users/provision! ctx "returning@example.org")
-                returning-id (-> returning-res :command-result/events first :user-id)
+          (let [returning-res (create-account! ctx "returning@example.org")
+                returning-id (-> returning-res :command/result :user-id)
                 returning-ctx (assoc ctx
                                      :auth-claims {:user-id returning-id :email "returning@example.org"}
                                      :lemma/now-ms (- (System/currentTimeMillis) 60000))]
@@ -451,23 +435,17 @@
                       (.click (.locator page "a[data-nav-link='study']"))
                       (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: EN → PL' && document.querySelector('#count-known')?.textContent === 'Known: 1'")
 
-                      (http-post-form origin "/auth/magic-link" "email-address=brandnew%40example.org")
-                      (let [message (.poll mail 30 TimeUnit/SECONDS)
-                            verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                        (is (some? verify-path))
-                        (.navigate page (str origin verify-path))
-                        (.waitFor (.locator page "a[href='/study']"))
-                        (.click (.locator page "a[href='/study']"))
-                        (.waitFor (.locator page "#study-migration-summary"))
-                        (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
-                          (is (str/includes? summary-text "2 preview reviews"))
-                          (is (str/includes? summary-text "1 known lemma"))
-                          (is (str/includes? summary-text "EN → PL")))
-                        (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
-                        (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: EN → PL' && document.querySelector('#count-known')?.textContent === 'Known: 1'")
-                        (is (= 0 (.count (.locator page "#study-preview-notice"))))
-                        (.click (.locator page "#dismiss-migration-summary-btn"))
-                        (.waitForFunction page "() => !document.querySelector('#study-migration-summary')?.offsetParent"))
+                      (sign-in-browser! page origin "brandnew@example.org" "/study")
+                      (.waitFor (.locator page "#study-migration-summary"))
+                      (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
+                        (is (str/includes? summary-text "2 preview reviews"))
+                        (is (str/includes? summary-text "1 known lemma"))
+                        (is (str/includes? summary-text "EN → PL")))
+                      (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
+                      (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: EN → PL' && document.querySelector('#count-known')?.textContent === 'Known: 1'")
+                      (is (= 0 (.count (.locator page "#study-preview-notice"))))
+                      (.click (.locator page "#dismiss-migration-summary-btn"))
+                      (.waitForFunction page "() => !document.querySelector('#study-migration-summary')?.offsetParent")
                       (is (empty? @errors)))))
 
                 (testing "returning Account merges only New Lemmas and preserves existing schedules, Known Lemmas, and saved direction"
@@ -501,30 +479,24 @@
                       (.selectOption (.locator page "#preview-recall-direction") "both")
                       (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: Both (PL ↔ EN)'")
 
-                      (http-post-form origin "/auth/magic-link" "email-address=returning%40example.org")
-                      (let [message (.poll mail 30 TimeUnit/SECONDS)
-                            verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                        (is (some? verify-path))
-                        (.navigate page (str origin verify-path))
-                        (.waitFor (.locator page "a[href='/study']"))
-                        (.click (.locator page "a[href='/study']"))
-                        (.waitFor (.locator page "#study-migration-summary"))
-                        (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
-                          (is (str/includes? summary-text "1 preview review"))
-                          (is (str/includes? summary-text "1 known lemma"))
-                          (is (str/includes? summary-text "preserved existing account progress for 2 lemmas"))
-                          (is (str/includes? summary-text "kept your saved recall direction")))
-                        (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
-                        (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: PL → EN' && document.querySelector('#count-known')?.textContent === 'Known: 2'")
+                      (sign-in-browser! page origin "returning@example.org" "/study")
+                      (.waitFor (.locator page "#study-migration-summary"))
+                      (let [summary-text (.textContent (.locator page "#study-migration-summary-text"))]
+                        (is (str/includes? summary-text "1 preview review"))
+                        (is (str/includes? summary-text "1 known lemma"))
+                        (is (str/includes? summary-text "preserved existing account progress for 2 lemmas"))
+                        (is (str/includes? summary-text "kept your saved recall direction")))
+                      (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
+                      (.waitForFunction page "() => document.querySelector('#study-direction-badge')?.textContent === 'Mode: PL → EN' && document.querySelector('#count-known')?.textContent === 'Known: 2'")
 
-                        (is (= byc-schedule-before
-                               (lemmas/study-schedule returning-ctx returning-id "być" :pl-to-en)))
-                        (is (= :review
-                               (:state (lemmas/study-schedule returning-ctx returning-id "w" :pl-to-en))))
-                        (is (true? (lemmas/known-lemma? returning-ctx returning-id "nie")))
-                        (is (true? (lemmas/known-lemma? returning-ctx returning-id "mieć")))
-                        (is (= :pl-to-en (:recall-direction (lemmas/learner-study-settings returning-ctx returning-id))))
-                        (is (= 0.85 (:request-retention (lemmas/learner-study-settings returning-ctx returning-id)))))
+                      (is (= byc-schedule-before
+                             (lemmas/study-schedule returning-ctx returning-id "być" :pl-to-en)))
+                      (is (= :review
+                             (:state (lemmas/study-schedule returning-ctx returning-id "w" :pl-to-en))))
+                      (is (true? (lemmas/known-lemma? returning-ctx returning-id "nie")))
+                      (is (true? (lemmas/known-lemma? returning-ctx returning-id "mieć")))
+                      (is (= :pl-to-en (:recall-direction (lemmas/learner-study-settings returning-ctx returning-id))))
+                      (is (= 0.85 (:request-retention (lemmas/learner-study-settings returning-ctx returning-id))))
                       (is (empty? @errors))))))))
           (finally (app/stop system))))
       (finally
@@ -533,15 +505,13 @@
 
 (deftest signed-in-reference-infinite-scroll-preserves-rows-and-scroll-on-live-updates
   (let [dir (.toFile (Files/createTempDirectory "lemma-signed-in-scroll-" (make-array FileAttribute 0)))
-        mail (LinkedBlockingQueue.)
         settings (config/load-env
                   {:env "dev"
                    :nrepl-port nil
                    :webserver/http-host "127.0.0.1"
                    :webserver/http-port 0
                    :event-store-conn/type :sqlite
-                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
-                   :email/sender (recording-sender mail)})]
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
       (let [system (app/start settings)
             ctx (::app/context system)
@@ -552,7 +522,6 @@
             target-slug (:slug target-entry)]
         (try
           (is (= 70 (:published (lemmas/import-catalogue! ctx subset))))
-          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "scroll-learner@example.org"))))
 
           (with-open [playwright (Playwright/create)
                       browser (.launch (.chromium playwright))
@@ -563,14 +532,7 @@
               (.setDefaultTimeout page 15000)
               (.addInitScript context stub-audio-js)
 
-              (http-post-form origin "/auth/magic-link" "email-address=scroll-learner%40example.org")
-              (let [message (.poll mail 30 TimeUnit/SECONDS)
-                    verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                (is (some? verify-path))
-                (.navigate page (str origin verify-path))
-                (.waitFor (.locator page "a[href='/reference']")))
-
-              (.navigate page (str origin "/reference"))
+              (sign-in-browser! page origin "scroll-learner@example.org" "/reference")
               (.waitFor (.locator page "#lemma-results"))
               (.waitForFunction page "() => !!window.__lemmaReferenceScrollInitialized && document.querySelectorAll('#lemma-results > li').length === 50")
 
@@ -614,15 +576,13 @@
 
 (deftest scrollable-study-stream-transitions-history-and-jump-popover-browser-journey
   (let [dir (.toFile (Files/createTempDirectory "lemma-study-stream-" (make-array FileAttribute 0)))
-        mail (LinkedBlockingQueue.)
         settings (config/load-env
                   {:env "dev"
                    :nrepl-port nil
                    :webserver/http-host "127.0.0.1"
                    :webserver/http-port 0
                    :event-store-conn/type :sqlite
-                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
-                   :email/sender (recording-sender mail)})]
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
       (let [system (app/start settings)
             ctx (::app/context system)
@@ -630,8 +590,8 @@
             origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
         (try
           (lemmas/load-representative-catalogue! ctx)
-          (let [prov (users/provision! ctx "stream-learner@example.org")
-                learner-id (-> prov :command-result/events first :user-id)]
+          (let [prov (create-account! ctx "stream-learner@example.org")
+                learner-id (-> prov :command/result :user-id)]
             (is (nil? (:cognitect.anomalies/category prov)))
             (is (some? learner-id))
 
@@ -646,15 +606,9 @@
                     (.setDefaultTimeout page 15000)
                     (.addInitScript context stub-audio-js)
 
-                    (http-post-form origin "/auth/magic-link" "email-address=stream-learner%40example.org")
-                    (let [message (.poll mail 30 TimeUnit/SECONDS)
-                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                      (is (some? verify-path))
-                      (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
-                      (.waitFor (.locator page "#study-card"))
-                      (.waitForFunction page "() => !!window.__lemmaStudyStream && !!window.__lemmaAudioControllerInitialized"))
+                    (sign-in-browser! page origin "stream-learner@example.org" "/study")
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!window.__lemmaStudyStream && !!window.__lemmaAudioControllerInitialized")
 
                     (is (= 0 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
                     (is (not (.isVisible (.locator page "#study-jump-popover"))))
@@ -844,12 +798,10 @@
 
 (deftest study-cards-inflection-display-and-context-preserving-overlay
   (let [dir (.toFile (Files/createTempDirectory "lemma-study-inflection-test-" (make-array FileAttribute 0)))
-        sent (LinkedBlockingQueue.)
         opts (config/load-env {:webserver/http-port 0
                                :webserver/http-host "127.0.0.1"
                                :env "dev"
                                :nrepl-port nil
-                               :email/sender (recording-sender sent)
                                :event-store-conn/type :sqlite
                                :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
@@ -860,7 +812,6 @@
             origin (str "http://127.0.0.1:" port)]
         (try
           (lemmas/load-representative-catalogue! ctx)
-          (users/provision! ctx "inflect-study@example.org")
 
           (with-open [playwright (Playwright/create)
                       browser (.launch (.chromium playwright))]
@@ -933,30 +884,24 @@
                   (.setDefaultTimeout page 15000)
                   (.addInitScript context stub-audio-js)
 
-                  (http-post-form origin "/auth/magic-link" "email-address=inflect-study%40example.org")
-                  (let [message (.poll sent 30 TimeUnit/SECONDS)
-                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                    (is (some? verify-path))
-                    (.navigate page (str origin verify-path))
-                    (.waitFor (.locator page "a[href='/study']"))
-                    (.click (.locator page "a[href='/study']"))
-                    (.waitFor (.locator page "#study-card"))
-                    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide")
+                  (sign-in-browser! page origin "inflect-study@example.org" "/study")
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!customElements.get('sb-modal') && !!customElements.get('sb-tabs') && !!window.__lemmaInflectionGuide")
 
-                    (.click (.locator page "#reveal-answer-btn"))
-                    (.waitFor (.locator page "#study-card-back"))
-                    (.click (.locator page "#add-personal-note-btn"))
-                    (.waitFor (.locator page "#personal-note-input"))
-                    (.fill (.locator page "#personal-note-input") "Unsaved draft note about być")
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#add-personal-note-btn"))
+                  (.waitFor (.locator page "#personal-note-input"))
+                  (.fill (.locator page "#personal-note-input") "Unsaved draft note about być")
 
-                    (.click (.locator page "#study-card a[data-inflection-class='verb-irregular-byc']"))
-                    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
-                    (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
-                    (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
+                  (.click (.locator page "#study-card a[data-inflection-class='verb-irregular-byc']"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === true")
+                  (.click (.locator page "#inflection-guide-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('inflection-guide-modal')?.isOpen === false")
 
-                    (is (.isVisible (.locator page "#personal-note-form")))
-                    (is (= "Unsaved draft note about być" (.inputValue (.locator page "#personal-note-input"))))
-                    (is (empty? @errors)))))))
+                  (is (.isVisible (.locator page "#personal-note-form")))
+                  (is (= "Unsaved draft note about być" (.inputValue (.locator page "#personal-note-input"))))
+                  (is (empty? @errors))))))
           (finally (app/stop system))))
       (finally
         (doseq [file (reverse (file-seq dir))]
@@ -964,12 +909,10 @@
 
 (deftest study-card-focus-prompts-and-collapsible-card-back-details-browser-journey
   (let [dir (.toFile (Files/createTempDirectory "lemma-study-focus-details-" (make-array FileAttribute 0)))
-        sent (LinkedBlockingQueue.)
         opts (config/load-env {:webserver/http-port 0
                                :webserver/http-host "127.0.0.1"
                                :env "dev"
                                :nrepl-port nil
-                               :email/sender (recording-sender sent)
                                :event-store-conn/type :sqlite
                                :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
@@ -997,12 +940,12 @@
                        :pitfall nil
                        :surface-forms [{:form "kina" :frequency 50 :label "genitive sg"}]
                        :connections []}))))
-          (let [signed-in-prov (users/provision! ctx "focus-signed-in@example.org")
-                signed-in-id (-> signed-in-prov :command-result/events first :user-id)
-                brand-new-prov (users/provision! ctx "focus-brand-new@example.org")
-                brand-new-id (-> brand-new-prov :command-result/events first :user-id)
-                returning-prov (users/provision! ctx "focus-returning@example.org")
-                returning-id (-> returning-prov :command-result/events first :user-id)]
+          (let [signed-in-prov (create-account! ctx "focus-signed-in@example.org")
+                signed-in-id (-> signed-in-prov :command/result :user-id)
+                brand-new-prov (create-account! ctx "focus-brand-new@example.org")
+                brand-new-id (-> brand-new-prov :command/result :user-id)
+                returning-prov (create-account! ctx "focus-returning@example.org")
+                returning-id (-> returning-prov :command/result :user-id)]
             (is (some? signed-in-id))
             (is (some? brand-new-id))
             (is (some? returning-id))
@@ -1024,16 +967,10 @@
                       (.setDefaultTimeout page 15000)
                       (.addInitScript context stub-audio-js)
 
-                      (http-post-form origin "/auth/magic-link" "email-address=focus-signed-in%40example.org")
-                      (let [message (.poll sent 30 TimeUnit/SECONDS)
-                            verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                        (is (some? verify-path))
-                        (.navigate page (str origin verify-path))
-                        (.waitFor (.locator page "a[href='/study']"))
-                        (reset! session-cookies (.cookies context))
-                        (.click (.locator page "a[href='/study']"))
-                        (.waitFor (.locator page "#study-card"))
-                        (.waitForFunction page "() => !!customElements.get('sb-details') && !!window.__lemmaStudyStream"))
+                      (sign-in-browser! page origin "focus-signed-in@example.org" "/study")
+                      (.waitFor (.locator page "#study-card"))
+                      (reset! session-cookies (.cookies context))
+                      (.waitForFunction page "() => !!customElements.get('sb-details') && !!window.__lemmaStudyStream")
 
                     (is (= "być" (.textContent (.locator page "#study-card-headword"))))
                     (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
@@ -1160,16 +1097,10 @@
                     (.waitFor (.locator page "#study-card-back"))
                     (is (true? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
 
-                    (http-post-form origin "/auth/magic-link" "email-address=focus-brand-new%40example.org")
-                    (let [message (.poll sent 30 TimeUnit/SECONDS)
-                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                      (is (some? verify-path))
-                      (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
-                      (.waitFor (.locator page "#study-migration-summary"))
-                      (.waitForFunction page "() => document.querySelector('main#app')?.dataset.expandCardBackDetails === 'true'")
-                      (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null"))
+                    (sign-in-browser! page origin "focus-brand-new@example.org" "/study")
+                    (.waitFor (.locator page "#study-migration-summary"))
+                    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.expandCardBackDetails === 'true'")
+                    (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
                     (is (str/includes? (.textContent (.locator page "#study-migration-summary-text"))
                                        "expanded card-back details preference"))
                     (is (true? (:expand-card-back-details (lemmas/learner-study-settings ctx brand-new-id))))
@@ -1195,15 +1126,9 @@
                     (.click (.locator page "#study-card-extra-details summary"))
                     (.waitForFunction page "() => document.querySelector('#study-card-extra-details')?.open === true")
 
-                    (http-post-form origin "/auth/magic-link" "email-address=focus-returning%40example.org")
-                    (let [message (.poll sent 30 TimeUnit/SECONDS)
-                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                      (is (some? verify-path))
-                      (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
-                      (.waitFor (.locator page "#study-migration-summary"))
-                      (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null"))
+                    (sign-in-browser! page origin "focus-returning@example.org" "/study")
+                    (.waitFor (.locator page "#study-migration-summary"))
+                    (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
                     (is (str/includes? (.textContent (.locator page "#study-migration-summary-text"))
                                        "card-back details preference"))
                     (is (false? (:expand-card-back-details (lemmas/learner-study-settings ctx returning-id))))
@@ -1219,12 +1144,10 @@
 (deftest contextual-example-sentences-browser-test
   (let [dir (.toFile (Files/createTempDirectory "grain-lemma-examples-browser-test"
                                                 (make-array FileAttribute 0)))
-        sent (LinkedBlockingQueue.)
         opts (config/load-env {:webserver/http-port 0
                                :webserver/http-host "127.0.0.1"
                                :env "dev"
                                :nrepl-port nil
-                               :email/sender (recording-sender sent)
                                :event-store-conn/type :sqlite
                                :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
@@ -1261,8 +1184,8 @@
                        :pitfall "The thing liked is the grammatical subject, and the person liking it goes in the dative."
                        :surface-forms [{:form "podoba" :frequency 12000 :label "it appeals to (present 3rd sg, with 'się')"}]
                        :connections []}))))
-          (let [prov (users/provision! ctx "examples-browser@example.org")
-                user-id (-> prov :command-result/events first :user-id)]
+          (let [prov (create-account! ctx "examples-browser@example.org")
+                user-id (-> prov :command/result :user-id)]
             (is (some? user-id))
             (with-open [playwright (Playwright/create)
                         browser (.launch (.chromium playwright))]
@@ -1275,15 +1198,9 @@
                     (.setDefaultTimeout page 15000)
                     (.addInitScript context stub-audio-js)
 
-                    (http-post-form origin "/auth/magic-link" "email-address=examples-browser%40example.org")
-                    (let [message (.poll sent 30 TimeUnit/SECONDS)
-                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                      (is (some? verify-path))
-                      (.navigate page (str origin verify-path))
-                      (.waitFor (.locator page "a[href='/study']"))
-                      (.click (.locator page "a[href='/study']"))
-                      (.waitFor (.locator page "#study-card"))
-                      (.waitForFunction page "() => !!window.__lemmaStudyStream"))
+                    (sign-in-browser! page origin "examples-browser@example.org" "/study")
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!window.__lemmaStudyStream")
 
                     (is (= "być" (.textContent (.locator page "#study-card-headword"))))
                     (let [rec-text (.textContent (.locator page "#study-card-recognition-examples"))
@@ -1399,12 +1316,10 @@
 
 (deftest learner-glossary-study-spoiler-safety-context-preservation-and-handoff
   (let [dir (.toFile (Files/createTempDirectory "lemma-study-glossary-test-" (make-array FileAttribute 0)))
-        sent (LinkedBlockingQueue.)
         opts (config/load-env {:webserver/http-port 0
                                :webserver/http-host "127.0.0.1"
                                :env "dev"
                                :nrepl-port nil
-                               :email/sender (recording-sender sent)
                                :event-store-conn/type :sqlite
                                :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
     (try
@@ -1415,7 +1330,6 @@
             origin (str "http://127.0.0.1:" port)]
         (try
           (lemmas/load-representative-catalogue! ctx)
-          (users/provision! ctx "glossary-study@example.org")
 
           (with-open [playwright (Playwright/create)
                       browser (.launch (.chromium playwright))]
@@ -1519,49 +1433,139 @@
                   (.setDefaultTimeout page 15000)
                   (.addInitScript context stub-audio-js)
 
-                  (http-post-form origin "/auth/magic-link" "email-address=glossary-study%40example.org")
-                  (let [message (.poll sent 30 TimeUnit/SECONDS)
-                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
-                    (is (some? verify-path))
-                    (.navigate page (str origin verify-path))
-                    (.waitFor (.locator page "a[href='/study']"))
-                    (.click (.locator page "a[href='/study']"))
-                    (.waitFor (.locator page "#study-card"))
-                    (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary")
+                  (sign-in-browser! page origin "glossary-study@example.org" "/study")
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!customElements.get('sb-modal') && !!window.__lemmaGlossary")
 
-                    (is (= "lemma" (.textContent (.locator page "#study-card-focus-prompt button[data-glossary-term='lemma']"))))
-                    (.click (.locator page "#study-card-focus-prompt button[data-glossary-term='lemma']"))
-                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
-                    (is (= "lemma" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
-                    (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
-                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
-                    (is (not (.isVisible (.locator page "#study-card-back"))))
+                  (is (= "lemma" (.textContent (.locator page "#study-card-focus-prompt button[data-glossary-term='lemma']"))))
+                  (.click (.locator page "#study-card-focus-prompt button[data-glossary-term='lemma']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "lemma" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+                  (is (not (.isVisible (.locator page "#study-card-back"))))
 
-                    (.click (.locator page "#reveal-answer-btn"))
-                    (.waitFor (.locator page "#study-card-back"))
-                    (.click (.locator page "#add-personal-note-btn"))
-                    (.waitFor (.locator page "#personal-note-input"))
-                    (.fill (.locator page "#personal-note-input") "Unsaved mnemonic preserved across glossary lookup")
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#add-personal-note-btn"))
+                  (.waitFor (.locator page "#personal-note-input"))
+                  (.fill (.locator page "#personal-note-input") "Unsaved mnemonic preserved across glossary lookup")
 
-                    (.click (.locator page "#study-card-back button[data-glossary-term='personal-note']"))
-                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
-                    (is (= "personal-note" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
-                    (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
-                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
-                    (is (.isVisible (.locator page "#personal-note-form")))
-                    (is (= "Unsaved mnemonic preserved across glossary lookup"
-                           (.inputValue (.locator page "#personal-note-input"))))
+                  (.click (.locator page "#study-card-back button[data-glossary-term='personal-note']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "personal-note" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false")
+                  (is (.isVisible (.locator page "#personal-note-form")))
+                  (is (= "Unsaved mnemonic preserved across glossary lookup"
+                         (.inputValue (.locator page "#personal-note-input"))))
 
-                    (.click (.locator page "#open-settings-btn"))
-                    (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
-                    (.fill (.locator page "#settings-max-interval") "240")
-                    (.click (.locator page "#fsrs-settings-modal .study-field-label button[data-glossary-term='desired-retention']"))
-                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
-                    (is (= "desired-retention" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
-                    (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
-                    (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false && document.getElementById('fsrs-settings-modal')?.isOpen === true")
-                    (is (= "240" (.inputValue (.locator page "#settings-max-interval"))))
-                    (is (empty? @errors)))))))
+                  (.click (.locator page "#open-settings-btn"))
+                  (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                  (.fill (.locator page "#settings-max-interval") "240")
+                  (.click (.locator page "#fsrs-settings-modal .study-field-label button[data-glossary-term='desired-retention']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
+                  (is (= "desired-retention" (.getAttribute (.locator page "#learner-glossary-modal") "data-active-glossary-slug")))
+                  (.click (.locator page "#learner-glossary-modal [data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false && document.getElementById('fsrs-settings-modal')?.isOpen === true")
+                  (is (= "240" (.inputValue (.locator page "#settings-max-interval"))))
+                  (is (empty? @errors))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest stytch-self-serve-signin-preview-migration-and-account-deletion-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "stytch-browser-journey-" (make-array FileAttribute 0)))
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
+    (try
+      (let [system (app/start opts)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))
+                      context (.newContext browser)
+                      page (.newPage context)]
+            (let [errors (atom [])
+                  email "selfserve-delete@example.org"]
+              (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+              (.setDefaultTimeout page 15000)
+              (.addInitScript context stub-audio-js)
+
+              (testing "signed-out preview -> in-tab 6-digit OTP sign-in -> automatic return to Study & immediate migration"
+                (.navigate page (str origin "/study"))
+                (.waitFor (.locator page "#study-card"))
+                (.waitForFunction page "() => !!window.__lemmaStudyPreview && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+                (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+
+                (.click (.locator page "#reveal-answer-btn"))
+                (.waitFor (.locator page "#study-card-back"))
+                (.click (.locator page "#rate-good"))
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
+                (.click (.locator page "#mark-known-btn"))
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
+
+                (.click (.locator page "#study-sign-in-link"))
+                (.waitFor (.locator page "#auth-sign-in-page"))
+                (.fill (.locator page "#auth-email-input") email)
+                (.click (.locator page "#send-otp-btn"))
+                (.waitFor (.locator page "#dev-otp-code"))
+                (let [code (str/trim (.textContent (.locator page "#dev-otp-code")))]
+                  (.fill (.locator page "#otp-code-input") code)
+                  (.click (.locator page "#verify-otp-btn")))
+
+                (.waitFor (.locator page "#study-migration-summary"))
+                (is (str/includes? (.url page) "/study"))
+                (let [summary (.textContent (.locator page "#study-migration-summary-text"))]
+                  (is (str/includes? summary "1 preview review"))
+                  (is (str/includes? summary "1 known lemma")))
+                (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null")
+                (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie' && document.querySelector('#count-known')?.textContent === 'Known: 1'")
+                (is (= "nie" (.textContent (.locator page "#study-card-headword"))))
+
+                (.click (.locator page "#reveal-answer-btn"))
+                (.waitFor (.locator page "#study-card-back"))
+                (.click (.locator page "#add-personal-note-btn"))
+                (.waitFor (.locator page "#personal-note-input"))
+                (.fill (.locator page "#personal-note-input") "Note before account deletion")
+                (.click (.locator page "#save-personal-note-btn"))
+                (.waitFor (.locator page "#study-personal-note-text")))
+
+              (testing "Account page confirmed deletion signs out, erases study data, and Google OAuth re-signup starts clean"
+                (.click (.locator page "a[data-nav-link='account']"))
+                (.waitFor (.locator page "#account-page"))
+                (is (= email (.textContent (.locator page "#account-email"))))
+                (.waitForFunction page "() => !!customElements.get('sb-modal')")
+
+                (.click (.locator page "#open-delete-account-modal-btn"))
+                (.waitFor (.locator page "#delete-account-modal dialog:modal"))
+                (.click (.locator page "#confirm-delete-account-btn"))
+                (.waitFor (.locator page "#account-deleted-page"))
+                (is (str/includes? (.textContent (.locator page "#account-deleted-page"))
+                                   "Your account has been deleted"))
+
+                (.click (.locator page "#deleted-sign-in-link"))
+                (.waitFor (.locator page "#google-sign-in-btn"))
+                (.click (.locator page "#google-sign-in-btn"))
+                (.waitFor (.locator page "#local-google-oauth-page"))
+                (.fill (.locator page "#local-google-email-input") email)
+                (.click (.locator page "#local-google-continue-btn"))
+
+                (.waitFor (.locator page "#study-card"))
+                (is (str/includes? (.url page) "/study"))
+                (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                (is (= "Known: 0" (.textContent (.locator page "#count-known"))))
+                (is (= "New: 30" (.textContent (.locator page "#count-new")))))
+
+              (is (empty? @errors))))
           (finally (app/stop system))))
       (finally
         (doseq [file (reverse (file-seq dir))]

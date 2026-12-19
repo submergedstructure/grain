@@ -358,10 +358,32 @@
   ([ctx payload]
    (invoke ctx :lemma/request-review-ahead payload)))
 
+(defcommand :lemma erase-account-data
+  {:authorized? (constantly false)
+   :grain.event-model/reads #{:lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}
+   :grain.event-model/produces #{:lemma/account-data-erased}}
+  "Erase all live study projections belonging to a permanently deleted learner account."
+  [{:keys [command] :as ctx}]
+  (let [user-id (:user-id command)
+        snapshot (reads/account-erasure-keys ctx user-id)]
+    (if (or (seq (:schedule-keys snapshot))
+            (seq (:known-slugs snapshot))
+            (seq (:note-slugs snapshot))
+            (:has-settings snapshot)
+            (:has-pacing snapshot))
+      {:command-result/events [(logic/account-data-erased-event user-id snapshot (logic/now-ms ctx))]
+       :command/result {:erased true :user-id user-id}}
+      {:command/result {:erased false :user-id user-id}})))
+
 (defn migrate-study-preview!
   "Conservatively migrate signed-out Study preview activity into the signed-in account."
   [ctx payload]
   (invoke ctx :lemma/migrate-study-preview payload))
+
+(defn erase-account-data!
+  "Erase all live study projections for a permanently deleted learner account."
+  [ctx user-id]
+  (invoke ctx :lemma/erase-account-data {:user-id user-id}))
 
 (defn import-catalogue!
   "Operator API: validate and load a complete batch of Lemma Profiles, retiring removed slugs."

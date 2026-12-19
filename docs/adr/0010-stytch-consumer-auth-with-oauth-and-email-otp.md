@@ -1,0 +1,18 @@
+# Stytch Consumer Auth with Google OAuth, Email 6-Digit OTP, and Self-Serve Account Deletion
+
+To let **Learners** create an **Account** and sign in themselves without **Operator** provisioning—while preserving same-tab conservative migration of signed-out Study Preview progress on mobile and desktop browsers—authentication uses **Stytch Consumer Auth** with **Google OAuth** and **Email 6-digit OTP** inside a native in-app sign-in UI, unified strictly by verified lowercase email address, backed by ~30-day rolling sessions, and paired with immediate irreversible self-serve **Account** deletion. Local development and automated browser suites use a credential-free local `AuthProvider` implementation that is strictly forbidden outside `env = "dev"`.
+
+## Considered Options
+
+- **Keep built-in email magic links (Amazon SES / Mailpit)**: Rejected because magic links break same-tab Study Preview migration on mobile devices (opening an email link often launches an in-app webview or separate browser without the original `localStorage` preview state), require **Operator** provisioning or custom email deliverability/DKIM/bounce operations, and still omit **Google OAuth**.
+- **Hosted third-party login redirect pages or Stytch white-labeled email branding (~$99/mo)**: Rejected because redirecting to an unstyled external page disrupts the native in-app sign-in experience, and paying ~$99/mo for custom email branding is unnecessary during early launch when Stytch's $0/mo (10,000 MAU) free tier covers both **Google OAuth** and **Email 6-digit OTP** with default Stytch email branding.
+- **Separate Accounts per auth provider (Google vs Email OTP)**: Rejected because a **Learner** who signs up with Google on desktop and later enters an Email 6-digit OTP on mobile with the same verified email would inadvertently split their **Study Queue**, **Known Lemmas**, and **Personal Notes** across duplicate **Accounts**.
+- **Soft-delete grace period / delayed Account recovery window**: Rejected because an immediate, irreversible deletion behind an explicit confirmation dialog is simpler, avoids ambiguous ghost states if a **Learner** deletes and re-signs up with the same email, and minimizes retention of personal data.
+- **SQL `DELETE` against the event store on Account deletion**: Rejected because the application preserves append-only event history (`lint_no_sql_delete.bb`). Instead, deletion removes the Stytch identity synchronously first, appends `:user/deleted` (immediately invalidating all active sessions), purges all live **Lemma** study projections for the deleted internal `user-id`, and issues a brand-new `user-id` if the same email ever signs up again.
+
+## Consequences
+
+- **Learners** enter Email 6-digit OTP codes inside the same browser tab where they previewed **Study**, eliminating cross-browser mobile preview loss; signing in returns them to their originating safe relative path (defaulting to `/study`) and runs conservative preview migration immediately.
+- Legacy **Operator** provisioning (`OperatorProvisionsAccount`), built-in magic links (`SignInLink`), Amazon SES, and Mailpit (`compose.yaml`, `components/email*`) are retired in favor of the provider-neutral `app.auth-provider` protocol with Stytch (`auth-provider-stytch`) and dev-only local (`auth-provider-local`) implementations.
+- OTP emails carry Stytch's default branding to stay within the $0/mo free tier until scale justifies the custom-branding add-on.
+- **Operators** retain `OperatorDeactivatesAccount` to immediately invalidate active sessions and block future sign-in for abusive or compromised **Accounts**, distinct from self-serve **Account** deletion which allows clean re-signup as a brand-new **Account**.

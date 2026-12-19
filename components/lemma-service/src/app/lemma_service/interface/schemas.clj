@@ -416,6 +416,22 @@
    [:until-ms :int]
    [:batch-size [:int {:min 1 :max 100}]]])
 
+(def erase-account-data-command
+  "Input schema for erasing live study projections belonging to a deleted learner account."
+  [:map
+   [:user-id :uuid]])
+
+(def account-data-erased-event
+  "Stored event payload when live study projections are erased for a permanently deleted account."
+  [:map
+   [:user-id :uuid]
+   [:schedule-keys [:vector [:tuple :lemma/slug :lemma/study-direction]]]
+   [:known-slugs [:vector :lemma/slug]]
+   [:note-slugs [:vector :lemma/slug]]
+   [:has-settings :boolean]
+   [:has-pacing :boolean]
+   [:erased-at-ms :int]])
+
 (def study-schedule-state
   "Projected per-account FSRS-6 scheduling state for one directional Study Card."
   [:map
@@ -434,6 +450,7 @@
    [:due-ms :int]
    [:last-repeat-ms :int]
    [:first-reviewed-ms :int]
+   [:erased {:optional true} :boolean]
    [:revision :uuid]])
 
 (def known-lemma-state
@@ -465,6 +482,7 @@
    [:timezone :lemma/timezone-id]
    [:daily-new-limit [:int {:min 0}]]
    [:expand-card-back-details :boolean]
+   [:erased {:optional true} :boolean]
    [:updated-at-ms :int]
    [:revision :uuid]])
 
@@ -527,5 +545,6 @@
    :lemma/request-review-ahead request-review-ahead-command
    :lemma/preview-review preview-review
    :lemma/migrate-study-preview migrate-study-preview-command
+   :lemma/erase-account-data erase-account-data-command
    :lemma/study-queue study-queue-query
    :lemma/study-page study-page-query})

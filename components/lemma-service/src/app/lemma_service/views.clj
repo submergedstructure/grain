@@ -483,7 +483,13 @@
 (defn- pos-label [pos]
   (get pos-labels pos (name pos)))
 
-(defn- top-nav-bar [{:keys [active auth-claims]}]
+(defn- sign-in-href [return-to]
+  (if (and (string? return-to) (seq return-to))
+    (str "/auth/sign-in?return-to="
+         (java.net.URLEncoder/encode return-to java.nio.charset.StandardCharsets/UTF_8))
+    "/auth/sign-in"))
+
+(defn- top-nav-bar [{:keys [active auth-claims return-to]}]
   [:nav.app-topbar {:aria-label "Primary navigation"}
    [:div.app-nav-links
     [:a.app-nav-link
@@ -509,10 +515,14 @@
    [:div.app-auth-controls
     (if-let [email (:email auth-claims)]
       (list
-       [:span {:data-signed-in-email email} email]
+       [:a.app-nav-link {:href "/auth/account"
+                         :data-nav-link "account"
+                         :data-signed-in-email email
+                         :title "Account settings"}
+        email]
        [:form.app-auth-form {:method "post" :action "/auth/logout"}
         [:button.lemma-btn.lemma-btn-sm {:type "submit"} "Sign out"]])
-      [:a.lemma-btn.lemma-btn-sm {:href "/auth/sign-in"} "Sign in"])]])
+      [:a.lemma-btn.lemma-btn-sm {:href (sign-in-href return-to)} "Sign in"])]])
 
 (defn- profile-href [slug return-to]
   (ui/href :lemma/profile-page
@@ -1495,7 +1505,9 @@
    (inflection-guide-loader)
    (glossary-loader)
    (glossary-data-node)
-   (top-nav-bar {:active :inflections :auth-claims auth-claims})
+   (top-nav-bar {:active :inflections
+                 :auth-claims auth-claims
+                 :return-to (logic/inflection-guide-href active-tab-slug highlight-class-key)})
    [:div#inflection-guide-standalone
     (cond-> {:data-inflection-active-tab (or active-tab-slug "nouns")}
       (seq highlight-class-key)
@@ -1526,7 +1538,9 @@
      (inflection-guide-loader)
      (glossary-loader)
      (glossary-data-node)
-     (top-nav-bar {:active :glossary :auth-claims auth-claims})
+     (top-nav-bar {:active :glossary
+                   :auth-claims auth-claims
+                   :return-to (logic/glossary-href focused-slug)})
      [:div#learner-glossary-standalone
       (cond-> {:data-glossary-active-category (or active-category-slug "all")
                :data-glossary-query search-text}
@@ -2081,7 +2095,7 @@
        (inflection-guide-loader)
        (glossary-loader)
        (glossary-data-node)
-       (top-nav-bar {:active :reference :auth-claims auth-claims})
+       (top-nav-bar {:active :reference :auth-claims auth-claims :return-to return-to})
        [:header.lemma-header
         [:h1 "Polish Lemma Reference"]
         [:p.lemma-subtitle
@@ -2149,7 +2163,9 @@
                         (inflection-guide-loader)
                         (glossary-loader)
                         (glossary-data-node)
-                        (top-nav-bar {:active :reference :auth-claims auth-claims})
+                        (top-nav-bar {:active :reference
+                                      :auth-claims auth-claims
+                                      :return-to (profile-href slug nil)})
                         [:nav.lemma-nav-row {:aria-label "Lemma navigation"}
                          (when (seq return-to)
                            [:a#lemma-return-link.lemma-btn.lemma-btn-primary
@@ -2430,7 +2446,7 @@
     "Personal notes are private to your account and aren't authored or saved in preview. Sign in to attach private mnemonics to Study Cards and Lemma Profiles."]
    [:div.study-note-actions
     [:a#preview-personal-note-sign-in-link.lemma-btn.lemma-btn-sm
-     {:href "/auth/sign-in"}
+     {:href (sign-in-href "/study")}
      "Sign in to add personal notes"]]])
 
 (defn- study-card-panel [{:keys [current-card preview-intervals counts pacing settings next-due-ms preview? preview-synced?]}
@@ -2643,7 +2659,7 @@
            [:div#study-ahead-actions.study-ahead-actions
             (when preview?
               [:a#study-caught-up-sign-in-link.lemma-btn.lemma-btn-primary
-               {:href "/auth/sign-in"}
+               {:href (sign-in-href "/study")}
                "Sign in to save progress"])
             (when can-extra-new?
               [:button#study-extra-new-btn
@@ -2781,7 +2797,7 @@
      (glossary-prose "Sign in to customize desired retention, maximum review interval, custom 21-weight FSRS-6 parameters, daily new-card limit, and local day timezone. You can switch recall direction right here in preview using the direction selector in the Study toolbar.")]
     [:div.study-card-front-actions
      [:a#preview-settings-sign-in-link.lemma-btn.lemma-btn-primary
-      {:href "/auth/sign-in"}
+      {:href (sign-in-href "/study")}
       "Sign in to customize FSRS-6 settings"]]]
    [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
 
@@ -2931,7 +2947,10 @@
                                (ui/set-signal weights-text "")
                                (ui/action "document.getElementById('settings-weights')?.setCustomValidity('')"))}}
           "Reset to official defaults"]
-         [:button.lemma-btn {:type "button" :data-sb-close "cancel"} "Cancel"]]]])))
+         [:button.lemma-btn {:type "button" :data-sb-close "cancel"} "Cancel"]]
+        [:p.study-field-help
+         [:a#settings-account-link.lemma-connection-link {:href "/auth/account"}
+          "Manage account or delete account"]]]])))
 
 (defn- study-history-note-bridge []
   [:button#study-history-note-dispatch-btn
@@ -2998,7 +3017,7 @@
        (glossary-loader)
        (glossary-data-node)
        [:div#study-sticky-chrome.study-sticky-chrome
-        (top-nav-bar {:active :study :auth-claims nil})
+        (top-nav-bar {:active :study :auth-claims nil :return-to "/study"})
         [:div.study-sticky-controls
          [:span#study-direction-badge.lemma-pill
           "Mode: "
@@ -3030,7 +3049,7 @@
           [:strong "You're not signed in — preview mode is stored only in this browser. "]
           "Sign in to save your progress or pick up where you left off. Any preview progress merges safely without overwriting existing saved progress."]
          [:a#study-sign-in-link.lemma-btn.lemma-btn-primary.lemma-btn-sm
-          {:href "/auth/sign-in"}
+          {:href (sign-in-href "/study")}
           "Sign in"]]]
        [:button#preview-sync-btn
         {:type "button"

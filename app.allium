@@ -24,10 +24,11 @@ contract GrainApplication {
         -- and authorized handlers as people. Refreshing the view preserves live state.
         -- Browsers without WebMCP retain the ordinary UI and do not load the SDK.
 
-    @invariant LocalDevelopmentEmail
-        -- In development, a provisioned account can receive and redeem its sign-in
-        -- link through the local Mailpit inbox without cloud credentials. Production
-        -- never selects the development inbox.
+    @invariant LocalDevelopmentAuthentication
+        -- In development, a Learner can sign in locally via credential-free
+        -- Email 6-digit OTP or simulated Google OAuth without live Stytch
+        -- credentials. Production strictly requires Stytch Consumer Auth and
+        -- never permits the local development provider.
 
     @invariant Stop
         -- Stopping releases the HTTP listener, scheduled work, cache and
@@ -42,90 +43,153 @@ contract StatusProbe {
         -- a projection, contacting an external service or writing an event.
 }
 
--- Magic-link authentication
+-- Stytch authentication and self-serve accounts
 
 contract AccountEmailAddress {
     @invariant ValidMailbox
-        -- Provisioning and sign-in accept a single WHATWG HTML email address of at most
-        -- 254 characters after trimming surrounding whitespace. Accounts use the
-        -- lowercase address as their lookup key. An invalid address cannot create
-        -- an account or receive a sign-in link.
+        -- Sign-in accepts a single WHATWG HTML email address of at most 254
+        -- characters after trimming surrounding whitespace. Accounts use the
+        -- lowercase verified address as their lookup key across Google OAuth and
+        -- Email 6-digit OTP. An invalid address cannot create an Account or
+        -- request an Email 6-digit OTP.
+}
+
+contract StytchAuthentication {
+    @invariant SelfServeUnifiedIdentity
+        -- First-time Learners automatically receive an Account on their first
+        -- Google OAuth or Email 6-digit OTP sign-in without Operator provisioning.
+        -- Signing in with Google OAuth or Email 6-digit OTP using the same
+        -- verified lowercase email address always accesses the exact same Account,
+        -- Study Queue, Known Lemmas, Personal Notes, and StudySettings without
+        -- creating duplicate Accounts.
+
+    @invariant RollingLongLivedSessions
+        -- Authenticated sessions remain valid for config.session_ttl_days days
+        -- and refresh on authenticated activity after
+        -- config.session_refresh_interval_hours hours. Explicit sign-out
+        -- increments session_version, clears the browser session cookie, and
+        -- immediately revokes all earlier sessions for that Account.
+
+    @invariant SafeReturnNavigation
+        -- Sign-in accepts an optional same-origin relative return path (rejecting
+        -- external origins, protocol-relative URLs, and auth endpoints) and
+        -- redirects the Learner back to their originating page on completion,
+        -- defaulting to Study so signed-out Study Preview migration runs
+        -- immediately in the same browser tab.
+
+    @invariant OAuthAndOtpSafety
+        -- Google OAuth sign-in binds PKCE verification and OAuth state to an
+        -- HttpOnly SameSite=Lax browser cookie to prevent CSRF and code
+        -- interception. Email 6-digit OTP codes expire after
+        -- config.otp_expiration_minutes minutes, enforce resend throttling of
+        -- config.otp_resend_cooldown_seconds seconds, and reject invalid or
+        -- expired codes with clear feedback without creating a session.
+
+    @invariant ImmediateIrreversibleAccountDeletion
+        -- From their account area, an authenticated Learner can permanently
+        -- delete their Account behind an explicit confirmation step. Deletion
+        -- removes the Stytch identity first (treating an already-absent Stytch
+        -- user as deleted and returning a retryable error without deleting the
+        -- Account if Stytch is unreachable), immediately signs the Learner out
+        -- across all active sessions, permanently removes or dissociates all
+        -- StudyCardSchedule, KnownLemma, PersonalNote, StudySettings, and
+        -- DailyStudyPacing records from live projections while preserving
+        -- append-only event history, and allows later clean re-signup as a
+        -- brand-new Account with the same email.
 }
 
 entity Account {
     email: String
     active: Boolean
+    deleted: Boolean
     session_version: Integer
 }
 
-entity SignInLink {
-    account: Account
-    expires_at: Timestamp
-    used: Boolean
-}
-
-rule ProvisionAccount {
-    when: OperatorProvisionsAccount(operator, email)
-    requires: not exists Account{email: email}
-    ensures: Account.created(email: email, active: true, session_version: 0)
-}
-
-rule RequestLink {
-    when: LearnerRequestsLink(learner, email)
-    let account = Account{email: email}
-    requires: exists account
-    requires: account.active
-    ensures: SignInLink.created(account: account, expires_at: now + 30.minutes, used: false)
+rule AuthenticateAccount {
+    when: LearnerAuthenticates(learner, email)
+    let existing = Account{email: email}
+    requires: not exists existing or existing.active or existing.deleted
+    ensures:
+        if exists existing and not existing.deleted:
+            SessionIssued(account: existing)
+        else:
+            Account.created(email: email, active: true, deleted: false, session_version: 0)
     @guidance
-        -- Deliver to the registered address. Every learner sees the same acknowledgement.
-}
-
-rule VerifyLink {
-    when: LearnerPresentsLink(learner, link)
-    requires: link.account.active
-    requires: not link.used
-    requires: now < link.expires_at
-    ensures: link.used = true
-    ensures: SessionIssued(account: link.account)
-    @guidance
-        -- The session expires after 24 hours. Verification is bound to the
-        -- tenant, account, current session version and purpose of the signed link.
+        -- Completes Google OAuth or Email 6-digit OTP authentication via Stytch
+        -- (or the credential-free local development provider in development only)
+        -- using the provider-verified lowercase email address. Existing active
+        -- Accounts unify strictly by verified email across methods; previously
+        -- deleted emails receive a brand-new Account identity with clean study
+        -- state; Operator-deactivated Accounts are rejected cleanly.
 }
 
 rule Logout {
     when: AuthenticatedLearnerSignsOut(learner, account)
+    requires: account.active
+    requires: not account.deleted
     ensures: account.session_version = account.session_version + 1
     @guidance
-        -- Clear the browser cookie. Earlier sessions and links cease to authenticate.
+        -- Clear the browser session cookie. Earlier sessions cease to
+        -- authenticate immediately.
+}
+
+rule DeleteAccount {
+    when: AuthenticatedLearnerDeletesAccount(learner, account)
+    requires: account.active
+    requires: not account.deleted
+    ensures: account.active = false
+    ensures: account.deleted = true
+    ensures: account.session_version = account.session_version + 1
+    ensures: AccountDeleted(account: account)
+    @guidance
+        -- Requires explicit confirmation. Deletes the Stytch user first, then
+        -- revokes all active sessions, clears the browser cookie, and triggers
+        -- erasure of the Account's live study projections while preserving
+        -- append-only event history.
+}
+
+rule DeactivateAccount {
+    when: OperatorDeactivatesAccount(operator, account)
+    requires: account.active
+    requires: not account.deleted
+    ensures: account.active = false
+    ensures: account.session_version = account.session_version + 1
+    @guidance
+        -- Active sessions stop authenticating immediately and further sign-in
+        -- attempts for this email are rejected cleanly.
 }
 
 actor Operator {}
 actor Learner {}
 
-surface OperatorProvisioning {
+surface OperatorAccountManagement {
     facing operator: Operator
     provides:
-        OperatorProvisionsAccount(operator, email)
         OperatorDeactivatesAccount(operator, account)
 }
 
 surface BrowserAuthentication {
     facing learner: Learner
     provides:
-        LearnerRequestsLink(learner, email)
-        LearnerPresentsLink(learner, link)
+        LearnerAuthenticates(learner, email)
         AuthenticatedLearnerSignsOut(learner, account)
-}
-
-rule DeactivateAccount {
-    when: OperatorDeactivatesAccount(operator, account)
-    requires: account.active
-    ensures: account.active = false
+        AuthenticatedLearnerDeletesAccount(learner, account)
+    @guarantee NativeInAppSignInAndAccountManagement
+        -- Learners sign in natively with Google OAuth or an Email 6-digit OTP
+        -- code without Operator provisioning, return to their originating page
+        -- (defaulting to Study) with immediate conservative Study Preview
+        -- migration, stay signed in across ~30-day rolling sessions, sign out
+        -- cleanly, or permanently delete their own Account behind an explicit
+        -- confirmation step.
 }
 
 -- Polish lemma reference and lookup
 
 config {
+    session_ttl_days: Integer = 30
+    session_refresh_interval_hours: Integer = 24
+    otp_expiration_minutes: Integer = 10
+    otp_resend_cooldown_seconds: Integer = 60
     lemma_catalogue_batch_size: Integer = 50
     personal_note_max_length: Integer = 1000
     default_request_retention: Decimal = 0.9
@@ -821,8 +885,8 @@ contract LemmaSpacedRepetition {
         -- scroll position. Signed-in Learners persist this preference on their
         -- Account StudySettings for subsequent cards, future sessions, and other
         -- devices; signed-out Learners persist it locally in the browser across
-        -- visits with conservative brand-new-Account migration on magic-link
-        -- sign-in. When a Lemma has no lower secondary details below "Everyday
+        -- visits with conservative brand-new-Account migration on sign-in.
+        -- When a Lemma has no lower secondary details below "Everyday
         -- core senses", both the collapsible section and its toggle are omitted.
 
     @invariant ReversibleKnownLemmaControl
@@ -862,8 +926,9 @@ contract LemmaSpacedRepetition {
         -- config.preview_storage_ttl_days days (bounded to
         -- config.preview_max_reviews reviews); signing in on a different browser
         -- or device leaves preview state local to the original browser until
-        -- signed in there. Signing in via magic link and opening Study in the
-        -- browser with local preview activity automatically runs a conservative
+        -- signed in there. Signing in (via Google OAuth or Email 6-digit OTP)
+        -- and returning to Study in the browser with local preview activity
+        -- automatically runs a conservative
         -- non-destructive migration, displaying a concise confirmation summary
         -- and clearing migrated local preview state: brand-new Accounts import
         -- preview reviews, Known Lemma marks, chosen recall direction, and chosen
@@ -1148,6 +1213,16 @@ rule MigrateStudyPreview {
         -- preview state.
 }
 
+rule EraseDeletedAccountStudyData {
+    when: AccountDeleted(account)
+    requires: account.deleted
+    ensures: AccountStudyDataErased(account: account)
+    @guidance
+        -- Removes all StudyCardSchedule, KnownLemma, PersonalNote, StudySettings,
+        -- and DailyStudyPacing entries for the deleted Account's identity from
+        -- live projections while preserving Grain's append-only event history.
+}
+
 surface LearnerLemmaStudy {
     facing learner: Learner
     provides:
@@ -1181,7 +1256,7 @@ surface LearnerLemmaStudy {
         -- reachable sign-in notice, local persistence for card-back extra-details
         -- preference, sign-in prompts for Personal Notes and advanced FSRS-6
         -- settings, and conservative non-destructive migration into their Account
-        -- upon magic-link sign-in.
+        -- upon sign-in.
 }
 
 -- Repository conventions

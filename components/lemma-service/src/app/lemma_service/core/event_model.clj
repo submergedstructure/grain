@@ -94,7 +94,16 @@
      :produces #{:lemma/study-card-reviewed :lemma/known-lemma-updated :lemma/study-settings-updated}
      :grain/allium [{:spec "app.allium"
                      :kind :rule
-                     :name "MigrateStudyPreview"}]}}
+                     :name "MigrateStudyPreview"}]}
+
+    :lemma/erase-account-data
+    {:description "Erase live study projections for a permanently deleted learner account."
+     :schema s/erase-account-data-command
+     :reads #{:lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}
+     :produces #{:lemma/account-data-erased}
+     :grain/allium [{:spec "app.allium"
+                     :kind :rule
+                     :name "EraseDeletedAccountStudyData"}]}}
 
    :events
    {:lemma/profile-published
@@ -127,7 +136,11 @@
 
     :lemma/review-ahead-requested
     {:description "A signed-in learner unlocked an optional same-day review-ahead batch of Study Cards due soon."
-     :schema s/review-ahead-requested-event}}
+     :schema s/review-ahead-requested-event}
+
+    :lemma/account-data-erased
+    {:description "Live study projections were erased for a permanently deleted learner account."
+     :schema s/account-data-erased-event}}
 
    :read-models
    {:lemma/profiles
@@ -165,6 +178,13 @@
      :consumes events/study-pacing-types
      :version 1
      :schema s/study-pacing-state}}
+
+   :todo-processors
+   {:lemma/erase-deleted-account-data
+    {:description "Erase live study projections when a learner permanently deletes their account."
+     :subscribes #{:user/deleted}
+     :reads #{}
+     :produces #{:lemma/erase-account-data}}}
 
    :queries
    {:lemma/browse
@@ -335,4 +355,14 @@
              {:from [:read-model :lemma/personal-notes] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-settings] :to [:query :lemma/study-page]}
              {:from [:read-model :lemma/study-pacing] :to [:query :lemma/study-page]}
-             {:from [:query :lemma/study-page] :to [:screen :lemma/study-screen]}]}}})
+             {:from [:query :lemma/study-page] :to [:screen :lemma/study-screen]}]}
+
+    :lemma/account-erasure-lifecycle
+    {:description "Deleting a learner account triggers erasure of their live study projections across all per-account read models."
+     :steps [{:from nil :to [:command :lemma/erase-account-data]}
+             {:from [:command :lemma/erase-account-data] :to [:event :lemma/account-data-erased]}
+             {:from [:event :lemma/account-data-erased] :to [:read-model :lemma/study-schedules]}
+             {:from [:event :lemma/account-data-erased] :to [:read-model :lemma/known-lemmas]}
+             {:from [:event :lemma/account-data-erased] :to [:read-model :lemma/personal-notes]}
+             {:from [:event :lemma/account-data-erased] :to [:read-model :lemma/study-settings]}
+             {:from [:event :lemma/account-data-erased] :to [:read-model :lemma/study-pacing]}]}}})

@@ -1937,50 +1937,80 @@
           study-ratings)))
 
 (defn study-schedule-state
-  "Fold per-learner Study Card review events into the current FSRS-6 schedule state, preserving first review timestamp."
+  "Fold per-learner Study Card review and account-erasure events into the current FSRS-6 schedule state."
   [state event]
-  (let [first-reviewed (or (:first-reviewed-ms state)
-                           (:reviewed-at-ms event)
-                           (:last-repeat-ms event))]
-    (assoc
-     (select-keys event [:user-id :slug :direction :fsrs-version :state :step
-                         :stability :difficulty :elapsed-days :scheduled-days
-                         :reps :lapses :due-ms :last-repeat-ms])
-     :first-reviewed-ms first-reviewed
-     :revision (:event/id event))))
+  (if (= :lemma/account-data-erased (:event/type event))
+    (assoc state :erased true :revision (:event/id event))
+    (let [first-reviewed (or (:first-reviewed-ms state)
+                             (:reviewed-at-ms event)
+                             (:last-repeat-ms event))]
+      (assoc
+       (select-keys event [:user-id :slug :direction :fsrs-version :state :step
+                           :stability :difficulty :elapsed-days :scheduled-days
+                           :reps :lapses :due-ms :last-repeat-ms])
+       :first-reviewed-ms first-reviewed
+       :erased false
+       :revision (:event/id event)))))
 
 (defn known-lemma-state
-  "Fold per-learner Known Lemma events into the current Known Lemma state."
-  [_state event]
-  (assoc
-   (select-keys event [:user-id :slug :known :updated-at-ms])
-   :revision (:event/id event)))
+  "Fold per-learner Known Lemma and account-erasure events into the current Known Lemma state."
+  [state event]
+  (if (= :lemma/account-data-erased (:event/type event))
+    (assoc state
+           :known false
+           :updated-at-ms (:erased-at-ms event)
+           :revision (:event/id event))
+    (assoc
+     (select-keys event [:user-id :slug :known :updated-at-ms])
+     :revision (:event/id event))))
 
 (defn personal-note-state
-  "Fold per-learner Personal Note events into the current Personal Note state."
-  [_state event]
-  (assoc
-   (select-keys event [:user-id :slug :note :updated-at-ms])
-   :revision (:event/id event)))
+  "Fold per-learner Personal Note and account-erasure events into the current Personal Note state."
+  [state event]
+  (if (= :lemma/account-data-erased (:event/type event))
+    (assoc state
+           :note nil
+           :updated-at-ms (:erased-at-ms event)
+           :revision (:event/id event))
+    (assoc
+     (select-keys event [:user-id :slug :note :updated-at-ms])
+     :revision (:event/id event))))
 
 (defn study-settings-state
-  "Fold per-learner FSRS-6 settings events into the current settings state."
-  [_state event]
-  (-> (select-keys event [:user-id :request-retention :maximum-interval :weights :updated-at-ms])
-      (assoc :recall-direction (or (:recall-direction event) default-recall-direction)
-             :timezone (or (:timezone event) default-timezone)
-             :daily-new-limit (if (some? (:daily-new-limit event))
-                                (long (:daily-new-limit event))
-                                default-daily-new-limit)
-             :expand-card-back-details (if (some? (:expand-card-back-details event))
-                                         (boolean (:expand-card-back-details event))
-                                         default-expand-card-back-details)
-             :revision (:event/id event))))
+  "Fold per-learner FSRS-6 settings and account-erasure events into the current settings state."
+  [state event]
+  (if (= :lemma/account-data-erased (:event/type event))
+    (assoc state
+           :erased true
+           :updated-at-ms (:erased-at-ms event)
+           :revision (:event/id event))
+    (-> (select-keys event [:user-id :request-retention :maximum-interval :weights :updated-at-ms])
+        (assoc :recall-direction (or (:recall-direction event) default-recall-direction)
+               :timezone (or (:timezone event) default-timezone)
+               :daily-new-limit (if (some? (:daily-new-limit event))
+                                  (long (:daily-new-limit event))
+                                  default-daily-new-limit)
+               :expand-card-back-details (if (some? (:expand-card-back-details event))
+                                           (boolean (:expand-card-back-details event))
+                                           default-expand-card-back-details)
+               :erased false
+               :revision (:event/id event)))))
 
 (defn study-pacing-state
-  "Fold same-day study-ahead pacing requests and review-ahead completions into per-account pacing state."
+  "Fold same-day study-ahead pacing requests, completions, and account-erasure events into per-account pacing state."
   [state event]
   (case (:event/type event)
+    :lemma/account-data-erased
+    {:user-id (:user-id event)
+     :local-day nil
+     :extra-new-allowance 0
+     :review-ahead-started-ms nil
+     :review-ahead-until-ms nil
+     :review-ahead-remaining 0
+     :review-ahead-completed #{}
+     :request-revision nil
+     :revision (:event/id event)}
+
     :lemma/extra-new-cards-requested
     (let [same-day? (and (:user-id state) (= (:local-day state) (:local-day event)))
           prev-extra (if same-day? (long (or (:extra-new-allowance state) 0)) 0)]
@@ -2035,6 +2065,19 @@
        :review-ahead-completed #{}
        :request-revision nil
        :revision (:event/id event)})))
+
+(defn account-data-erased-event
+  "Build the :lemma/account-data-erased event for purging live study projections of a deleted account."
+  [user-id {:keys [schedule-keys known-slugs note-slugs has-settings has-pacing]} erased-at-ms]
+  (es/->event {:type :lemma/account-data-erased
+               :tags #{[:user user-id]}
+               :body {:user-id user-id
+                      :schedule-keys (vec schedule-keys)
+                      :known-slugs (vec known-slugs)
+                      :note-slugs (vec note-slugs)
+                      :has-settings (boolean has-settings)
+                      :has-pacing (boolean has-pacing)
+                      :erased-at-ms (long erased-at-ms)}}))
 
 (defn study-schedule-transition
   "Build an event and CAS guard for recording one learner's review on one Study Card."

@@ -1,11 +1,11 @@
 {:env "dev"
  :auth/public-origin "http://127.0.0.1:8080"
  :auth/signing-secret nil
- :email/provider nil
- :email/mailpit-url "http://127.0.0.1:8025"
- :email/mailpit-from "sign-in@app.test"
- :email/from nil
- :email/region nil
+ :auth/provider nil
+ :stytch/project-id nil
+ :stytch/secret nil
+ :stytch/public-token nil
+ :stytch/base-url "https://api.stytch.com"
  :ui/asset-root "/assets"
  :webserver/http-host "127.0.0.1"
  :webserver/http-port 8080
