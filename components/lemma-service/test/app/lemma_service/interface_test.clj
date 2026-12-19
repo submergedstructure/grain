@@ -3051,4 +3051,34 @@
           (is (every? #(some? (lemmas/glossary-entry %)) glossary-terms))
           (is (nil? (lemmas/glossary-entry "forgetting-curve")))
           (is (= #{"https://kwjp.pl" "https://creativecommons.org/licenses/by/4.0/"}
-                 external-hrefs)))))))
+                 external-hrefs))
+          (is (str/includes? rendered "Lexibench"))
+          (is (str/includes? rendered "Faster language learning, built on a modern foundation."))
+          (is (str/includes? rendered "data-nav-link \"brand\"")))))))
+
+(deftest lexibench-branding-titles-and-head-metadata
+  (testing "every Datastar page query declares a Lexibench browser title"
+    (doseq [[qname expected]
+            [[:lemma/landing-page "Lexibench — Faster language learning, built on a modern foundation."]
+             [:lemma/study-page "Study Polish — Lexibench"]
+             [:lemma/catalogue-page "Polish Lemma Reference — Lexibench"]
+             [:lemma/profile-page "Polish Lemma Profile — Lexibench"]
+             [:lemma/inflection-guide-page "Polish Inflection Guide — Lexibench"]
+             [:lemma/glossary-page "Polish Learner Glossary — Lexibench"]]]
+      (is (= expected (get-in @qp/query-registry* [qname :datastar/title])) (str qname))))
+
+  (testing "datastar-route-overrides attaches Lexibench favicon, meta description, and Open Graph tags per route while preserving base head scripts"
+    (let [base-head [[:script {:type "module" :src "/assets/example.js"}]]
+          overrides (lemmas/datastar-route-overrides "/assets" base-head)
+          landing-head (pr-str (get-in overrides [:lemma/landing-page :datastar/shim-opts :head]))
+          study-head (pr-str (get-in overrides [:lemma/study-page :datastar/shim-opts :head]))
+          profile-head (pr-str (get-in overrides [:lemma/profile-page :datastar/shim-opts :head]))]
+      (is (= 6 (count overrides)))
+      (is (str/includes? landing-head "/assets/favicon.svg"))
+      (is (str/includes? landing-head "/favicon.ico"))
+      (is (str/includes? landing-head "https://lexibench.com/"))
+      (is (str/includes? landing-head "https://lexibench.com/assets/lexibench-og.png"))
+      (is (str/includes? landing-head "Faster language learning, built on a modern foundation."))
+      (is (str/includes? landing-head "/assets/example.js"))
+      (is (str/includes? study-head "https://lexibench.com/study"))
+      (is (not (str/includes? profile-head ":property \"og:url\""))))))

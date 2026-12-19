@@ -53,6 +53,17 @@ contract GrainApplication {
         -- StudySettings, and LemmaProfiles while rebuilding disposable
         -- projection state.
 
+    @invariant LexibenchBrandingAndMetadata
+        -- Public and authenticated web pages present cohesive Lexibench
+        -- branding with a clickable Lexibench header wordmark, clean
+        -- Lexibench-branded browser tab titles, a publicly served cacheable
+        -- favicon without session cookies, and shareable link-preview metadata
+        -- (meta description and Open Graph tags targeting the canonical
+        -- https://lexibench.com origin) featuring the tagline "Faster language
+        -- learning, built on a modern foundation." while keeping the Polish
+        -- study experience focused and authentic without unbuilt language
+        -- tracks or language-switcher navigation.
+
     @invariant Stop
         -- Stopping releases the HTTP listener, scheduled work, cache and
         -- event store. A failed start releases resources already acquired.
@@ -718,15 +729,17 @@ surface LearnerGlossary {
 contract PublicLandingPage {
     @invariant SignedOutLandingExperience
         -- Signed-out Learners visiting the root URL (/) see a dedicated public
-        -- landing page rather than a sign-in wall or temporary redirect. The page
-        -- opens with a focused hero explaining how daily practice builds a
-        -- foundation for efficient and rapid Polish learning, pairing a clear
-        -- primary call-to-action straight into the interactive signed-out Study
-        -- Preview (/study), a secondary Sign In call-to-action (/auth/sign-in,
-        -- returning signed-in Learners to Study so local preview progress migrates
-        -- conservatively), navigation links to the public Polish Lemma Reference,
-        -- Inflection Guide, and Learner Glossary, and a repeat primary CTA at the
-        -- bottom of the page.
+        -- Lexibench landing page rather than a sign-in wall or temporary
+        -- redirect. The page opens with a focused hero presenting the Lexibench
+        -- tagline ("Faster language learning, built on a modern foundation.")
+        -- and explaining how daily practice builds a foundation for efficient
+        -- and rapid Polish learning, pairing a clear primary call-to-action
+        -- straight into the interactive signed-out Study Preview (/study), a
+        -- secondary Sign In call-to-action (/auth/sign-in, returning signed-in
+        -- Learners to Study so local preview progress migrates conservatively),
+        -- navigation links to the public Polish Lemma Reference, Inflection
+        -- Guide, and Learner Glossary, and a repeat primary CTA at the bottom
+        -- of the page.
 
     @invariant Kwjp100CoverageGraph
         -- Below the hero, the first narrative section explains why learning

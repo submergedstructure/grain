@@ -5,11 +5,36 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [config.core :as config]
+            [app.jwt.interface :as jwt]
             [app.lemma-service.interface :as lemmas]
             [app.user-service.interface :as users]
             [app.web-api.core :as app])
-  (:import [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]))
+  (:import [java.net URI]
+           [java.net.http HttpClient HttpClient$Redirect HttpRequest HttpResponse$BodyHandlers]
+           [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]
+           [java.time Duration]))
+
+(defn- http-get [port path headers]
+  (let [client (-> (HttpClient/newBuilder)
+                   (.followRedirects HttpClient$Redirect/NEVER)
+                   .build)
+        builder (-> (HttpRequest/newBuilder (URI/create (str "http://127.0.0.1:" port path)))
+                    (.timeout (Duration/ofSeconds 5))
+                    .GET)
+        _ (doseq [[k v] headers]
+            (.header builder k v))
+        response (.send client (.build builder) (HttpResponse$BodyHandlers/ofString))]
+    {:status (.statusCode response)
+     :headers (into {} (map (fn [[k vs]] [(str/lower-case k) (vec vs)])) (.map (.headers response)))
+     :body (.body response)}))
+
+(defn- first-header [response header-name]
+  (first (get-in response [:headers (str/lower-case header-name)])))
+
+(defn- has-meta? [html attr-name attr-val content-val]
+  (or (str/includes? html (str attr-name "=\"" attr-val "\" content=\"" content-val "\""))
+      (str/includes? html (str "content=\"" content-val "\" " attr-name "=\"" attr-val "\""))))
 
 (defn- delete-tree! [dir]
   (when (and dir (.exists (io/file dir)))
@@ -116,21 +141,121 @@
     (let [{:keys [exit err]} (sh/sh "sh" "-n" "deploy/entrypoint.sh")]
       (is (zero? exit) err)))
 
-  (testing "Fly.io and Litestream deployment configs specify EU single-node, 2 GB RAM, persistent volume, SSE concurrency, and off-box daily backups"
+  (testing "Fly.io, Litestream, ADR 0012, and deployment cutover runbook specify concrete Lexibench production settings"
     (let [fly-toml (slurp "fly.toml")
           litestream-yml (slurp "deploy/litestream.yml")
-          dockerfile (slurp "Dockerfile")]
+          dockerfile (slurp "Dockerfile")
+          deployment-md (slurp "docs/deployment.md")
+          adr-0012 (slurp "docs/adr/0012-lexibench-domain-cutover-and-branding.md")]
+      (is (str/includes? fly-toml "app = \"lexibench\""))
+      (is (not (str/includes? fly-toml "grain-polish-study")))
       (is (str/includes? fly-toml "primary_region = \"fra\""))
       (is (str/includes? fly-toml "memory = \"2gb\""))
       (is (str/includes? fly-toml "auto_stop_machines = \"off\""))
       (is (str/includes? fly-toml "min_machines_running = 1"))
+      (is (str/includes? fly-toml "source = \"lexibench_data\""))
       (is (str/includes? fly-toml "destination = \"/data\""))
       (is (str/includes? fly-toml "path = \"/healthcheck\""))
       (is (str/includes? fly-toml "CATALOGUE__AUTO_SEED = \"true\""))
+      (is (str/includes? fly-toml "BACKUP_S3_PATH = \"lexibench/events.sqlite\""))
       (is (str/includes? fly-toml "soft_limit = 400"))
       (is (str/includes? fly-toml "hard_limit = 500"))
       (is (str/includes? litestream-yml "path: /data/events.sqlite"))
+      (is (str/includes? litestream-yml "lexibench/events.sqlite"))
       (is (str/includes? litestream-yml "snapshot-interval: 24h"))
       (is (str/includes? litestream-yml "retention: 720h"))
       (is (str/includes? dockerfile "clojure -T:build uber"))
-      (is (str/includes? dockerfile "litestream/litestream:")))))
+      (is (str/includes? dockerfile "litestream/litestream:"))
+      (doseq [needle ["lexibench.com"
+                      "www.lexibench.com"
+                      "test.lexibench.com"
+                      "lexibench-backups"
+                      "d55b062637980b94f707f6fb05281a88"
+                      "Me@jamiep.org"
+                      "X-Robots-Tag"
+                      "noindex, nofollow"
+                      "https://lexibench.com/auth/oauth/google/callback"
+                      "64.29.17.1"
+                      "216.198.79.1"
+                      "lexibench-app"
+                      "CF_API_TOKEN"
+                      "Name.com"
+                      "0012-lexibench-domain-cutover-and-branding.md"]]
+        (is (str/includes? deployment-md needle) (str "docs/deployment.md missing " needle)))
+      (doseq [stale ["grain-polish-study" "app.example.com" "grain-polish-backups"]]
+        (is (not (str/includes? deployment-md stale)) (str "docs/deployment.md still contains placeholder " stale)))
+      (doseq [needle ["Faster language learning, built on a modern foundation."
+                      "lexibench.com"
+                      "www.lexibench.com"
+                      "test.lexibench.com"
+                      "d55b062637980b94f707f6fb05281a88"
+                      "X-Robots-Tag: noindex, nofollow"
+                      "#36"
+                      "64.29.17.1"
+                      "216.198.79.1"]]
+        (is (str/includes? adr-0012 needle) (str "ADR 0012 missing " needle))))))
+
+(deftest lexibench-http-branding-metadata-and-favicon-caching
+  (let [root (.toFile (Files/createTempDirectory "lexibench-http-branding-" (make-array FileAttribute 0)))
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :auth/signing-secret "test-signing-secret-at-least-32-characters-long"
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file root "events.sqlite"))})
+        system (app/start opts)]
+    (try
+      (let [ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            otp (users/start-email-otp! ctx "branding-learner@example.org" nil "/study")
+            verified (users/verify-email-otp! ctx (:challenge-token otp) (:dev-code otp))
+            claims (users/session ctx (:session-token verified))
+            now-sec (long (/ (System/currentTimeMillis) 1000))
+            refresh-due-token (jwt/sign (:auth/secret ctx) "session"
+                                        {:tenant-id (str (:tenant-id ctx))
+                                         :user-id (str (:user-id claims))
+                                         :email (:email claims)
+                                         :version 0
+                                         :iat (- now-sec (* 2 86400))}
+                                        (+ now-sec (* 28 86400)))
+            cookie-headers {"Cookie" (str "auth-token=" refresh-due-token)}]
+        (testing "all public and authenticated HTML routes serve Lexibench titles, lang=en, favicon links, and Open Graph metadata"
+          (doseq [[path hdrs expected-title expected-og-url]
+                  [["/" {} "Lexibench — Faster language learning, built on a modern foundation." "https://lexibench.com/"]
+                   ["/study" {} "Study Polish — Lexibench" "https://lexibench.com/study"]
+                   ["/reference" {} "Polish Lemma Reference — Lexibench" "https://lexibench.com/reference"]
+                   ["/lemmas/by%C4%87" {} "Polish Lemma Profile — Lexibench" nil]
+                   ["/inflections" {} "Polish Inflection Guide — Lexibench" "https://lexibench.com/inflections"]
+                   ["/glossary" {} "Polish Learner Glossary — Lexibench" "https://lexibench.com/glossary"]
+                   ["/auth/sign-in" {} "Sign in — Lexibench" "https://lexibench.com/auth/sign-in"]
+                   ["/auth/account" cookie-headers "Account — Lexibench" nil]
+                   ["/auth/account-deleted" {} "Account deleted — Lexibench" nil]]]
+            (let [resp (http-get port path hdrs)
+                  body (:body resp)]
+              (is (= 200 (:status resp)) path)
+              (is (= "no-store" (first-header resp "cache-control")) path)
+              (is (str/includes? body "lang=\"en\"") path)
+              (is (str/includes? body (str "<title>" expected-title "</title>")) path)
+              (is (str/includes? body "/assets/favicon.svg") path)
+              (is (str/includes? body "/favicon.ico") path)
+              (is (str/includes? body "name=\"description\"") path)
+              (is (has-meta? body "property" "og:site_name" "Lexibench") path)
+              (is (has-meta? body "property" "og:type" "website") path)
+              (is (has-meta? body "property" "og:image" "https://lexibench.com/assets/lexibench-og.png") path)
+              (is (has-meta? body "name" "twitter:card" "summary_large_image") path)
+              (when expected-og-url
+                (is (has-meta? body "property" "og:url" expected-og-url) path)))))
+
+        (testing "favicon and Open Graph image assets are publicly cacheable without leaking Set-Cookie"
+          (doseq [path ["/assets/favicon.svg" "/favicon.ico" "/assets/lexibench-og.png"]]
+            (let [resp (http-get port path cookie-headers)]
+              (is (= 200 (:status resp)) path)
+              (is (= "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400"
+                     (first-header resp "cache-control"))
+                  path)
+              (is (nil? (first-header resp "set-cookie")) path)))))
+      (finally
+        (app/stop system)
+        (delete-tree! root)))))

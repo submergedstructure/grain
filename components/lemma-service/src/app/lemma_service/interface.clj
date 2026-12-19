@@ -7,7 +7,8 @@
             [app.lemma-service.core.logic :as logic]
             [app.lemma-service.core.processors]
             [app.lemma-service.core.queries :as queries]
-            [app.lemma-service.core.read-models :as reads]))
+            [app.lemma-service.core.read-models :as reads]
+            [app.lemma-service.views :as views]))
 
 (def publish-profile! commands/publish-profile!)
 (def retire-profile! commands/retire-profile!)
@@ -81,3 +82,9 @@
 (def connection-kind->glossary-slug logic/connection-kind->glossary-slug)
 (def study-status->glossary-slug logic/study-status->glossary-slug)
 (def study-state->glossary-slug logic/study-state->glossary-slug)
+(def brand-name views/brand-name)
+(def brand-tagline views/brand-tagline)
+(def canonical-origin views/canonical-origin)
+(def page-head-metadata views/page-head-metadata)
+(def default-page-head views/default-page-head)
+(def datastar-route-overrides views/datastar-route-overrides)

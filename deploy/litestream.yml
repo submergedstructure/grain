@@ -3,7 +3,7 @@ dbs:
     replicas:
       - type: s3
         bucket: ${BACKUP_S3_BUCKET}
-        path: ${BACKUP_S3_PATH:-grain/events.sqlite}
+        path: ${BACKUP_S3_PATH:-lexibench/events.sqlite}
         endpoint: ${BACKUP_S3_ENDPOINT}
         region: ${BACKUP_S3_REGION:-auto}
         force-path-style: true

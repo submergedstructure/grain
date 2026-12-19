@@ -1,5 +1,6 @@
 (ns app.user-service.email-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [malli.core :as m]
             [app.auth-provider.interface.protocol :as auth-protocol]
             [app.user-service.core.logic :as logic]
@@ -131,3 +132,20 @@
       (is (= "/reference?q=by%C4%87" (:return-to decoded)))
       (is (= (:code-challenge @captured) (logic/pkce-challenge (:code-verifier decoded)))))
     (is (= :invalid-email (:error (users/start-email-otp! ctx "user@bad_domain.example" nil "/study"))))))
+
+(deftest lexibench-auth-page-branding-and-metadata
+  (let [pages [["sign-in" (users/sign-in-page {:return-to "/study"}) "Sign in — Lexibench"]
+               ["verify-otp" (users/verify-otp-page {:email "learner@example.org" :return-to "/study"}) "Enter 6-digit code — Lexibench"]
+               ["local-oauth" (users/local-google-oauth-page {:code-challenge "abc" :state "xyz"}) "Local Google Sign-In (Development Only) — Lexibench"]
+               ["account" (users/account-page {:email "learner@example.org"}) "Account — Lexibench"]
+               ["account-deleted" (users/account-deleted-page) "Account deleted — Lexibench"]]]
+    (doseq [[label html expected-title] pages]
+      (testing (str label " renders Lexibench wordmark, title, favicon, and Open Graph metadata")
+        (is (str/includes? html (str "<title>" expected-title "</title>")) label)
+        (is (not (str/includes? html "— Polish Study")) label)
+        (is (str/includes? html "data-nav-link=\"brand\"") label)
+        (is (str/includes? html ">Lexibench</span>") label)
+        (is (str/includes? html "href=\"/assets/favicon.svg\"") label)
+        (is (str/includes? html "href=\"/favicon.ico\"") label)
+        (is (str/includes? html "property=\"og:site_name\" content=\"Lexibench\"") label)
+        (is (str/includes? html "https://lexibench.com/assets/lexibench-og.png") label)))))

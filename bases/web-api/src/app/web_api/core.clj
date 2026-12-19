@@ -105,8 +105,9 @@
 (defn- static-asset-request? [ui-asset-root {:keys [request-method uri]}]
   (and (contains? #{:get :head} request-method)
        (string? uri)
-       (string? ui-asset-root)
-       (str/starts-with? uri (str ui-asset-root "/"))))
+       (or (= "/favicon.ico" uri)
+           (and (string? ui-asset-root)
+                (str/starts-with? uri (str ui-asset-root "/"))))))
 
 (defn- sse-response? [headers]
   (when-let [content-type (header-value headers "content-type")]
@@ -139,22 +140,25 @@
                request-context))}))
 
 (defmethod ig/init-key ::http [_ {:keys [context host port ui-asset-root agent-adapter]}]
-  (let [routes (set/union
+  (let [base-head (list [:script {:type "module"
+                                  :src (str ui-asset-root "/starbase-modal-95880e351cf3.js")}]
+                        [:script {:type "module"
+                                  :src (str ui-asset-root "/starbase-details-944a4431231b.js")}]
+                        [:script {:type "module"
+                                  :src (str ui-asset-root "/starbase-toggle-3ac44fbb4e28.js")}]
+                        (agent/page-head (or agent-adapter sdk/adapter) ui-asset-root))
+        routes (set/union
                 (auth-http/with-session
                  context
                  (set/union (auth-http/routes context)
                             (commands/routes context)
                             (queries/routes context)
-                            (datastar/routes context {}
+                            (datastar/routes context
+                              (lemmas/datastar-route-overrides ui-asset-root base-head)
                               {:datastar/shim-opts
-                               {:datastar-url (str ui-asset-root "/datastar-rocket-1.0.5.js")
-                                :head (list [:script {:type "module"
-                                                      :src (str ui-asset-root "/starbase-modal-95880e351cf3.js")}]
-                                            [:script {:type "module"
-                                                      :src (str ui-asset-root "/starbase-details-944a4431231b.js")}]
-                                            [:script {:type "module"
-                                                      :src (str ui-asset-root "/starbase-toggle-3ac44fbb4e28.js")}]
-                                            (agent/page-head (or agent-adapter sdk/adapter) ui-asset-root))}})
+                               {:html-attrs {:lang "en"}
+                                :datastar-url (str ui-asset-root "/datastar-rocket-1.0.5.js")
+                                :head (concat (lemmas/default-page-head ui-asset-root) base-head)}})
                             #{["/actions" :post [(datastar/action-handler context {})] :route-name ::actions]}))
                 (lemmas/audio-routes context)
                 #{["/healthcheck" :get

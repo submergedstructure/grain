@@ -5,6 +5,97 @@
   (:import [java.time Instant]
            [java.util Locale]))
 
+;; --- Brand & Document Head Metadata ---
+
+(def brand-name
+  "Public product brand name."
+  "Lexibench")
+
+(def brand-tagline
+  "Public Lexibench tagline displayed on the landing page and link previews."
+  "Faster language learning, built on a modern foundation.")
+
+(def canonical-origin
+  "Canonical production origin used for Open Graph and canonical document metadata."
+  "https://lexibench.com")
+
+(def ^:private default-description
+  (str brand-tagline
+       " Build lasting Polish vocabulary with high-frequency lemmas, native pronunciation audio, grammar references, and FSRS-6 spaced repetition."))
+
+(def ^:private route-head-metadata
+  {:lemma/landing-page
+   {:title (str brand-name " — " brand-tagline)
+    :description default-description
+    :path "/"}
+
+   :lemma/study-page
+   {:title (str "Study Polish — " brand-name)
+    :description "Practice high-frequency Polish lemmas with FSRS-6 spaced repetition, native pronunciation clips, and contextual example sentences on Lexibench."
+    :path "/study"}
+
+   :lemma/catalogue-page
+   {:title (str "Polish Lemma Reference — " brand-name)
+    :description "Browse and search the top 1,000 everyday Polish lemmas with plain-English senses, grammar essentials, surface forms, and pronunciation audio on Lexibench."
+    :path "/reference"}
+
+   :lemma/profile-page
+   {:title (str "Polish Lemma Profile — " brand-name)
+    :description "Plain-English Polish lemma profile with everyday senses, example sentences, grammar essentials, inflection classes, and pronunciation audio on Lexibench."
+    :path nil}
+
+   :lemma/inflection-guide-page
+   {:title (str "Polish Inflection Guide — " brand-name)
+    :description "Compact five-tab Polish inflection guide for nouns, adjectives, pronouns, numerals, and verbs with bolded endings and stem-alternation notes on Lexibench."
+    :path "/inflections"}
+
+   :lemma/glossary-page
+   {:title (str "Polish Learner Glossary — " brand-name)
+    :description "Plain-English Polish grammar and spaced-repetition glossary for English-speaking learners on Lexibench."
+    :path "/glossary"}})
+
+(defn page-head-metadata
+  "Build Lexibench favicon, description, canonical, Open Graph, and Twitter Card Hiccup elements for a page head."
+  [ui-asset-root {:keys [title description path]}]
+  (let [asset-root (or ui-asset-root "/assets")
+        og-image-url (str canonical-origin asset-root "/lexibench-og.png")
+        og-url (when (seq path) (str canonical-origin path))]
+    (remove nil?
+            (list
+             [:link {:rel "icon" :type "image/svg+xml" :href (str asset-root "/favicon.svg")}]
+             [:link {:rel "icon" :href "/favicon.ico" :sizes "any"}]
+             [:meta {:name "theme-color" :content "#9b2226"}]
+             [:meta {:name "description" :content description}]
+             (when og-url [:link {:rel "canonical" :href og-url}])
+             [:meta {:property "og:site_name" :content brand-name}]
+             [:meta {:property "og:type" :content "website"}]
+             [:meta {:property "og:title" :content title}]
+             [:meta {:property "og:description" :content description}]
+             (when og-url [:meta {:property "og:url" :content og-url}])
+             [:meta {:property "og:image" :content og-image-url}]
+             [:meta {:property "og:image:width" :content "1200"}]
+             [:meta {:property "og:image:height" :content "630"}]
+             [:meta {:property "og:image:alt" :content (str brand-name " — " brand-tagline)}]
+             [:meta {:name "twitter:card" :content "summary_large_image"}]
+             [:meta {:name "twitter:title" :content title}]
+             [:meta {:name "twitter:description" :content description}]
+             [:meta {:name "twitter:image" :content og-image-url}]))))
+
+(defn default-page-head
+  "Return default Lexibench head metadata Hiccup elements for Datastar pages."
+  [ui-asset-root]
+  (page-head-metadata ui-asset-root (get route-head-metadata :lemma/landing-page)))
+
+(defn datastar-route-overrides
+  "Build per-route Datastar shim-opt overrides combining route-specific Lexibench head metadata with shared base head scripts."
+  [ui-asset-root base-head]
+  (into {}
+        (map (fn [[query-name meta-spec]]
+               [query-name {:datastar/shim-opts
+                            {:head (concat (page-head-metadata ui-asset-root meta-spec)
+                                           base-head)}}]))
+        route-head-metadata))
+
 ;; --- Labels & Shared Styling ---
 
 (def ^:private pos-labels
@@ -332,14 +423,20 @@
    ".lemma-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.84rem; }"
    ".lemma-footer a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }"
    ".lemma-footer a:hover { color: var(--accent); }"
-   ".app-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; "
-   "padding-bottom: 0.9rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--border); }"
-   ".app-nav-links { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
-   ".app-nav-link { padding: 0.4rem 0.8rem; border-radius: 0.5rem; font-weight: 600; font-size: 0.94rem; "
-   "color: var(--muted); text-decoration: none; border: 1px solid transparent; }"
+   ".app-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; "
+   "padding-bottom: 0.85rem; margin-bottom: 1.35rem; border-bottom: 1px solid var(--border); }"
+   ".app-nav-group { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }"
+   ".app-brand { display: inline-flex; align-items: center; gap: 0.42rem; text-decoration: none; color: var(--ink); "
+   "font-weight: 800; font-size: 1rem; letter-spacing: -0.025em; padding: 0.15rem 0.2rem 0.15rem 0; border-radius: 0.45rem; white-space: nowrap; }"
+   ".app-brand:hover { color: var(--accent); }"
+   ".app-brand-mark { width: 1.35rem; height: 1.35rem; flex: 0 0 auto; display: block; }"
+   ".app-nav-links { display: flex; align-items: center; gap: 0.2rem; flex-wrap: wrap; }"
+   ".app-nav-link { padding: 0.34rem 0.55rem; border-radius: 0.45rem; font-weight: 600; font-size: 0.89rem; "
+   "color: var(--muted); text-decoration: none; border: 1px solid transparent; white-space: nowrap; }"
    ".app-nav-link:hover { color: var(--ink); background: #f1efe8; }"
    ".app-nav-link[aria-current=page] { color: var(--accent); background: var(--accent-soft); border-color: #f0c9ca; }"
-   ".app-auth-controls { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; font-size: 0.86rem; color: var(--muted); }"
+   ".app-auth-controls { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); }"
+   ".app-auth-controls .app-nav-link { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }"
    ".app-auth-form { margin: 0; }"
    ".study-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }"
    ".study-header h1 { margin: 0 0 0.2rem; font-size: 1.7rem; letter-spacing: -0.02em; }"
@@ -599,29 +696,43 @@
          (java.net.URLEncoder/encode return-to java.nio.charset.StandardCharsets/UTF_8))
     "/auth/sign-in"))
 
+(defn- brand-mark-svg []
+  [:svg.app-brand-mark {:viewBox "0 0 32 32" :width "24" :height "24" :aria-hidden "true" :focusable "false"}
+   [:rect {:width "32" :height "32" :rx "7" :fill "#9b2226"}]
+   [:path {:d "M10 8.5h4.2v11.3h8.3V23.5H10V8.5z" :fill "#faf9f6"}]
+   [:rect {:x "17.5" :y "8.5" :width "5" :height "3.2" :rx "1" :fill "#f3d5b5"}]])
+
 (defn- top-nav-bar [{:keys [active auth-claims return-to]}]
   [:nav.app-topbar {:aria-label "Primary navigation"}
-   [:div.app-nav-links
-    [:a.app-nav-link
-     (cond-> {:href (ui/href :lemma/study-page {})
-              :data-nav-link "study"}
-       (= :study active) (assoc :aria-current "page"))
-     "Study"]
-    [:a.app-nav-link
-     (cond-> {:href (ui/href :lemma/catalogue-page {})
-              :data-nav-link "reference"}
-       (= :reference active) (assoc :aria-current "page"))
-     "Lemma Reference"]
-    [:a.app-nav-link
-     (cond-> {:href (ui/href :lemma/inflection-guide-page {})
-              :data-nav-link "inflections"}
-       (= :inflections active) (assoc :aria-current "page"))
-     "Inflection Guide"]
-    [:a.app-nav-link
-     (cond-> {:href (ui/href :lemma/glossary-page {})
-              :data-nav-link "glossary"}
-       (= :glossary active) (assoc :aria-current "page"))
-     "Glossary"]]
+   [:div.app-nav-group
+    [:a.app-brand
+     (cond-> {:href (ui/href :lemma/landing-page {})
+              :data-nav-link "brand"
+              :aria-label brand-name}
+       (= :landing active) (assoc :aria-current "page"))
+     (brand-mark-svg)
+     [:span.app-brand-name brand-name]]
+    [:div.app-nav-links
+     [:a.app-nav-link
+      (cond-> {:href (ui/href :lemma/study-page {})
+               :data-nav-link "study"}
+        (= :study active) (assoc :aria-current "page"))
+      "Study"]
+     [:a.app-nav-link
+      (cond-> {:href (ui/href :lemma/catalogue-page {})
+               :data-nav-link "reference"}
+        (= :reference active) (assoc :aria-current "page"))
+      "Lemma Reference"]
+     [:a.app-nav-link
+      (cond-> {:href (ui/href :lemma/inflection-guide-page {})
+               :data-nav-link "inflections"}
+        (= :inflections active) (assoc :aria-current "page"))
+      "Inflection Guide"]
+     [:a.app-nav-link
+      (cond-> {:href (ui/href :lemma/glossary-page {})
+               :data-nav-link "glossary"}
+        (= :glossary active) (assoc :aria-current "page"))
+      "Glossary"]]]
    [:div.app-auth-controls
     (if-let [email (:email auth-claims)]
       (list
@@ -721,6 +832,8 @@
 
 (defn- page-footer []
   [:footer.lemma-footer
+   [:p {:id "lemma-brand-footer"}
+    [:strong brand-name] " — " brand-tagline]
    [:p {:id "lemma-corpus-attribution"}
     "Original plain-English A1–B2 Polish learner explanations. "
     (glossary-term "frequency-rank" "Frequency rankings")
@@ -3851,10 +3964,10 @@
      (glossary-data-node)
      (top-nav-bar {:active :landing :auth-claims auth-claims})
      [:section#landing-hero.landing-hero {:aria-labelledby "landing-hero-heading"}
-      [:p.landing-eyebrow "Everyday Polish, built steadily"]
-      [:h1#landing-hero-heading "Build a foundation for efficient, rapid Polish learning."]
+      [:p.landing-eyebrow "Lexibench · Polish"]
+      [:h1#landing-hero-heading brand-tagline]
       [:p.landing-hero-lead
-       "A calm daily practice combining the highest-frequency Polish "
+       "Build a lasting foundation for efficient, rapid Polish learning with a calm daily practice combining the highest-frequency Polish "
        (glossary-term "lemma" "lemmas")
        " with "
        (glossary-term "fsrs-6" "spaced repetition")
@@ -3929,7 +4042,7 @@
          [:strong "forgetting curve"]
          ". When you meet a Polish word again right before it fades, that repeated exposure acts as a clear cue telling your mind this is something you want to remember. Over time, each successful recall makes the memory sturdier and stretches the gap until your next review."]
         [:p.landing-prose
-         "This app schedules every "
+         "Lexibench schedules every "
          (glossary-term "study-card" "Study Card")
          " with "
          (glossary-term "fsrs-6" "FSRS-6")

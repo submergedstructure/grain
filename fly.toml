@@ -1,4 +1,4 @@
-app = "grain-polish-study"
+app = "lexibench"
 primary_region = "fra"
 kill_signal = "SIGTERM"
 kill_timeout = "15s"
@@ -18,12 +18,12 @@ kill_timeout = "15s"
   CACHE_MAP_SIZE_MB = "256"
   CATALOGUE__AUTO_SEED = "true"
   BACKUP_MODE = "litestream"
-  BACKUP_S3_PATH = "grain/events.sqlite"
+  BACKUP_S3_PATH = "lexibench/events.sqlite"
   BACKUP_S3_REGION = "auto"
   STYTCH__BASE_URL = "https://api.stytch.com"
 
 [mounts]
-  source = "grain_data"
+  source = "lexibench_data"
   destination = "/data"
   initial_size = "3gb"
   snapshot_retention = 14

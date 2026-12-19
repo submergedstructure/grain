@@ -20,14 +20,20 @@
    "body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; "
    "background: #faf9f6; color: #1d1f23; line-height: 1.5; }"
    ".auth-shell { max-width: 56rem; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }"
-   ".app-topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; "
-   "flex-wrap: wrap; padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid #e4e1d8; }"
-   ".app-nav-links { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }"
-   ".app-nav-link { padding: 0.35rem 0.7rem; border-radius: 0.45rem; text-decoration: none; "
-   "color: #3e434d; font-weight: 600; font-size: 0.92rem; }"
+   ".app-topbar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; "
+   "flex-wrap: wrap; padding-bottom: 0.85rem; margin-bottom: 1.4rem; border-bottom: 1px solid #e4e1d8; }"
+   ".app-nav-group { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }"
+   ".app-brand { display: inline-flex; align-items: center; gap: 0.42rem; text-decoration: none; color: #1d1f23; "
+   "font-weight: 800; font-size: 1rem; letter-spacing: -0.025em; padding: 0.15rem 0.2rem 0.15rem 0; border-radius: 0.45rem; white-space: nowrap; }"
+   ".app-brand:hover { color: #9b2226; }"
+   ".app-brand-mark { width: 1.35rem; height: 1.35rem; flex: 0 0 auto; display: block; }"
+   ".app-nav-links { display: flex; align-items: center; gap: 0.2rem; flex-wrap: wrap; }"
+   ".app-nav-link { padding: 0.34rem 0.55rem; border-radius: 0.45rem; text-decoration: none; "
+   "color: #3e434d; font-weight: 600; font-size: 0.89rem; white-space: nowrap; }"
    ".app-nav-link:hover { background: #f1efe8; color: #1d1f23; }"
    ".app-nav-link[aria-current='page'] { background: #9b2226; color: #ffffff; }"
-   ".app-auth-controls { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; font-size: 0.88rem; color: #5a606c; }"
+   ".app-auth-controls { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.84rem; color: #5a606c; }"
+   ".app-auth-controls .app-nav-link { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }"
    ".auth-card { max-width: 28rem; margin: 1.5rem auto 0; background: #ffffff; border: 1px solid #e4e1d8; "
    "border-radius: 0.85rem; padding: 1.75rem; box-shadow: 0 2px 10px rgb(29 31 35 / 0.04); }"
    ".account-card { max-width: 40rem; margin: 1.25rem auto 0; background: #ffffff; border: 1px solid #e4e1d8; "
@@ -67,24 +73,62 @@
    "sb-modal.account-modal::part(panel) { inline-size: min(32rem, 100vw - 2rem); }"
    ".modal-footer-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem; flex-wrap: wrap; }"))
 
-(defn- page-shell [{:keys [title head-extra body]}]
-  (str "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-       "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-       "<title>" (escape-html title) "</title>"
-       "<style>" auth-css "</style>"
-       (or head-extra "")
-       "</head><body><div class=\"auth-shell\">"
-       body
-       "</div></body></html>"))
+(def ^:private brand-name "Lexibench")
+(def ^:private brand-tagline "Faster language learning, built on a modern foundation.")
+(def ^:private canonical-origin "https://lexibench.com")
+
+(def ^:private brand-mark-svg
+  (str "<svg class=\"app-brand-mark\" viewBox=\"0 0 32 32\" width=\"24\" height=\"24\" aria-hidden=\"true\" focusable=\"false\">"
+       "<rect width=\"32\" height=\"32\" rx=\"7\" fill=\"#9b2226\"></rect>"
+       "<path d=\"M10 8.5h4.2v11.3h8.3V23.5H10V8.5z\" fill=\"#faf9f6\"></path>"
+       "<rect x=\"17.5\" y=\"8.5\" width=\"5\" height=\"3.2\" rx=\"1\" fill=\"#f3d5b5\"></rect>"
+       "</svg>"))
+
+(defn- page-shell [{:keys [title description canonical-path ui-asset-root head-extra body]}]
+  (let [asset-root (or ui-asset-root "/assets")
+        desc (or description
+                 (str brand-tagline " Sign in to Lexibench to keep your Polish Study Stream synced across devices."))
+        og-url (when (seq canonical-path) (str canonical-origin canonical-path))
+        og-image (str canonical-origin asset-root "/lexibench-og.png")]
+    (str "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+         "<title>" (escape-html title) "</title>"
+         "<link rel=\"icon\" type=\"image/svg+xml\" href=\"" (escape-html asset-root) "/favicon.svg\">"
+         "<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"any\">"
+         "<meta name=\"theme-color\" content=\"#9b2226\">"
+         "<meta name=\"description\" content=\"" (escape-html desc) "\">"
+         (when og-url (str "<link rel=\"canonical\" href=\"" (escape-html og-url) "\">"))
+         "<meta property=\"og:site_name\" content=\"" brand-name "\">"
+         "<meta property=\"og:type\" content=\"website\">"
+         "<meta property=\"og:title\" content=\"" (escape-html title) "\">"
+         "<meta property=\"og:description\" content=\"" (escape-html desc) "\">"
+         (when og-url (str "<meta property=\"og:url\" content=\"" (escape-html og-url) "\">"))
+         "<meta property=\"og:image\" content=\"" (escape-html og-image) "\">"
+         "<meta property=\"og:image:width\" content=\"1200\">"
+         "<meta property=\"og:image:height\" content=\"630\">"
+         "<meta property=\"og:image:alt\" content=\"" (escape-html (str brand-name " — " brand-tagline)) "\">"
+         "<meta name=\"twitter:card\" content=\"summary_large_image\">"
+         "<meta name=\"twitter:title\" content=\"" (escape-html title) "\">"
+         "<meta name=\"twitter:description\" content=\"" (escape-html desc) "\">"
+         "<meta name=\"twitter:image\" content=\"" (escape-html og-image) "\">"
+         "<style>" auth-css "</style>"
+         (or head-extra "")
+         "</head><body><div class=\"auth-shell\">"
+         body
+         "</div></body></html>")))
 
 (defn- nav-bar [{:keys [active email]}]
   (str "<nav class=\"app-topbar\" aria-label=\"Primary navigation\">"
+       "<div class=\"app-nav-group\">"
+       "<a class=\"app-brand\" href=\"/\" data-nav-link=\"brand\" aria-label=\"" brand-name "\">"
+       brand-mark-svg
+       "<span class=\"app-brand-name\">" brand-name "</span></a>"
        "<div class=\"app-nav-links\">"
        "<a class=\"app-nav-link\" href=\"/study\" data-nav-link=\"study\">Study</a>"
        "<a class=\"app-nav-link\" href=\"/reference\" data-nav-link=\"reference\">Lemma Reference</a>"
        "<a class=\"app-nav-link\" href=\"/inflections\" data-nav-link=\"inflections\">Inflection Guide</a>"
        "<a class=\"app-nav-link\" href=\"/glossary\" data-nav-link=\"glossary\">Glossary</a>"
-       "</div>"
+       "</div></div>"
        "<div class=\"app-auth-controls\">"
        (if email
          (str "<a class=\"app-nav-link\" href=\"/auth/account\" data-nav-link=\"account\""
@@ -102,12 +146,14 @@
   [{:keys [return-to error notice email]}]
   (let [target (or return-to "/study")]
     (page-shell
-     {:title "Sign in — Polish Study"
+     {:title "Sign in — Lexibench"
+      :canonical-path "/auth/sign-in"
+      :description "Sign in or create your Lexibench account with Google or a 6-digit email code to sync your Polish Study Stream."
       :body
       (str (nav-bar {:active :sign-in})
            "<main class=\"auth-card\" id=\"auth-sign-in-page\">"
-           "<h1>Sign in or create your account</h1>"
-           "<p class=\"auth-subtitle\">Continue with Google or enter a 6-digit email code in this tab. New learners get an account automatically.</p>"
+           "<h1>Sign in to Lexibench</h1>"
+           "<p class=\"auth-subtitle\">Continue with Google or enter a 6-digit email code in this tab. New learners get a Lexibench account automatically.</p>"
            (when error
              (str "<div id=\"auth-error-banner\" class=\"auth-banner auth-banner-error\" role=\"alert\">"
                   (escape-html error) "</div>"))
@@ -138,7 +184,8 @@
   [{:keys [email return-to error notice dev-code]}]
   (let [target (or return-to "/study")]
     (page-shell
-     {:title "Enter 6-digit code — Polish Study"
+     {:title "Enter 6-digit code — Lexibench"
+      :description "Enter your 6-digit Lexibench email verification code to complete sign-in."
       :body
       (str (nav-bar {:active :sign-in})
            "<main class=\"auth-card\" id=\"auth-verify-otp-page\">"
@@ -179,7 +226,8 @@
   "Render the development-only simulated Google OAuth consent screen for credential-free local runs and browser tests."
   [{:keys [code-challenge state error]}]
   (page-shell
-   {:title "Local Google Sign-In (Development Only)"
+   {:title "Local Google Sign-In (Development Only) — Lexibench"
+    :description "Development-only local Google OAuth simulator for Lexibench."
     :body
     (str (nav-bar {:active :sign-in})
          "<main class=\"auth-card\" id=\"local-google-oauth-page\">"
@@ -206,7 +254,9 @@
   [{:keys [email error ui-asset-root]}]
   (let [asset-root (or ui-asset-root "/assets")]
     (page-shell
-     {:title "Account — Polish Study"
+     {:title "Account — Lexibench"
+      :description "Manage your Lexibench account, active sessions, and account deletion settings."
+      :ui-asset-root asset-root
       :head-extra
       (str "<script type=\"module\" src=\"" (escape-html asset-root) "/datastar-rocket-1.0.5.js\"></script>"
            "<script type=\"module\" src=\"" (escape-html asset-root) "/starbase-modal-95880e351cf3.js\"></script>")
@@ -255,7 +305,8 @@
   "Render the confirmation page shown immediately after self-serve account deletion."
   []
   (page-shell
-   {:title "Account deleted — Polish Study"
+   {:title "Account deleted — Lexibench"
+    :description "Your Lexibench account and study records have been permanently deleted."
     :body
     (str (nav-bar {:active :sign-in})
          "<main class=\"auth-card\" id=\"account-deleted-page\">"

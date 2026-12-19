@@ -33,7 +33,7 @@
 (defquery :lemma catalogue-page
   {:authorized? (constantly true)
    :datastar/path "/reference"
-   :datastar/title "Polish Lemma Reference"
+   :datastar/title "Polish Lemma Reference — Lexibench"
    :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/study-settings 1}
    :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}}
   "Render the continuous-scroll Polish Lemma browse and lookup page with signed-in study status badges and inline Known Lemma toggles."
@@ -49,7 +49,7 @@
 (defquery :lemma profile-page
   {:authorized? (constantly true)
    :datastar/path "/lemmas/:slug"
-   :datastar/title "Polish Lemma Profile"
+   :datastar/title "Polish Lemma Profile — Lexibench"
    :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1}
    :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings}}
   "Render the full Lemma Profile page for a direct stable URL with signed-in study status and Personal Note controls."
@@ -73,7 +73,7 @@
 (defquery :lemma inflection-guide-page
   {:authorized? (constantly true)
    :datastar/path "/inflections"
-   :datastar/title "Polish Inflection Guide"
+   :datastar/title "Polish Inflection Guide — Lexibench"
    :grain.event-model/reads #{}}
   "Render the public five-tab Polish Inflection Guide page with shareable tab and Inflection Class deep links."
   [{:keys [query query-registry auth-claims]}]
@@ -93,7 +93,7 @@
 (defquery :lemma glossary-page
   {:authorized? (constantly true)
    :datastar/path "/glossary"
-   :datastar/title "Polish Learner Glossary"
+   :datastar/title "Polish Learner Glossary — Lexibench"
    :grain.event-model/reads #{}}
   "Render the public four-category Learner Glossary page with instant search, category filtering, and direct entry URLs."
   [{:keys [query query-registry auth-claims]}]
@@ -113,7 +113,7 @@
 (defquery :lemma landing-page
   {:authorized? (constantly true)
    :datastar/path "/"
-   :datastar/title "Polish High-Frequency Vocabulary & Spaced Repetition"
+   :datastar/title "Lexibench — Faster language learning, built on a modern foundation."
    :datastar/gate {:check (complement logic/authenticated?)
                    :redirect "/study"}
    :grain/read-models {:lemma/profiles 1}
@@ -150,7 +150,7 @@
 (defquery :lemma study-page
   {:authorized? (constantly true)
    :datastar/path "/study"
-   :datastar/title "Polish Lemma Study"
+   :datastar/title "Study Polish — Lexibench"
    :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1 :lemma/study-pacing 1 :lemma/study-stream 1}
    :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing :lemma/study-stream}}
   "Render the live Datastar Polish Lemma FSRS-6 Study page for signed-in learners or interactive local preview when signed out."

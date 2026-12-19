@@ -1816,6 +1816,11 @@
                   (.waitForFunction page "() => !!window.__lemmaLandingChartsInitialized && !!window.__lemmaGlossary && !!customElements.get('sb-modal')")
 
                   (is (str/ends-with? (.url page) "/"))
+                  (is (= "Lexibench — Faster language learning, built on a modern foundation." (.title page)))
+                  (is (.isVisible (.locator page "a[data-nav-link='brand']")))
+                  (is (str/includes? (.textContent (.locator page "a[data-nav-link='brand']")) "Lexibench"))
+                  (is (str/includes? (.textContent (.locator page "#landing-hero-heading"))
+                                     "Faster language learning, built on a modern foundation."))
                   (is (.isVisible (.locator page "#landing-hero-start-cta")))
                   (is (= "/study" (.getAttribute (.locator page "#landing-hero-start-cta") "href")))
                   (is (= "/auth/sign-in" (.getAttribute (.locator page "#landing-hero-sign-in-cta") "href")))
