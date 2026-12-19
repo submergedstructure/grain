@@ -54,7 +54,7 @@
            :senses [{:pos :noun
                      :gloss "house, home"
                      :when-to-use "Physical house or the place where you live."
-                     :patterns [{:polish "wracam do domu" :english "I'm going home"}]}]
+                     :patterns [{:polish "Wracam do **domu**." :english "I'm going home."}]}]
            :grammar {:noun-gender :masculine-inanimate
                      :structural-note "Locative singular takes -u: 'w domu'."}
            :surface-forms [{:form "domu" :frequency 19000 :label "home / of the house (gen/loc sg)"}
@@ -139,7 +139,7 @@
                        {:extended-senses [{:pos :noun
                                            :gloss "dynasty, house"
                                            :when-to-use "Historical or literary term for a noble family."
-                                           :patterns [{:polish "dom królewski" :english "royal house"}]
+                                           :patterns [{:polish "To był **dom** królewski." :english "That was a royal house."}]
                                            :register "literary"}]})))
       (is (not (m/validate s/profile-payload
                            (sample-profile
@@ -389,7 +389,7 @@
                           :senses [{:pos :verb
                                     :gloss "to do, to make"
                                     :when-to-use "Ongoing or habitual doing and making."
-                                    :patterns [{:polish "Co robisz?" :english "What are you doing?"}]}]
+                                    :patterns [{:polish "Co **robisz**?" :english "What are you doing?"}]}]
                           :grammar {:verb-aspect :imperfective
                                     :aspect-partner "zrobić (perfective)"}
                           :surface-forms [{:form "robić" :frequency 28000 :label "to do / make (infinitive)"}]}))
@@ -473,11 +473,11 @@
            :senses [{:pos :noun
                      :gloss "castle, lock"
                      :when-to-use "Everyday meaning."
-                     :patterns [{:polish "stary zamek" :english "old castle"}]}]
+                     :patterns [{:polish "Widzę stary **zamek**." :english "I see an old castle."}]}]
            :extended-senses [{:pos :noun
                               :gloss "shelter, refuge"
                               :when-to-use "Literary usage for a fortified refuge."
-                              :patterns [{:polish "szukać zamku" :english "to seek shelter"}]
+                              :patterns [{:polish "Szukali **zamku** przed burzą." :english "They sought shelter from the storm."}]
                               :register "literary"}]}))
         (lemmas/publish-profile!
          ctx
@@ -489,11 +489,11 @@
            :senses [{:pos :noun
                      :gloss "hiding place"
                      :when-to-use "Everyday meaning."
-                     :patterns [{:polish "tajna kryjówka" :english "secret hiding place"}]}]
+                     :patterns [{:polish "To jest tajna **kryjówka**." :english "This is a secret hiding place."}]}]
            :extended-senses [{:pos :noun
                               :gloss "shelter, safe haven"
                               :when-to-use "Secondary usage for a protective place."
-                              :patterns [{:polish "znaleźć kryjówkę" :english "to find shelter"}]
+                              :patterns [{:polish "Udało im się znaleźć **kryjówkę**." :english "They managed to find shelter."}]
                               :register "formal"}]}))
         (lemmas/publish-profile!
          ctx
@@ -505,7 +505,7 @@
            :senses [{:pos :noun
                      :gloss "sheltering place"
                      :when-to-use "Everyday word for shelter."
-                     :patterns [{:polish "ciepłe schronienie" :english "warm shelter"}]}]
+                     :patterns [{:polish "Znaleźli ciepłe **schronienie**." :english "They found warm shelter."}]}]
            :extended-senses []}))
         (let [res (:query/result (run-query ctx :lemma/search {:q "shelter"}))]
           (is (= ["schronienie" "zamek" "kryjówka"] (mapv :lemma (:entries res))))
@@ -810,7 +810,7 @@
                           :senses [{:pos :verb
                                     :gloss "to test"
                                     :when-to-use "Plain test verb."
-                                    :patterns [{:polish "testverb to" :english "test it"}]}]
+                                    :patterns [{:polish "Zawsze **testverb** to dobrze." :english "Always test it well."}]}]
                           :grammar {:verb-aspect :imperfective}
                           :surface-forms [{:form "testverb" :frequency 100 :label "infinitive"}]}))
         (lemmas/publish-profile!
@@ -821,7 +821,7 @@
                           :senses [{:pos :verb
                                     :gloss "to test oneself"
                                     :when-to-use "Reflexive test verb."
-                                    :patterns [{:polish "testverb się" :english "test oneself"}]}]
+                                    :patterns [{:polish "Lubię **testverb się** codziennie." :english "I like to test myself daily."}]}]
                           :grammar {:verb-aspect :imperfective
                                     :reflexive-note "Always reflexive with się."}
                           :surface-forms [{:form "testverb" :frequency 200 :label "infinitive (with się)"}]}))
@@ -1241,10 +1241,14 @@
             polish-diacritics #"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]"]
         (lemmas/load-representative-catalogue! ctx)
 
-        (testing "production-prompt projects Core Senses without Polish leaks, preserves POS groups and verb aspect"
+        (testing "production-prompt projects Core Senses with Polish-free glosses/cues, blanked Example Sentences, POS groups, and verb aspect"
           (let [byc-prompt (lemmas/production-prompt (lemmas/profile ctx "być"))
                 wziac-prompt (lemmas/production-prompt (lemmas/profile ctx "wziąć"))
                 jak-prompt (lemmas/production-prompt (lemmas/profile ctx "jak"))
+                byc-senses (mapcat :senses (:sense-groups byc-prompt))
+                wziac-senses (mapcat :senses (:sense-groups wziac-prompt))
+                byc-gloss-cue (str/join " " (mapcat (juxt :gloss :when-to-use) byc-senses))
+                wziac-gloss-cue (str/join " " (mapcat (juxt :gloss :when-to-use) wziac-senses))
                 byc-text (pr-str byc-prompt)
                 wziac-text (pr-str wziac-prompt)]
             (is (= :imperfective (:verb-aspect byc-prompt)))
@@ -1252,23 +1256,38 @@
             (is (nil? (:verb-aspect jak-prompt)))
             (is (= [:adverb :conjunction] (:pos-list jak-prompt)))
             (is (= 2 (count (:sense-groups jak-prompt))))
-            (is (not (re-find polish-diacritics byc-text)))
+            (is (= [1 2 3] (mapv :number (mapcat :senses (:sense-groups jak-prompt)))))
+            (is (not (re-find polish-diacritics byc-gloss-cue)))
             (is (not (str/includes? byc-text "to jest")))
             (is (not (str/includes? byc-text "nie ma")))
-            (is (not (re-find polish-diacritics wziac-text)))
-            (is (not (str/includes? wziac-text "brać")))))
+            (is (not (str/includes? byc-text "Jestem")))
+            (is (str/includes? byc-text "___ w domu."))
+            (is (str/includes? byc-text "I am at home."))
+            (is (not (re-find polish-diacritics wziac-gloss-cue)))
+            (is (not (str/includes? wziac-text "brać")))
+            (is (not (str/includes? wziac-text "Weź")))))
 
-        (testing "all 1,000 live catalogue lemmas produce non-empty Polish-diacritic-free production prompts"
+        (testing "all 1,000 live catalogue lemmas produce Polish-free glosses/cues and leak-free uniformly blanked Example Sentences"
           (let [entries (edn/read-string (slurp (io/resource lemmas/live-catalogue-resource)))]
+            (is (:valid? (lemmas/validate-catalogue-entries entries)))
             (doseq [entry entries
                     :let [prompt (lemmas/production-prompt entry)
+                          reflexive? (str/ends-with? (:lemma entry) " się")
                           senses (mapcat :senses (:sense-groups prompt))]]
               (is (seq senses) (:slug entry))
-              (doseq [{:keys [gloss when-to-use]} senses]
+              (doseq [{:keys [gloss when-to-use examples]} senses]
                 (is (not (str/blank? gloss)) (:slug entry))
                 (is (nil? (re-find polish-diacritics gloss)) (pr-str [(:slug entry) gloss]))
                 (when when-to-use
-                  (is (nil? (re-find polish-diacritics when-to-use)) (pr-str [(:slug entry) when-to-use]))))))
+                  (is (nil? (re-find polish-diacritics when-to-use)) (pr-str [(:slug entry) when-to-use])))
+                (is (<= 1 (count examples) 2) (:slug entry))
+                (doseq [{:keys [blanked-polish english]} examples]
+                  (is (str/includes? blanked-polish "___") (pr-str [(:slug entry) blanked-polish]))
+                  (is (not (str/includes? blanked-polish "**")) (pr-str [(:slug entry) blanked-polish]))
+                  (is (not (str/blank? english)) (:slug entry))
+                  (when reflexive?
+                    (is (nil? (re-find #"(?iu)(?<!\p{L})się(?!\p{L})" blanked-polish))
+                        (pr-str [(:slug entry) blanked-polish]))))))))
 
         (testing "EN -> PL Study view keeps Polish headword, audio play button, and Personal Note strictly inside #study-card-back"
           (lemmas/update-study-settings! learner {:request-retention 0.9
@@ -1297,7 +1316,7 @@
             (is (str/includes? back-text "być"))
             (is (str/includes? back-text "data-lemma-audio-play"))
             (is (str/includes? back-text "Remember instrumental for professions!"))
-            (is (str/includes? back-text "personal-note-visibility-notice")))))))))
+            (is (str/includes? back-text "personal-note-visibility-notice"))))))))
 
 (deftest private-personal-notes-crud-isolation-and-retirement-preservation
   (with-context
@@ -1996,7 +2015,7 @@
                                               :senses [{:pos :preposition
                                                         :gloss "through"
                                                         :when-to-use "Preposition example."
-                                                        :patterns [{:polish "przez las" :english "through the forest"}]}]
+                                                        :patterns [{:polish "Idziemy **przez** las." :english "We are walking through the forest."}]}]
                                               :grammar {:inflection-classes [{:class :invariable}]}})
               bad-dup-pos (sample-profile {:slug "bad-dup"
                                            :lemma "baddup"
@@ -2086,11 +2105,11 @@
               :senses [{:pos :verb
                         :gloss "to have; to own"
                         :when-to-use "Everyday possession or state."
-                        :patterns [{:polish "Mam czas." :english "I have time."}]}
+                        :patterns [{:polish "**Mam** czas." :english "I have time."}]}
                        {:pos :verb
                         :gloss "to be supposed to"
                         :when-to-use "Obligation or plan before an infinitive."
-                        :patterns [{:polish "Mam iść." :english "I am supposed to go."}]}]
+                        :patterns [{:polish "**Mam** iść." :english "I am supposed to go."}]}]
               :grammar {:verb-aspect :imperfective
                         :government "Takes accusative for the object."
                         :inflection-classes [{:class :verb-conj-3-am}]
@@ -2113,7 +2132,7 @@
               :senses [{:pos :noun
                         :gloss "cinema; movie theater"
                         :when-to-use "Going out to watch a film."
-                        :patterns [{:polish "Idę do kina." :english "I am going to the cinema."}]}]
+                        :patterns [{:polish "Idę do **kina**." :english "I am going to the cinema."}]}]
               :grammar {:inflection-classes [{:class :noun-neut-o-e}]
                         :inflection-note "Regular neuter -o noun."}
               :pitfall nil
@@ -2128,7 +2147,7 @@
               :senses [{:pos :verb
                         :gloss "to be"
                         :when-to-use "Core copula."
-                        :patterns [{:polish "Jestem tu." :english "I am here."}]}]
+                        :patterns [{:polish "**Jestem** tu." :english "I am here."}]}]
               :grammar {:verb-aspect :imperfective}
               :surface-forms [{:form "jest" :frequency 200 :label "3rd sg present"}]
               :connections []})
@@ -2288,3 +2307,137 @@
             (let [replayed (lemmas/learner-study-settings ctx legacy-user-id)]
               (is (some? replayed))
               (is (false? (:expand-card-back-details replayed))))))))))
+
+;; --- Contextual Example Sentences on Study Card Fronts ---
+
+(deftest contextual-example-sentences-on-study-card-fronts-and-validation
+  (testing "parse-example-sentence and blank-example-sentence handle single, multiple, reflexive, split-się, standalone się, and clitic spans"
+    (let [single (lemmas/parse-example-sentence "**Jestem** w domu.")
+          multi (lemmas/parse-example-sentence "**Nie**, to **nie** mój pies.")]
+      (is (= ["Jestem"] (:targets single)))
+      (is (= [{:text "Jestem" :target? true} {:text " w domu." :target? false}] (:segments single)))
+      (is (= ["Nie" "nie"] (:targets multi)))
+      (is (= "___ w domu." (:text (lemmas/blank-example-sentence "**Jestem** w domu."))))
+      (is (= "___, to ___ mój pies." (:text (lemmas/blank-example-sentence "**Nie**, to **nie** mój pies."))))
+      (is (= "___ pająków."
+             (:text (lemmas/blank-example-sentence "**Boję się** pająków." {:inherently-reflexive? true}))))
+      (is (= "Bardzo ___ mi to miasto."
+             (:text (lemmas/blank-example-sentence "Bardzo **podoba** mi **się** to miasto." {:inherently-reflexive? true}))))
+      (is (= "___ mi, że pytasz."
+             (:text (lemmas/blank-example-sentence "**Podoba** mi **się**, że pytasz." {:inherently-reflexive? true}))))
+      (is (= "Myję ___ rano."
+             (:text (lemmas/blank-example-sentence "Myję **się** rano." {:inherently-reflexive? false}))))
+      (is (= "Chciał___ pojechać nad morze."
+             (:text (lemmas/blank-example-sentence "Chciał**bym** pojechać nad morze.")))))
+    (is (some? (:error (lemmas/parse-example-sentence "**Jestem w domu."))))
+    (is (some? (:error (lemmas/parse-example-sentence "**** w domu."))))
+    (is (some? (:error (lemmas/parse-example-sentence "** Jestem ** w domu."))))
+    (is (some? (:error (lemmas/parse-example-sentence "*Jestem** w domu.")))))
+
+  (with-context
+    (fn [ctx]
+      (let [t0 1766000000000
+            user-id (random-uuid)
+            signed-in (learner-ctx ctx user-id "examples-study@example.org" t0)
+            find-by-id (fn [hiccup target-id]
+                         (let [id-re (re-pattern (str "#" (java.util.regex.Pattern/quote target-id) "(?:\\.|\\z)"))]
+                           (first
+                            (filter #(and (vector? %)
+                                          (keyword? (first %))
+                                          (or (re-find id-re (name (first %)))
+                                              (and (map? (second %))
+                                                   (= target-id (:id (second %))))))
+                                    (tree-seq coll? seq hiccup)))))]
+
+        (testing "publish-profile! and validate-catalogue-entries reject missing/malformed markers, fragments, and unblanked reflexive się"
+          (let [unmarked (sample-profile {:slug "unmarked" :lemma "dom"
+                                          :senses [{:pos :noun :gloss "house" :when-to-use "Home."
+                                                    :patterns [{:polish "Wracam do domu." :english "I go home."}]}]})
+                malformed (sample-profile {:slug "malformed" :lemma "dom"
+                                           :senses [{:pos :noun :gloss "house" :when-to-use "Home."
+                                                     :patterns [{:polish "Wracam do **domu." :english "I go home."}]}]})
+                fragment (sample-profile {:slug "fragment" :lemma "dom"
+                                          :senses [{:pos :noun :gloss "house" :when-to-use "Home."
+                                                    :patterns [{:polish "do **domu**" :english "home"}]}]})
+                leaking-sie (sample-profile {:slug "bac-leak" :lemma "bać się"
+                                             :senses [{:pos :verb :gloss "to be afraid" :when-to-use "Fear."
+                                                       :patterns [{:polish "Bardzo się o ciebie **bałam**." :english "I worried about you."}]}]
+                                             :grammar {:verb-aspect :imperfective :reflexive-note "Always with się."}})
+                valid-split-sie (sample-profile {:slug "podobac-ok" :lemma "podobać się" :rank 1
+                                                 :senses [{:pos :verb :gloss "to appeal to, to like" :when-to-use "Liking something."
+                                                           :patterns [{:polish "Bardzo **podoba** mi **się** to miasto." :english "I really like this city."}]}]
+                                                 :grammar {:verb-aspect :imperfective :reflexive-note "Always with się."}})]
+            (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx unmarked))))
+            (is (not (:valid? (lemmas/validate-catalogue-entries [unmarked]))))
+            (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx malformed))))
+            (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx fragment))))
+            (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (lemmas/publish-profile! ctx leaking-sie))))
+            (is (nil? (:cognitect.anomalies/category (lemmas/publish-profile! ctx valid-split-sie))))
+            (let [prod (lemmas/production-prompt (lemmas/profile ctx "podobac-ok"))
+                  blanked (get-in prod [:sense-groups 0 :senses 0 :examples 0 :blanked-polish])]
+              (is (= "Bardzo ___ mi to miasto." blanked))
+              (is (not (str/includes? blanked "się"))))))
+
+        (testing "PL -> EN front shows numbered Polish-only Core Sense Example Sentences with POS/register tags and bolded targets, omitting English and Extended Senses"
+          (lemmas/load-representative-catalogue! ctx)
+          (let [jak-rec (lemmas/recognition-prompt (lemmas/profile ctx "jak"))]
+            (is (= [1 2 3] (mapv :number (:senses jak-rec))))
+            (is (= [:adverb :conjunction :conjunction] (mapv :pos (:senses jak-rec))))
+            (is (= [nil nil "colloquial"] (mapv :register (:senses jak-rec))))
+            (is (every? #(and (not (contains? % :gloss))
+                              (not (contains? % :when-to-use))
+                              (every? (fn [ex] (not (contains? ex :english))) (:examples %)))
+                        (:senses jak-rec))))
+
+          (let [pl-hiccup (:datastar/hiccup (run-query signed-in :lemma/study-page {:now-ms t0}))
+                preview-hiccup (:datastar/hiccup (run-query ctx :lemma/study-page {:now-ms t0}))
+                rec-node (find-by-id pl-hiccup "study-card-recognition-examples")
+                back-node (find-by-id pl-hiccup "study-card-back")
+                rec-str (pr-str rec-node)
+                back-str (pr-str back-node)]
+            (is (some? rec-node))
+            (is (some? (find-by-id preview-hiccup "study-card-recognition-examples")))
+            (is (str/includes? rec-str "Verb"))
+            (is (str/includes? rec-str ":data-lemma-target \"true\""))
+            (is (str/includes? rec-str "Jestem"))
+            (is (str/includes? rec-str " w domu."))
+            (is (not (str/includes? rec-str "I am at home.")))
+            (is (not (str/includes? rec-str "to be (identity")))
+            (is (not (str/includes? rec-str "po obiedzie")))
+            (is (not (str/includes? rec-str "**")))
+            (is (str/includes? back-str ":data-lemma-target \"true\""))
+            (is (str/includes? back-str "I am at home."))
+            (is (not (str/includes? back-str "po obiedzie")))))
+
+        (testing "full Lemma Profile bolds inflected Lemma consistently across both Core Senses and Extended Senses"
+          (let [prof-hiccup (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "być"}))
+                core-str (pr-str (find-by-id prof-hiccup "lemma-senses"))
+                ext-str (pr-str (find-by-id prof-hiccup "lemma-extended-senses"))]
+            (is (str/includes? core-str ":data-lemma-target \"true\""))
+            (is (str/includes? core-str "Jestem"))
+            (is (not (str/includes? core-str "**")))
+            (is (str/includes? ext-str ":data-lemma-target \"true\""))
+            (is (str/includes? ext-str "Jesteśmy"))
+            (is (not (str/includes? ext-str "**")))))
+
+        (testing "legacy profile-published event without ** markers replays and renders gracefully without error"
+          (let [legacy-body {:slug "legacy-pat"
+                             :lemma "kot"
+                             :rank 999
+                             :summary "cat — masculine animate noun"
+                             :senses [{:pos :noun
+                                       :gloss "cat"
+                                       :when-to-use "Everyday pet."
+                                       :patterns [{:polish "Kot śpi." :english "The cat is sleeping."}]}]
+                             :extended-senses []
+                             :grammar {:noun-gender :masculine-animate}
+                             :surface-forms [{:form "kot" :frequency 100 :label "cat (nom sg)"}]
+                             :connections []}
+                legacy-ev (es/->event {:type :lemma/profile-published
+                                       :tags #{[:lemma (java.util.UUID/nameUUIDFromBytes (.getBytes "legacy-pat" "UTF-8"))]}
+                                       :body legacy-body})]
+            (es/append (:event-store ctx) {:tenant-id (:tenant-id ctx) :events [legacy-ev]})
+            (let [p (lemmas/profile ctx "legacy-pat")
+                  page (:datastar/hiccup (run-query ctx :lemma/profile-page {:slug "legacy-pat"}))]
+              (is (= "kot" (:lemma p)))
+              (is (str/includes? (pr-str page) "Kot śpi.")))))))))

@@ -915,6 +915,173 @@
          profile))
      profiles)))
 
+(def example-blank
+  "Uniform production-front blank replacing any marked inflected Lemma occurrence without hinting length or reflexivity."
+  "___")
+
+(def ^:private sentence-terminal-pattern
+  #"[.!?…][\"”»’)\]]*\z")
+
+(def ^:private standalone-sie-pattern
+  #"(?iu)(?<!\p{L})się(?!\p{L})")
+
+(defn inherently-reflexive-lemma?
+  "Return true when a Lemma Profile headword represents an inherently reflexive '<verb> się' verb."
+  [profile]
+  (boolean
+   (and (string? (:lemma profile))
+        (str/ends-with? (.toLowerCase (str/trim (:lemma profile)) Locale/ROOT) " się"))))
+
+(defn- standalone-sie-text?
+  [text]
+  (= "się" (.toLowerCase (str/trim (or text "")) Locale/ROOT)))
+
+(defn parse-example-sentence
+  "Parse inline **...** marked target Lemma spans in a Polish Example Sentence.
+   Returns {:segments [{:text ... :target? bool}] :targets [\"...\"]} or {:error \"...\"}."
+  [text]
+  (if-not (and (string? text) (not (str/blank? text)))
+    {:error "Example Sentence Polish text must be a non-blank string."}
+    (let [parts (str/split text #"\*\*" -1)]
+      (if (even? (count parts))
+        {:error "Unmatched '**' target Lemma marker in Example Sentence."}
+        (loop [idx 0
+               segments []
+               targets []]
+          (if (= idx (count parts))
+            {:segments segments
+             :targets targets}
+            (let [part (nth parts idx)
+                  target? (odd? idx)]
+              (cond
+                (str/includes? part "*")
+                {:error "Stray '*' character in Example Sentence target marker."}
+
+                (and target? (str/blank? part))
+                {:error "Empty '**...**' target Lemma marker in Example Sentence."}
+
+                (and target? (not= part (str/trim part)))
+                {:error "Target Lemma marker '**...**' must not have leading or trailing whitespace."}
+
+                target?
+                (recur (inc idx)
+                       (conj segments {:text part :target? true})
+                       (conj targets part))
+
+                (seq part)
+                (recur (inc idx)
+                       (conj segments {:text part :target? false})
+                       targets)
+
+                :else
+                (recur (inc idx) segments targets)))))))))
+
+(defn strip-example-markers
+  "Remove inline ** target Lemma markers from a Polish Example Sentence."
+  [text]
+  (str/replace (or text "") "**" ""))
+
+(defn- merge-plain-text
+  [left right]
+  (let [combined (str left right)
+        collapsed (-> combined
+                      (str/replace #"[ \t]{2,}" " ")
+                      (str/replace #"[ \t]+([,.;:!?…])" "$1"))]
+    collapsed))
+
+(defn blank-example-sentence
+  "Replace marked target Lemma spans with a uniform blank ('___') for EN -> PL fronts.
+   For inherently reflexive verbs with separated 'się', elides standalone marked 'się' so only
+   a single uniform blank appears with zero reflexivity leak."
+  ([polish]
+   (blank-example-sentence polish {}))
+  ([polish {:keys [inherently-reflexive?]}]
+   (let [parsed (parse-example-sentence polish)]
+     (if (or (:error parsed) (empty? (:targets parsed)))
+       (let [plain (strip-example-markers polish)]
+         {:text plain
+          :segments [{:text plain :blank? false}]})
+       (let [elide-split-sie? (and inherently-reflexive?
+                                   (some #(not (standalone-sie-text? %)) (:targets parsed)))
+             raw-segments
+             (reduce
+              (fn [acc {:keys [text target?]}]
+                (cond
+                  (and target? elide-split-sie? (standalone-sie-text? text))
+                  acc
+
+                  target?
+                  (conj acc {:text example-blank :blank? true})
+
+                  (and (seq acc) (not (:blank? (peek acc))))
+                  (conj (pop acc) {:text (merge-plain-text (:text (peek acc)) text) :blank? false})
+
+                  :else
+                  (conj acc {:text text :blank? false})))
+              []
+              (:segments parsed))
+             cleaned
+             (vec
+              (keep-indexed
+               (fn [idx {:keys [text blank?] :as seg}]
+                 (if blank?
+                   seg
+                   (let [t (cond-> text
+                             (zero? idx) (str/replace #"\A[ \t]+" "")
+                             (= idx (dec (count raw-segments))) (str/replace #"[ \t]+\z" ""))
+                         t (str/replace t #"[ \t]+([,.;:!?…])" "$1")]
+                     (when (seq t)
+                       {:text t :blank? false}))))
+               raw-segments))]
+         {:text (apply str (map :text cleaned))
+          :segments cleaned})))))
+
+(defn example-sentence-validation-errors
+  "Validate that every Core and Extended Sense Example Sentence has valid **...** target Lemma markers,
+   forms a self-contained sentence, and leaves zero unblanked obligatory 'się' on inherently reflexive verbs."
+  [{:keys [slug senses extended-senses] :as profile}]
+  (let [reflexive? (inherently-reflexive-lemma? profile)
+        tier-errors
+        (fn [tier tier-senses]
+          (for [[sense-idx {:keys [patterns]}] (map-indexed vector tier-senses)
+                [ex-idx {:keys [polish]}] (map-indexed vector patterns)
+                :let [parsed (parse-example-sentence polish)
+                      plain (str/trim (strip-example-markers polish))
+                      unmarked-text (when-not (:error parsed)
+                                      (str/join " " (map :text (remove :target? (:segments parsed)))))]
+                err (cond-> []
+                      (:error parsed)
+                      (conj (:error parsed))
+
+                      (and (not (:error parsed)) (empty? (:targets parsed)))
+                      (conj "Example Sentence must explicitly mark the inflected Lemma occurrence(s) with **...**.")
+
+                      (and (seq plain) (not (re-find sentence-terminal-pattern plain)))
+                      (conj "Example Sentence must be a self-contained sentence ending with terminal punctuation.")
+
+                      (and reflexive?
+                           (not (:error parsed))
+                           (re-find standalone-sie-pattern (or unmarked-text "")))
+                      (conj "Inherently reflexive verb Example Sentence must mark obligatory 'się' inside **...** so it never leaks unblanked."))]
+            {:slug slug
+             :tier tier
+             :sense-index sense-idx
+             :example-index ex-idx
+             :polish polish
+             :reason err}))
+        core-errors (vec (tier-errors :senses senses))
+        ext-errors (vec (tier-errors :extended-senses extended-senses))
+        reflexive-core-missing-sie
+        (when reflexive?
+          (let [core-targets (mapcat (fn [{:keys [patterns]}]
+                                       (mapcat #(:targets (parse-example-sentence (:polish %))) patterns))
+                                     senses)]
+            (when-not (some #(re-find standalone-sie-pattern %) core-targets)
+              [{:slug slug
+                :tier :senses
+                :reason "Inherently reflexive verb Core Senses must include 'się' inside marked target Lemma spans."}])))]
+    (vec (concat core-errors ext-errors reflexive-core-missing-sie))))
+
 (defn validate-catalogue-entries
   "Validate a batch of Lemma Profile maps before Operator import, returning {:valid? bool :errors [...]}."
   [entries]
@@ -943,7 +1110,8 @@
             :missing-target-slug target-slug}))
         self-links (vec (mapcat self-referential-connections entries))
         inflection-errors (vec (mapcat inflection-validation-errors entries))
-        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links inflection-errors))]
+        example-errors (vec (mapcat example-sentence-validation-errors entries))
+        errors (vec (concat schema-errors duplicate-slugs dangling-links self-links inflection-errors example-errors))]
     {:valid? (empty? errors)
      :count (count entries)
      :errors errors}))
@@ -1597,23 +1765,62 @@
       (let [joined (str/join "; " clauses)]
         (if (re-find #"[.!?]\z" joined) joined (str joined "."))))))
 
+(defn recognition-prompt
+  "Build numbered Polish-only Core Sense Example Sentences for a PL -> EN Study Card front, matching full Lemma Profile order."
+  [profile]
+  (let [ordered-senses (mapcat :senses (group-senses-by-pos (:senses profile)))]
+    {:rank (:rank profile)
+     :senses (vec
+              (map-indexed
+               (fn [idx {:keys [pos register patterns]}]
+                 (cond-> {:number (inc idx)
+                          :pos pos
+                          :examples (mapv (fn [{:keys [polish]}]
+                                            (let [parsed (parse-example-sentence polish)]
+                                              {:polish polish
+                                               :segments (if (:error parsed)
+                                                           [{:text (strip-example-markers polish) :target? false}]
+                                                           (:segments parsed))}))
+                                          patterns)}
+                   (seq register) (assoc :register register)))
+               ordered-senses))}))
+
 (defn production-prompt
-  "Build a leak-free English-only prompt for an EN -> PL production Study Card from active Core Senses."
+  "Build a leak-free EN -> PL production Study Card front from active Core Senses with uniformly blanked Polish Example Sentences."
   [profile]
   (let [target-tokens (profile-polish-tokens profile)
+        reflexive? (inherently-reflexive-lemma? profile)
         sense-groups (group-senses-by-pos (:senses profile))
-        sanitized-groups
-        (mapv (fn [{:keys [pos senses]}]
-                {:pos pos
-                 :senses (mapv (fn [{:keys [gloss when-to-use register]}]
-                                 (let [clean-cue (sanitize-production-cue when-to-use target-tokens)]
-                                   (cond-> {:gloss (sanitize-production-gloss gloss target-tokens)}
-                                     (seq clean-cue) (assoc :when-to-use clean-cue)
-                                     (and (seq register)
-                                          (not (re-find polish-diacritic-pattern register)))
-                                     (assoc :register register))))
-                               senses)})
-              sense-groups)]
+        [sanitized-groups _]
+        (reduce
+         (fn [[groups next-num] {:keys [pos senses]}]
+           (let [mapped-senses
+                 (vec
+                  (map-indexed
+                   (fn [i {:keys [gloss when-to-use register patterns]}]
+                     (let [clean-cue (sanitize-production-cue when-to-use target-tokens)
+                           examples (mapv (fn [{:keys [polish english]}]
+                                            (let [blanked (blank-example-sentence
+                                                           polish
+                                                           {:inherently-reflexive? reflexive?})]
+                                              {:blanked-polish (:text blanked)
+                                               :segments (:segments blanked)
+                                               :english english}))
+                                          patterns)]
+                       (cond-> {:number (+ next-num i)
+                                :gloss (sanitize-production-gloss gloss target-tokens)
+                                :examples examples}
+                         (seq clean-cue) (assoc :when-to-use clean-cue)
+                         (and (seq register)
+                              (not (re-find polish-diacritic-pattern register)))
+                         (assoc :register register))))
+                   senses))]
+             [(conj groups {:pos pos
+                            :start next-num
+                            :senses mapped-senses})
+              (+ next-num (count mapped-senses))]))
+         [[] 1]
+         sense-groups)]
     (cond-> {:rank (:rank profile)
              :pos-list (mapv :pos sanitized-groups)
              :sense-groups sanitized-groups}
@@ -1866,6 +2073,9 @@
              :review-ahead? (boolean review-ahead?)
              :personal-note personal-note
              :card-key (str (:slug profile) ":" (name direction) ":" (or (:last-repeat-ms schedule) "new"))}
+      (= :pl-to-en direction)
+      (assoc :recognition-prompt (recognition-prompt resolved-profile))
+
       (= :en-to-pl direction)
       (assoc :production-prompt (production-prompt resolved-profile)))))
 

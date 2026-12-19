@@ -556,6 +556,7 @@ if (!window.__lemmaStudyStreamInitialized) {
       "study-card-pitfall": ["data-history-pitfall", "true"],
       "study-card-connections": ["data-history-connections", "true"],
       "study-open-profile-link": ["data-history-open-profile", "true"],
+      "study-card-recognition-examples": ["data-history-recognition-examples", "true"],
       "study-card-production-prompt": ["data-history-production-prompt", "true"],
       "study-card-rank": ["data-history-rank", "true"],
       "study-card-direction": ["data-history-direction", "true"],

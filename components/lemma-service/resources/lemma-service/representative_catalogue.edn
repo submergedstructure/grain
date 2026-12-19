@@ -5,22 +5,22 @@
   :senses [{:pos :verb
             :gloss "to be (identity, state, location)"
             :when-to-use "Core everyday verb for saying who or what someone is, how something feels, or where it is."
-            :patterns [{:polish "Jestem w domu." :english "I am at home."}
-                       {:polish "Ona jest lekarzem." :english "She is a doctor."}]}
+            :patterns [{:polish "**Jestem** w domu." :english "I am at home."}
+                       {:polish "Ona **jest** lekarzem." :english "She is a doctor."}]}
            {:pos :verb
             :gloss "this is / these are (identifying with 'to jest / to są')"
             :when-to-use "Used with 'to' to ask what something is or introduce people and things; unlike subject + 'być', the noun stays in the nominative case."
-            :patterns [{:polish "Co to jest?" :english "What is this?"}
-                       {:polish "To jest książka." :english "This is a book."}]}
+            :patterns [{:polish "Co to **jest**?" :english "What is this?"}
+                       {:polish "To **jest** książka." :english "This is a book."}]}
            {:pos :verb
             :gloss "to exist; to happen"
             :when-to-use "Used in statements about existence or scheduled events; negative 'there is no' uses 'nie ma' instead of 'nie jest'."
-            :patterns [{:polish "Jutro będzie spotkanie." :english "There will be a meeting tomorrow."}]}]
+            :patterns [{:polish "Jutro **będzie** spotkanie." :english "There will be a meeting tomorrow."}]}]
   :extended-senses [{:pos :verb
                      :gloss "to be over, to be finished ('być po + locative')"
                      :when-to-use "Combined with 'po' and the locative case to say that a meal, event, or milestone is already behind someone."
-                     :patterns [{:polish "Jestem już po obiedzie." :english "I have already had lunch."}
-                                {:polish "Jesteśmy po rozmowie." :english "We have finished our talk."}]
+                     :patterns [{:polish "**Jestem** już po obiedzie." :english "I have already had lunch."}
+                                {:polish "**Jesteśmy** po rozmowie." :english "We have finished our talk."}]
                      :register "colloquial"}]
   :grammar {:verb-aspect :imperfective
             :government "Noun predicates take instrumental case after a subject (być studentem, ona jest lekarzem), but stay nominative after 'to jest / to są' (To jest książka); adjective predicates also stay nominative (jestem zmęczony)."
@@ -62,13 +62,13 @@
   :senses [{:pos :preposition
             :gloss "in, inside, at (static location)"
             :when-to-use "Takes the locative case when something is already inside a place, city, country, or month."
-            :patterns [{:polish "w Polsce" :english "in Poland"}
-                       {:polish "w maju" :english "in May"}]}
+            :patterns [{:polish "Mieszkam **w** Polsce." :english "I live in Poland."}
+                       {:polish "Urodziłem się **w** maju." :english "I was born in May."}]}
            {:pos :preposition
             :gloss "on (a day of the week); into"
             :when-to-use "Takes the accusative case for days of the week, games, and motion/change into something."
-            :patterns [{:polish "w poniedziałek" :english "on Monday"}
-                       {:polish "grać w piłkę" :english "to play football"}]}]
+            :patterns [{:polish "Spotkamy się **w** poniedziałek." :english "We'll meet on Monday."}
+                       {:polish "Dzieci grają **w** piłkę." :english "The children are playing football."}]}]
   :grammar {:government "Locative for static location/months (w domu, w lipcu); accusative for days of the week and direction/games (w piątek, w karty)."
             :structural-note "Becomes 'we' before difficult consonant clusters starting with w/f (we wtorek, we Wrocławiu)."}
   :pitfall "Use 'w' for enclosed spaces and cities, but Polish uses 'na' for islands, open spaces, and many events ('na koncercie', 'na uniwersytecie')."
@@ -88,12 +88,12 @@
   :senses [{:pos :particle
             :gloss "not (negating verbs, adjectives, or adverbs)"
             :when-to-use "Placed directly before the verb or word being negated; written separately from verbs and together with adjectives."
-            :patterns [{:polish "Nie rozumiem." :english "I don't understand."}
-                       {:polish "Nie mam czasu." :english "I don't have time."}]}
+            :patterns [{:polish "**Nie** rozumiem." :english "I don't understand."}
+                       {:polish "**Nie** mam czasu." :english "I don't have time."}]}
            {:pos :particle
             :gloss "no (standalone reply)"
             :when-to-use "Direct answer refusing or contradicting a question."
-            :patterns [{:polish "Nie, dziękuję." :english "No, thank you."}]}]
+            :patterns [{:polish "**Nie**, dziękuję." :english "No, thank you."}]}]
   :grammar {:structural-note "Crucial Polish rule: negating a transitive verb flips its direct object from accusative to genitive ('Mam czas' → 'Nie mam czasu'; 'Widzę psa' → 'Nie widzę psa')."}
   :pitfall "Polish uses double negatives as standard grammar ('Nic nie wiem' = I know nothing; 'Nikogo nie widzę' = I see nobody)."
   :surface-forms [{:form "nie" :frequency 195000 :label "no / not (invariable particle)"}]
@@ -111,22 +111,22 @@
   :senses [{:pos :verb
             :gloss "to have, to own, to possess"
             :when-to-use "Everyday verb for possession, age, and physical states; takes accusative in positive sentences and genitive when negated."
-            :patterns [{:polish "Mam nowy telefon." :english "I have a new phone."}
-                       {:polish "Ona ma dwadzieścia lat." :english "She is twenty years old."}]}
+            :patterns [{:polish "**Mam** nowy telefon." :english "I have a new phone."}
+                       {:polish "Ona **ma** dwadzieścia lat." :english "She is twenty years old."}]}
            {:pos :verb
             :gloss "to be supposed to, to be meant to"
             :when-to-use "Followed by an infinitive to express expectations, schedules, or instructions from someone else."
-            :patterns [{:polish "Co mam zrobić?" :english "What am I supposed to do?"}
-                       {:polish "Pociąg ma przyjechać o piątej." :english "The train is supposed to arrive at five."}]}
+            :patterns [{:polish "Co **mam** zrobić?" :english "What am I supposed to do?"}
+                       {:polish "Pociąg **ma** przyjechać o piątej." :english "The train is supposed to arrive at five."}]}
            {:pos :verb
             :gloss "there is / there isn't (impersonal 'nie ma')"
             :when-to-use "Negated 3rd-person singular 'nie ma' + genitive expresses absence or non-existence."
-            :patterns [{:polish "Nie ma problemu." :english "No problem."}]}]
+            :patterns [{:polish "Nie **ma** problemu." :english "No problem."}]}]
   :extended-senses [{:pos :verb
                      :gloss "to be doing, to feel; to relate to (reflexive 'mieć się')"
                      :when-to-use "Used in greetings about someone's well-being ('jak się masz?') or formally to describe how one matter compares to another ('mieć się do')."
-                     :patterns [{:polish "Jak się masz?" :english "How are you doing?"}
-                                {:polish "Jak to się ma do naszego planu?" :english "How does that relate to our plan?"}]
+                     :patterns [{:polish "Jak się **masz**?" :english "How are you doing?"}
+                                {:polish "Jak to się **ma** do naszego planu?" :english "How does that relate to our plan?"}]
                      :register "formal"}]
   :grammar {:verb-aspect :imperfective
             :government "Direct object in accusative when positive (mieć czas), genitive when negated (nie mieć czasu); infinitive for 'supposed to' (mieć zrobić)."
@@ -162,13 +162,13 @@
   :senses [{:pos :preposition
             :gloss "on, at (static surface or event)"
             :when-to-use "Takes locative case for surfaces, open spaces, events, universities, and stations."
-            :patterns [{:polish "na stole" :english "on the table"}
-                       {:polish "na lotnisku" :english "at the airport"}]}
+            :patterns [{:polish "Książka leży **na** stole." :english "The book is on the table."}
+                       {:polish "Czekam **na** lotnisku." :english "I am waiting at the airport."}]}
            {:pos :preposition
             :gloss "onto, to (motion); for (purpose or duration)"
             :when-to-use "Takes accusative case when moving onto a surface, heading to an event/island, or stating intended time/purpose."
-            :patterns [{:polish "idę na obiad" :english "I'm going to lunch"}
-                       {:polish "jadę na tydzień" :english "I'm going for a week"}]}]
+            :patterns [{:polish "Idę **na** obiad." :english "I'm going to lunch."}
+                       {:polish "Jadę nad morze **na** tydzień." :english "I'm going to the seaside for a week."}]}]
   :grammar {:government "Locative for static location/events (na ulicy, na koncercie); accusative for motion, purpose, and planned duration (na koncert, na pewno, na dwa dni)."}
   :pitfall "Polish uses 'na' (not 'w') for many places English treats as enclosed: 'na poczcie' (at the post office), 'na dworcu' (at the station), 'na studiach' (at university)."
   :surface-forms [{:form "na" :frequency 168000 :label "on / at / for (invariable preposition)"}]
@@ -191,12 +191,12 @@
   :senses [{:pos :pronoun
             :gloss "this, that (pointing out a specific noun)"
             :when-to-use "Placed before a noun to point to something specific in context; also acts as an informal 'the' when clarity is needed."
-            :patterns [{:polish "ten dom" :english "this house"}
-                       {:polish "ci ludzie" :english "these people"}]}
+            :patterns [{:polish "**Ten** dom jest bardzo stary." :english "This house is very old."}
+                       {:polish "**Ci** ludzie czekają na autobus." :english "These people are waiting for the bus."}]}
            {:pos :pronoun
             :gloss "this / it (neuter 'to' as a general pronoun)"
             :when-to-use "Neuter 'to' refers to whole ideas or introduces identities with nominative nouns ('To jest mój brat')."
-            :patterns [{:polish "To jest ważne." :english "This is important."}]}]
+            :patterns [{:polish "**To** jest ważne." :english "This is important."}]}]
   :grammar {:inflection-classes [{:class :pron-demonstrative}]
             :inflection-note "Neuter nom/acc sg is to; masc personal pl is ci, while all other plurals are te."}
   :pitfall "Notice that 'ci' can mean either 'these' (masculine personal plural of 'ten', before a plural noun) or 'to you' (dative of 'ty')."
@@ -220,8 +220,8 @@
   :senses [{:pos :pronoun
             :gloss "he; it (for masculine nouns)"
             :when-to-use "Subject pronoun is usually omitted unless emphasizing contrast; oblique forms like 'go' and 'mu' appear constantly."
-            :patterns [{:polish "Znam go dobrze." :english "I know him well."}
-                       {:polish "Rozmawiam z nim." :english "I am talking with him."}]}]
+            :patterns [{:polish "Znam **go** dobrze." :english "I know him well."}
+                       {:polish "Rozmawiam z **nim**." :english "I am talking with him."}]}]
   :grammar {:inflection-classes [{:class :pron-personal-on-ona-ono}]
             :inflection-note "Short forms (go, mu) mid-sentence; long forms (jego, jemu) for emphasis; n- forms (niego, nim) after prepositions."}
   :pitfall "Never start a sentence with 'go' or 'mu', and never put them directly after a preposition — say 'bez niego' (without him), not 'bez go'."
@@ -240,17 +240,17 @@
   :senses [{:pos :adverb
             :gloss "how (in questions and exclamations)"
             :when-to-use "Used to ask about manner, names, prices, or well-being."
-            :patterns [{:polish "Jak się masz?" :english "How are you?"}
-                       {:polish "Jak to powiedzieć?" :english "How do you say that?"}]}
+            :patterns [{:polish "**Jak** się masz?" :english "How are you?"}
+                       {:polish "**Jak** to powiedzieć?" :english "How do you say that?"}]}
            {:pos :conjunction
             :gloss "like, as (comparisons)"
             :when-to-use "Compares two things directly without changing the grammatical case."
-            :patterns [{:polish "zimny jak lód" :english "cold as ice"}
-                       {:polish "taki sam jak wczoraj" :english "the same as yesterday"}]}
+            :patterns [{:polish "Woda była zimna **jak** lód." :english "The water was as cold as ice."}
+                       {:polish "Dzisiaj jest taki sam upał **jak** wczoraj." :english "Today it is just as hot as yesterday."}]}
            {:pos :conjunction
             :gloss "when, if (everyday spoken clauses)"
             :when-to-use "Very common in spoken Polish as an informal substitute for 'kiedy' (when) or 'jeśli' (if)."
-            :patterns [{:polish "Zadzwoń, jak wrócisz." :english "Call when you get back."}]
+            :patterns [{:polish "Zadzwoń, **jak** wrócisz." :english "Call when you get back."}]
             :register "colloquial"}]
   :grammar {:structural-note "Invariable word; in comparisons after 'taki' or adjectives, the compared noun keeps the same case as the subject."}
   :pitfall "In everyday speech, Poles frequently use 'jak' where textbooks teach 'kiedy' or 'jeśli' ('Jak chcesz' = If you want)."
@@ -268,8 +268,8 @@
   :senses [{:pos :pronoun
             :gloss "you (one person, informal)"
             :when-to-use "Used with friends, family, peers, and children; use 'pan'/'pani' with strangers or in formal settings."
-            :patterns [{:polish "Dam ci znać." :english "I'll let you know."}
-                       {:polish "Widzę cię." :english "I see you."}]}]
+            :patterns [{:polish "Dam **ci** znać." :english "I'll let you know."}
+                       {:polish "Widzę **cię**." :english "I see you."}]}]
   :grammar {:inflection-classes [{:class :pron-personal-ja-ty}]
             :inflection-note "Short forms ci (dat) and cię (acc) mid-sentence; tobie, ciebie, tobą for emphasis or after prepositions."}
   :pitfall "Do not use 'ty' with unfamiliar adults in Poland unless invited to switch to first-name terms ('przejść na ty')."
@@ -299,13 +299,13 @@
   :senses [{:pos :pronoun
             :gloss "my, mine"
             :when-to-use "Agrees with the noun being owned, not with the speaker (a woman still says 'mój dom' because 'dom' is masculine)."
-            :patterns [{:polish "moja rodzina" :english "my family"}
-                       {:polish "moje mieszkanie" :english "my apartment"}]}]
+            :patterns [{:polish "**Moja** rodzina mieszka w Gdańsku." :english "My family lives in Gdańsk."}
+                       {:polish "**Moje** mieszkanie jest na trzecim piętrze." :english "My apartment is on the third floor."}]}]
   :extended-senses [{:pos :noun
                      :gloss "my partner, my family, my folks ('mój / moi')"
                      :when-to-use "Used informally as a standalone noun without repeating the person's noun — 'mój' for one's partner and plural 'moi' for one's family or team."
-                     :patterns [{:polish "Moi już wrócili." :english "My family is already back."}
-                                {:polish "Mój pracuje dzisiaj do późna." :english "My partner is working late today."}]
+                     :patterns [{:polish "**Moi** już wrócili." :english "My family is already back."}
+                                {:polish "**Mój** pracuje dzisiaj do późna." :english "My partner is working late today."}]
                      :register "colloquial"}]
   :grammar {:inflection-classes [{:class :pron-possessive}]
             :inflection-note "ó → o in inflected forms (mój, moja, moje, moi); contracted literary forms (ma, mego) also occur."}
@@ -330,8 +330,8 @@
   :senses [{:pos :verb
             :gloss "to know (a fact, answer, or 'that / whether / how')"
             :when-to-use "Use for facts, clauses introduced by 'że / czy / gdzie / jak', or 'o + locative' (to know about something)."
-            :patterns [{:polish "Nie wiem, gdzie on jest." :english "I don't know where he is."}
-                       {:polish "Wiesz coś o tym?" :english "Do you know anything about this?"}]}]
+            :patterns [{:polish "Nie **wiem**, gdzie on jest." :english "I don't know where he is."}
+                       {:polish "**Wiesz** coś o tym?" :english "Do you know anything about this?"}]}]
   :grammar {:verb-aspect :imperfective
             :aspect-partner "dowiedzieć się (to find out)"
             :government "Followed by clauses (wiedzieć, że/czy/jak...) or 'o + locative' (wiedzieć o problemie). Never takes a person as a direct object."
@@ -366,19 +366,19 @@
   :senses [{:pos :pronoun
             :gloss "you (polite singular, addressing a man)"
             :when-to-use "Standard respectful way to address an unfamiliar man, colleague, or older person in Poland."
-            :patterns [{:polish "Czy pan mówi po angielsku?" :english "Do you speak English? (to a man)"}
-                       {:polish "Proszę pana!" :english "Excuse me, sir!"}]
+            :patterns [{:polish "Czy **pan** mówi po angielsku?" :english "Do you speak English? (to a man)"}
+                       {:polish "Proszę **pana**!" :english "Excuse me, sir!"}]
             :register "formal"}
            {:pos :noun
             :gloss "gentleman, man, Mr."
             :when-to-use "Used before a man's surname or first name, or to refer politely to a man."
-            :patterns [{:polish "pan Nowak" :english "Mr. Nowak"}
-                       {:polish "Ten pan czeka na ciebie." :english "That gentleman is waiting for you."}]}]
+            :patterns [{:polish "**Pan** Nowak czeka w biurze." :english "Mr. Nowak is waiting in the office."}
+                       {:polish "Ten **pan** czeka na ciebie." :english "That gentleman is waiting for you."}]}]
   :extended-senses [{:pos :noun
                      :gloss "lord, master, owner"
                      :when-to-use "Used in historical, literary, or religious contexts (such as 'Pan Bóg' — the Lord God) and in idioms about being master of a situation."
-                     :patterns [{:polish "być panem sytuacji" :english "to be in control of the situation"}
-                                {:polish "Pan Bóg" :english "the Lord God"}]
+                     :patterns [{:polish "Mimo stresu był **panem** sytuacji." :english "Despite the stress, he was in control of the situation."}
+                                {:polish "**Pan** Bóg pomaga ludziom w trudnych chwilach." :english "The Lord God helps people in difficult moments."}]
                      :register "literary"}]
   :grammar {:noun-gender :masculine-personal
             :structural-note "Crucial Polish structure: when 'pan' means polite 'you', the verb MUST be in 3rd-person singular ('Czy pan wie?', literally 'Does sir know?'), never 2nd-person ('wiesz')."
@@ -410,12 +410,12 @@
   :senses [{:pos :verb
             :gloss "to do, to make, to finish making"
             :when-to-use "Use when focusing on completing an action or producing a concrete result rather than the ongoing process."
-            :patterns [{:polish "Zrobiłem kawę." :english "I made coffee."}
-                       {:polish "Zrobimy to jutro." :english "We will get it done tomorrow."}]}
+            :patterns [{:polish "**Zrobiłem** kawę." :english "I made coffee."}
+                       {:polish "**Zrobimy** to jutro." :english "We will get it done tomorrow."}]}
            {:pos :verb
             :gloss "to become, to turn (reflexive 'zrobić się')"
             :when-to-use "With 'się', describes a sudden or completed change in weather, mood, or state."
-            :patterns [{:polish "Zrobiło się zimno." :english "It turned cold."}]}]
+            :patterns [{:polish "**Zrobiło** się zimno." :english "It turned cold."}]}]
   :grammar {:verb-aspect :perfective
             :aspect-partner "robić (imperfective)"
             :reflexive-note "With 'się' ('zrobić się'), means 'to become / turn' and often appears impersonally with an adverb ('Zrobiło się późno')."
@@ -444,13 +444,13 @@
   :senses [{:pos :pronoun
             :gloss "you (polite singular, addressing a woman)"
             :when-to-use "Standard respectful form for addressing an unfamiliar woman, colleague, or older person."
-            :patterns [{:polish "Czy pani ma chwilę?" :english "Do you have a moment? (to a woman)"}
-                       {:polish "Przepraszam panią." :english "Excuse me, ma'am."}]
+            :patterns [{:polish "Czy **pani** ma chwilę?" :english "Do you have a moment? (to a woman)"}
+                       {:polish "Przepraszam **panią**." :english "Excuse me, ma'am."}]
             :register "formal"}
            {:pos :noun
             :gloss "lady, woman, Mrs./Ms."
             :when-to-use "Used before a woman's surname or first name, or to refer politely to a woman."
-            :patterns [{:polish "pani Anna" :english "Ms. Anna / Mrs. Anna"}]}]
+            :patterns [{:polish "**Pani** Anna prowadzi dzisiaj zajęcia." :english "Ms. Anna is teaching class today."}]}]
   :grammar {:noun-gender :feminine
             :structural-note "Just like 'pan', polite 'pani' ALWAYS takes 3rd-person singular verbs ('Pani rozumie', 'Czy pani była w Krakowie?')."
             :inflection-classes [{:class :noun-fem-i}]
@@ -473,23 +473,23 @@
   :senses [{:pos :verb
             :gloss "to take, to pick up, to bring along"
             :when-to-use "Single completed act of taking an object, ordering food, or bringing something with you."
-            :patterns [{:polish "Weź parasol." :english "Take an umbrella."}
-                       {:polish "Wezmę kawę na wynos." :english "I'll take a coffee to go."}]}
+            :patterns [{:polish "**Weź** parasol." :english "Take an umbrella."}
+                       {:polish "**Wezmę** kawę na wynos." :english "I'll take a coffee to go."}]}
            {:pos :verb
             :gloss "to get down to / tackle (reflexive 'wziąć się za')"
             :when-to-use "Informal everyday expression for finally starting a task."
-            :patterns [{:polish "Muszę się wziąć za naukę." :english "I need to get down to studying."}]
+            :patterns [{:polish "Muszę się **wziąć** za naukę." :english "I need to get down to studying."}]
             :register "informal"}]
   :extended-senses [{:pos :verb
                      :gloss "to marry, to take as a spouse ('wziąć ślub')"
                      :when-to-use "Used in the collocation 'wziąć ślub' (to get married) or formally 'wziąć kogoś za żonę / męża'."
-                     :patterns [{:polish "Wzięli ślub w czerwcu." :english "They got married in June."}]
+                     :patterns [{:polish "**Wzięli** ślub w czerwcu." :english "They got married in June."}]
                      :register "formal"}
                     {:pos :particle
                      :gloss "come on, go ahead (emphatic 'weź')"
                      :when-to-use "Spoken imperative 'weź' acts as an informal discourse marker expressing urging, disbelief, or mild exasperation before another verb."
-                     :patterns [{:polish "Weź przestań!" :english "Come on, stop it!"}
-                                {:polish "Weź mi powiedz prawdę." :english "Just tell me the truth."}]
+                     :patterns [{:polish "**Weź** przestań!" :english "Come on, stop it!"}
+                                {:polish "**Weź** mi powiedz prawdę." :english "Just tell me the truth."}]
                      :register "colloquial"}]
   :grammar {:verb-aspect :perfective
             :aspect-partner "brać (imperfective)"
@@ -527,13 +527,13 @@
   :senses [{:pos :verb
             :gloss "to know, to be familiar with (people, places, languages)"
             :when-to-use "Always choose 'znać' when the object is a noun — someone you know, a city you've visited, or a language you speak."
-            :patterns [{:polish "Znam tego człowieka." :english "I know that person."}
-                       {:polish "Dobrze znam polski." :english "I know Polish well."}]}
+            :patterns [{:polish "**Znam** tego człowieka." :english "I know that person."}
+                       {:polish "Dobrze **znam** polski." :english "I know Polish well."}]}
            {:pos :verb
             :gloss "to know each other; to know one's way around (reflexive 'znać się')"
             :when-to-use "'Znać się' means 'know each other'; 'znać się na + locative' means 'be knowledgeable about'."
-            :patterns [{:polish "Znamy się od lat." :english "We've known each other for years."}
-                       {:polish "On zna się na komputerach." :english "He knows a lot about computers."}]}]
+            :patterns [{:polish "**Znamy** się od lat." :english "We've known each other for years."}
+                       {:polish "On **zna** się na komputerach." :english "He knows a lot about computers."}]}]
   :grammar {:verb-aspect :imperfective
             :aspect-partner "poznać (to get to know / meet)"
             :reflexive-note "'Znać się' = know each other; 'znać się na + locative' = be good at / knowledgeable about."
@@ -562,12 +562,12 @@
   :senses [{:pos :verb
             :gloss "to take regularly or be taking right now"
             :when-to-use "Used for habits (taking medicine, taking a bus), ongoing actions, and general offers."
-            :patterns [{:polish "Biorę prysznic." :english "I'm taking a shower."}
-                       {:polish "Codziennie biorę witaminy." :english "I take vitamins every day."}]}
+            :patterns [{:polish "**Biorę** prysznic." :english "I'm taking a shower."}
+                       {:polish "Codziennie **biorę** witaminy." :english "I take vitamins every day."}]}
            {:pos :verb
             :gloss "to come from / originate (reflexive 'brać się')"
             :when-to-use "Common in questions asking where something comes from."
-            :patterns [{:polish "Skąd to się bierze?" :english "Where does that come from?"}]}]
+            :patterns [{:polish "Skąd to się **bierze**?" :english "Where does that come from?"}]}]
   :grammar {:verb-aspect :imperfective
             :aspect-partner "wziąć (perfective)"
             :reflexive-note "'Brać się za + acc' = get down to a task; 'skąd się bierze' = where does it come from."
@@ -602,8 +602,8 @@
   :senses [{:pos :noun
             :gloss "person, human being"
             :when-to-use "Everyday singular word for a person of any gender; in plural, Polish switches to 'ludzie' (people)."
-            :patterns [{:polish "dobry człowiek" :english "a good person"}
-                       {:polish "młodzi ludzie" :english "young people"}]}]
+            :patterns [{:polish "To naprawdę dobry **człowiek**." :english "He is a really good person."}
+                       {:polish "Młodzi **ludzie** często wyjeżdżają na studia." :english "Young people often move away for university."}]}]
   :grammar {:noun-gender :masculine-personal
             :inflection-classes [{:class :noun-masc-personal}]
             :inflection-note "Suppletive plural stem ludzi- (ludzie, ludzi, ludziom); acc sg = gen sg (człowieka)."}
@@ -622,8 +622,8 @@
   :senses [{:pos :noun
             :gloss "window (in a building or vehicle)"
             :when-to-use "Standard everyday word for a physical window; also used for computer or app windows."
-            :patterns [{:polish "Otwórz okno." :english "Open the window."}
-                       {:polish "Patrzę przez okno." :english "I am looking out the window."}]}]
+            :patterns [{:polish "Otwórz **okno**." :english "Open the window."}
+                       {:polish "Patrzę przez **okno**." :english "I am looking out the window."}]}]
   :grammar {:noun-gender :neuter
             :inflection-classes [{:class :noun-neut-o-e}]
             :inflection-note "Regular neuter -o declension with fleeting vowel e in genitive plural (okien)."}
@@ -641,8 +641,8 @@
   :senses [{:pos :verb
             :gloss "to be afraid of, to worry about"
             :when-to-use "Used for fears and worries; always keeps 'się' and puts whatever you fear into the genitive case."
-            :patterns [{:polish "Boję się ciemności." :english "I am afraid of the dark."}
-                       {:polish "Nie bój się!" :english "Don't be afraid!"}]}]
+            :patterns [{:polish "**Boję się** ciemności." :english "I am afraid of the dark."}
+                       {:polish "Nie **bój się**!" :english "Don't be afraid!"}]}]
   :grammar {:verb-aspect :imperfective
             :reflexive-note "Obligatory reflexive: 'bać' never occurs without 'się'."
             :government "Governs genitive case for the thing feared ('bać się psa', 'bać się egzaminu') or an infinitive / 'że'-clause."
@@ -666,8 +666,8 @@
   :senses [{:pos :noun
             :gloss "door, doorway"
             :when-to-use "Refers to either one door or several doors, always using plural grammar."
-            :patterns [{:polish "Zamknij drzwi." :english "Close the door."}
-                       {:polish "Drzwi są otwarte." :english "The door is open."}]}]
+            :patterns [{:polish "Zamknij **drzwi**." :english "Close the door."}
+                       {:polish "**Drzwi** są otwarte." :english "The door is open."}]}]
   :grammar {:noun-gender :feminine
             :structural-note "Always takes plural verbs ('drzwi są') and collective numerals for explicit counting ('dwoje drzwi')."
             :inflection-classes [{:class :noun-plural-only}]
@@ -685,12 +685,12 @@
   :senses [{:pos :noun
             :gloss "dog"
             :when-to-use "Standard everyday word for a dog of any breed."
-            :patterns [{:polish "Mam dużego psa." :english "I have a big dog."}
-                       {:polish "Idę z psem na spacer." :english "I'm going for a walk with the dog."}]}]
+            :patterns [{:polish "Mam dużego **psa**." :english "I have a big dog."}
+                       {:polish "Idę z **psem** na spacer." :english "I'm going for a walk with the dog."}]}]
   :extended-senses [{:pos :noun
                      :gloss "police officer, cop"
                      :when-to-use "Slang and often derogatory word for a police officer heard in crime shows and casual speech; avoid in polite conversation."
-                     :patterns [{:polish "Uwaga, psy jadą!" :english "Watch out, the cops are coming!"}]
+                     :patterns [{:polish "Uwaga, **psy** jadą!" :english "Watch out, the cops are coming!"}]
                      :register "colloquial"}]
   :grammar {:noun-gender :masculine-animate
             :inflection-classes [{:class :noun-masc-animate}]
@@ -714,8 +714,8 @@
   :senses [{:pos :noun
             :gloss "table"
             :when-to-use "Furniture table for eating, working, or playing games."
-            :patterns [{:polish "Książka leży na stole." :english "The book is lying on the table."}
-                       {:polish "Kupiliśmy nowy stół." :english "We bought a new table."}]}]
+            :patterns [{:polish "Książka leży na **stole**." :english "The book is lying on the table."}
+                       {:polish "Kupiliśmy nowy **stół**." :english "We bought a new table."}]}]
   :grammar {:noun-gender :masculine-inanimate
             :inflection-classes [{:class :noun-masc-inanimate}]
             :inflection-note "Acc sg = nom sg (stół); ó → o in inflected forms (stołu, stoły) and ł → l in loc sg (stole)."}
@@ -733,8 +733,8 @@
   :senses [{:pos :noun
             :gloss "music"
             :when-to-use "Everyday uncountable noun for music of all genres."
-            :patterns [{:polish "Słucham muzyki." :english "I'm listening to music."}
-                       {:polish "Lubię polską muzykę." :english "I like Polish music."}]}]
+            :patterns [{:polish "Słucham **muzyki**." :english "I'm listening to music."}
+                       {:polish "Lubię polską **muzykę**." :english "I like Polish music."}]}]
   :grammar {:noun-gender :feminine
             :number-note "Uncountable in everyday usage (no plural 'musics')."
             :structural-note "After 'słuchać' (to listen to), use genitive 'muzyki'; after 'lubić' (to like), use accusative 'muzykę'."
@@ -755,8 +755,8 @@
   :senses [{:pos :adjective
             :gloss "yellow"
             :when-to-use "Basic colour adjective for objects, traffic lights, and clothing."
-            :patterns [{:polish "żółte światło" :english "yellow / amber traffic light"}
-                       {:polish "żółta kurtka" :english "yellow jacket"}]}]
+            :patterns [{:polish "Zatrzymaj się, bo pali się **żółte** światło." :english "Stop, because the yellow traffic light is on."}
+                       {:polish "Ona ma na sobie **żółtą** kurtkę." :english "She is wearing a yellow jacket."}]}]
   :grammar {:inflection-classes [{:class :adj-hard}]
             :inflection-note "Regular hard-stem declension; masc personal pl softens t → ci (żółci)."}
   :pitfall "Remember the spelling with three Polish diacritics (ż, ó, ł) — 'żółty' is pronounced roughly 'ZHOW-tih'."
@@ -773,12 +773,12 @@
   :senses [{:pos :adjective
             :gloss "current, up-to-date, still valid"
             :when-to-use "Used for schedules, offers, prices, news, or plans that still apply right now."
-            :patterns [{:polish "Czy oferta jest jeszcze aktualna?" :english "Is the offer still valid?"}
-                       {:polish "aktualny rozkład jazdy" :english "current timetable"}]}]
+            :patterns [{:polish "Czy oferta jest jeszcze **aktualna**?" :english "Is the offer still valid?"}
+                       {:polish "Sprawdź **aktualny** rozkład jazdy przed wyjściem." :english "Check the current timetable before leaving."}]}]
   :extended-senses [{:pos :adjective
                      :gloss "topical, timely, relevant to current debate"
                      :when-to-use "Used in journalism, essays, and formal discussion for an issue or question that remains pressing and widely discussed."
-                     :patterns [{:polish "To bardzo aktualny temat." :english "That is a very topical subject."}]
+                     :patterns [{:polish "To bardzo **aktualny** temat." :english "That is a very topical subject."}]
                      :register "formal"}]
   :grammar {:structural-note "Derived adverb is 'aktualnie' (currently)."
             :inflection-classes [{:class :adj-hard}]
@@ -801,13 +801,13 @@
   :senses [{:pos :numeral
             :gloss "one (the number 1)"
             :when-to-use "Core counting word agreeing with the following noun in gender and case ('jeden bilet', 'jedna kawa', 'jedno okno')."
-            :patterns [{:polish "Mam jeden bilet." :english "I have one ticket."}
-                       {:polish "Poproszę jedną kawę." :english "One coffee, please."}]}
+            :patterns [{:polish "Mam **jeden** bilet." :english "I have one ticket."}
+                       {:polish "Poproszę **jedną** kawę." :english "One coffee, please."}]}
            {:pos :pronoun
             :gloss "one of; a certain; the same"
             :when-to-use "Used in 'jeden z + genitive plural' ('one of') or to emphasize sameness ('pod jednym dachem')."
-            :patterns [{:polish "Jeden z moich znajomych mieszka w Krakowie." :english "One of my acquaintances lives in Kraków."}
-                       {:polish "Mieszkamy pod jednym dachem." :english "We live under the same roof."}]}]
+            :patterns [{:polish "**Jeden** z moich znajomych mieszka w Krakowie." :english "One of my acquaintances lives in Kraków."}
+                       {:polish "Mieszkamy pod **jednym** dachem." :english "We live under the same roof."}]}]
   :grammar {:structural-note "In 'jeden z...' ('one of...'), the following noun phrase takes the genitive plural."
             :inflection-classes [{:pos :numeral :class :num-jeden}
                                  {:pos :pronoun :class :adj-hard}]
@@ -828,13 +828,13 @@
   :senses [{:pos :adjective
             :gloss "Polish (relating to Poland or its language)"
             :when-to-use "Describes people, places, culture, or language; written lowercase in Polish."
-            :patterns [{:polish "polska kuchnia" :english "Polish cuisine"}
-                       {:polish "polscy studenci" :english "Polish students"}]}
+            :patterns [{:polish "Bardzo lubię **polską** kuchnię." :english "I really like Polish cuisine."}
+                       {:polish "**Polscy** studenci często uczą się języków obcych." :english "Polish students often study foreign languages."}]}
            {:pos :noun
             :gloss "Polish (the Polish language)"
             :when-to-use "Used as a standalone adjectival noun for the language, especially in school or everyday conversation."
-            :patterns [{:polish "Uczę się polskiego." :english "I am learning Polish."}
-                       {:polish "Lubię polski." :english "I like Polish."}]}]
+            :patterns [{:polish "Uczę się **polskiego**." :english "I am learning Polish."}
+                       {:polish "Lubię **polski**." :english "I like Polish."}]}]
   :grammar {:inflection-classes [{:pos :adjective :class :adj-velar}
                                  {:pos :noun :class :adj-velar}]
             :inflection-note "Velar -ki stem keeps i before e (polskie, polskiego) and shifts k → c in masc personal pl (polscy)."}
@@ -854,8 +854,8 @@
   :senses [{:pos :noun
             :gloss "city center, downtown"
             :when-to-use "Used on its own ('w centrum', 'do centrum') or with 'miasta' for the central area of a city."
-            :patterns [{:polish "Mieszkam blisko centrum." :english "I live close to downtown."}
-                       {:polish "Spotkajmy się w centrum." :english "Let's meet downtown."}]}]
+            :patterns [{:polish "Mieszkam blisko **centrum**." :english "I live close to downtown."}
+                       {:polish "Spotkajmy się w **centrum**." :english "Let's meet downtown."}]}]
   :grammar {:noun-gender :neuter
             :structural-note "Adjectives modifying singular 'centrum' still take neuter singular case endings ('w nowym centrum')."
             :inflection-classes [{:class :noun-neut-um}]
@@ -873,8 +873,8 @@
   :senses [{:pos :noun
             :gloss "cocoa, hot chocolate"
             :when-to-use "Everyday word for cocoa powder or a cup of hot cocoa."
-            :patterns [{:polish "Piję gorące kakao." :english "I am drinking hot cocoa."}
-                       {:polish "Lubię ciasto z kakao." :english "I like cake with cocoa."}]}]
+            :patterns [{:polish "Piję gorące **kakao**." :english "I am drinking hot cocoa."}
+                       {:polish "Lubię ciasto z **kakao**." :english "I like cake with cocoa."}]}]
   :grammar {:noun-gender :neuter
             :inflection-classes [{:pos :noun :class :invariable}]
             :inflection-note "Completely indeclinable across all cases (kakao); modifying adjectives still take neuter singular endings (gorącego kakao)."}

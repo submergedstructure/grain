@@ -31,8 +31,8 @@
   "Type of structured cross-Lemma connection."
   [:enum :aspect-partner :confusable-contrast :fixed-expression])
 
-(def usage-pattern
-  "Short everyday Polish usage pattern or collocation paired with an English gloss."
+(def example-sentence
+  "Self-contained Polish Example Sentence with marked target Lemma span(s) paired with its full English translation."
   [:map
    [:polish :lemma/non-empty-string]
    [:english :lemma/non-empty-string]])
@@ -43,7 +43,7 @@
    [:pos :lemma/learner-pos]
    [:gloss :lemma/non-empty-string]
    [:when-to-use :lemma/non-empty-string]
-   [:patterns [:vector {:min 1 :max 2} :lemma/usage-pattern]]
+   [:patterns [:vector {:min 1 :max 2} :lemma/example-sentence]]
    [:register {:optional true} [:maybe :lemma/non-empty-string]]])
 
 (def inflection-tab
@@ -473,7 +473,7 @@
    :lemma/verb-aspect verb-aspect
    :lemma/noun-gender noun-gender
    :lemma/connection-kind connection-kind
-   :lemma/usage-pattern usage-pattern
+   :lemma/example-sentence example-sentence
    :lemma/sense sense
    :lemma/inflection-tab inflection-tab
    :lemma/inflection-class-id inflection-class-id

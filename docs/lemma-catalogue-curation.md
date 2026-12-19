@@ -34,7 +34,8 @@ This script:
 Before fanning out across the full rank range, run the 25-lemma `pilot/input.edn` batch through Pass 1 → Pass 2 → Pass 3 and inspect the output for:
 - Plain-English A1–B2 learner tone and concise summaries.
 - Clean separation between **Core Senses** (everyday A1–B2 usages) and **Extended Senses** (optional B2–C1 less common, formal, literary, specialized, colloquial, or secondary-POS usages).
-- Inherently reflexive verbs (such as `bać się`, `starać się`, `dziać się`) displaying `<verb> się` in `:lemma` (and in cross-Lemma connection labels targeting them) while retaining their canonical single-word `:slug` and foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and `:patterns`.
+- Inherently reflexive verbs (such as `bać się`, `starać się`, `dziać się`) displaying `<verb> się` in `:lemma` (and in cross-Lemma connection labels targeting them) while retaining their canonical single-word `:slug` and foregrounding `się` in `:summary`, `:grammar :reflexive-note`, and marked **Example Sentences** (`:patterns`).
+- Natural, self-contained **Example Sentences** across every **Core Sense** and **Extended Sense** with every occurrence of the inflected **Lemma** (including obligatory `się` for inherently reflexive verbs) explicitly marked with `**...**`.
 - Accurate Polish grammar cues (verb aspect, noun gender, case government, fleeting vowels, plural-only nouns), verified **Inflection Class**(es), verb **Principal Parts**, concise spoiler-free **Inflection Notes**, consolidated `:structural-note` fields, and zero FreeDict/IPA leakage.
 
 Validate the pilot output after each pass:
@@ -64,7 +65,10 @@ For each lemma in `inputs/batch-XX.edn`, produce a complete **Lemma Profile** ma
   - `:pos` in `{:verb :noun :adjective :adverb :preposition :pronoun :conjunction :particle :numeral :interjection :expression}`
   - `:gloss`: concise plain-English translation
   - `:when-to-use`: plain-English guidance on when to pick this meaning
-  - `:patterns`: 1–2 natural Polish usage patterns (`{:polish "..." :english "..."}`)
+  - `:patterns`: 1–2 natural, self-contained Polish **Example Sentences** (`{:polish "..." :english "..."}`) ending with terminal sentence punctuation (`.`, `!`, `?`, or `…`). Every occurrence of the inflected target **Lemma** in `:polish` **must** be explicitly wrapped in `**...**` (no spaces inside the markers, no stray `*`). Keep `:english` as a full, natural, unhighlighted English translation.
+    - **Multiple occurrences:** mark **every** occurrence of the target **Lemma** in the sentence (e.g. `"**Nie**, to **nie** mój pies."`), so no unblanked leak can appear on `EN → PL` **Study Card** fronts.
+    - **Inherently reflexive verbs (`<verb> się`):** mark the inflected verb **and** obligatory `się` inside `**...**`. Prefer adjacent word order where natural (`"**Boję się** pająków."`, `"Na niebie **pojawiły się** ciemne chmury."`), and when Polish word order separates `się` from the verb, mark both (`"Bardzo **podoba** mi **się** to miasto."`) so publish-time validation guarantees zero unblanked `się` leaks on `EN → PL` fronts (the renderer folds obligatory `się` into a single uniform `___` blank).
+    - **Clitics (e.g. conditional `by`):** wrap the clitic form cleanly (`"Chciał**bym** pojechać nad morze."` or standalone `"**By** zdać egzamin, trzeba ćwiczyć."`).
   - `:register`: omit when neutral; only use `"colloquial"`, `"formal"`, `"literary"`, `"specialized"`, `"dated"`, `"slang"`, `"vulgar"`, `"ironic"`, or `"regional"` when genuinely marked.
 - `:extended-senses`: set to `[]` in Pass 1 (Pass 2 owns Extended Sense evaluation).
 - `:grammar`: POS-tailored Polish grammar essentials:
@@ -94,7 +98,7 @@ Every **Lemma** with at least one inflecting Core Sense `:pos` (`:noun`, `:adjec
 ### Editorial Rubric: Pass 2 (Extended Sense Review & Enrichment)
 
 Review each Pass 1 batch (`pass1/batch-XX.edn`) and write `pass2/batch-XX.edn`:
-- Evaluate whether each lemma has genuine B2–C1 **Extended Senses** (less common, formal, literary, specialized, colloquial/slang, idiomatic, or secondary-POS usages that would clutter Core Senses but help intermediate/advanced learners).
+- Evaluate whether each lemma has genuine B2–C1 **Extended Senses** (less common, formal, literary, specialized, colloquial/slang, idiomatic, or secondary-POS usages that would clutter Core Senses but help intermediate/advanced learners), using the exact same self-contained **Example Sentence** and `**...**` target-Lemma marking rubric as Core Senses.
 - Add 1–3 structured `:extended-senses` only where genuinely warranted; keep `:extended-senses []` when a lemma's everyday Core Senses already cover its useful meanings cleanly.
 - Reject pure dictionary/corpus noise: single-letter names (`w` = letter W), SI/unit abbreviations (`w` = watt), and obscure unrelated homographs (`jak` = yak).
 - Ensure zero gloss overlap between `:senses` and `:extended-senses`, and move any genuinely B2–C1/rarer sense out of `:senses` into `:extended-senses` if Pass 1 over-stuffed Core Senses.
@@ -111,7 +115,8 @@ bb scripts/lemma_catalogue_merge.bb \
 ```
 
 Then review every Pass 2 batch in parallel to write `pass3/batch-XX.edn`:
-- Verify Polish spelling, diacritics, grammar accuracy (verb aspect, noun gender, case government, Inflection Class targets, verb Principal Parts, and spoiler-free Inflection Notes), and naturalness of every Polish example pattern.
+- Verify Polish spelling, diacritics, grammar accuracy (verb aspect, noun gender, case government, Inflection Class targets, verb Principal Parts, and spoiler-free Inflection Notes), and naturalness of every **Example Sentence**.
+- Verify that every **Core Sense** and **Extended Sense** **Example Sentence** is a complete self-contained sentence with exact `**...**` target-Lemma markers on every occurrence of the inflected **Lemma** (including obligatory `się` on inherently reflexive verbs) and zero unblanked leaks on `EN → PL` fronts.
 - Verify that `:inflection-classes` match every inflecting Core Sense POS, every inherently reflexive verb retains `się` in all `:principal-parts`, `:inflection-note` contains zero English meaning leaks, and `:structural-note`/`:number-note` do not duplicate `:inflection-note`.
 - Verify uniform tone, concise summaries, clean Core vs. Extended separation, controlled register labels, and reflexive `się` foregrounding.
 - Fix all one-sided in-catalogue `:aspect-partner` connections reported by the reciprocity audit so every in-catalogue aspect pair links reciprocally (`A ↔ B`).

@@ -156,7 +156,7 @@ enum ConnectionKind {
     aspect_partner | confusable_contrast | fixed_expression
 }
 
-value UsagePattern {
+value ExampleSentence {
     polish: String
     english: String
 }
@@ -165,7 +165,7 @@ value Sense {
     pos: LearnerPos
     gloss: String
     when_to_use: String
-    patterns: List<UsagePattern>
+    example_sentences: List<ExampleSentence>
     register: String?
 }
 
@@ -234,8 +234,12 @@ contract LemmaCatalogueQuality {
         -- Sense shape. Pure dictionary and corpus noise (single-letter names, unit
         -- abbreviations, obscure unrelated homographs such as jak = yak) is excluded
         -- from both tiers. Each sense carries a concise English gloss, a plain-English
-        -- usage cue, 1-2 Polish usage patterns with English glosses, and an optional
-        -- register label omitted when neutral.
+        -- usage cue, 1-2 natural, self-contained Polish Example Sentences paired with
+        -- full English translations and explicitly marked inflected Lemma occurrence(s)
+        -- (including obligatory 'się' for inherently reflexive verbs), and an optional
+        -- register label omitted when neutral. Publishing or importing Lemma Profiles
+        -- rejects missing or malformed target Lemma markers, non-sentence fragments,
+        -- and unblanked obligatory 'się' occurrences on inherently reflexive verbs.
 
     @invariant GrammarAndForms
         -- Every Lemma Profile includes POS-tailored Polish grammar essentials, an
@@ -247,7 +251,7 @@ contract LemmaCatalogueQuality {
         -- verbs display '<verb> się' as their Lemma headword (and in cross-Lemma
         -- connection labels targeting them) while retaining their canonical
         -- single-word slug without 'się', and foreground 'się' in their summary,
-        -- reflexive grammar note and everyday usage patterns.
+        -- reflexive grammar note and marked Example Sentences.
 
     @invariant InflectionClassificationsAndNotes
         -- Inflecting Lemma Profiles may carry one validated Inflection Class
@@ -444,8 +448,10 @@ rule PublishLemmaProfile {
         -- Operator loads or refreshes validated Lemma Profiles into the read-only
         -- learner catalogue. Reject profiles whose connections target the profile's
         -- own slug or lemma, whose inflection_classes target unknown Inflection
-        -- Classes, or that assign 'invariable' outside noun or adjective parts of
-        -- speech.
+        -- Classes, that assign 'invariable' outside noun or adjective parts of
+        -- speech, or whose Example Sentences lack valid marked target Lemma spans,
+        -- are not self-contained sentences, or leave obligatory 'się' unblanked on
+        -- inherently reflexive verbs.
 }
 
 rule RetireLemmaProfile {
@@ -663,40 +669,55 @@ contract LemmaSpacedRepetition {
         -- lemma?" for 1 Core Sense, or "What are the meanings of this lemma? Focus
         -- first on primary meaning (numbered 1)." for 2+ Core Senses), the Polish
         -- Lemma headword (displaying '<verb> się' for inherently reflexive verbs),
-        -- a subtle frequency rank badge, a Pronunciation Clip play control, and
-        -- any linked Inflection Class (or unlinked Invariable badge for
-        -- indeclinable nouns/adjectives), verb Principal Parts, and concise
-        -- spoiler-free Inflection Note on the front. Revealing the card back
-        -- displays "Everyday core senses" (gloss, usage cues and usage patterns)
-        -- prominently, folds lower secondary details (non-duplicated key grammar
-        -- cues, any English-speaker pitfall, and related Lemma Profile links) into
-        -- a collapsible extra-details section below "Everyday core senses"
-        -- (omitted cleanly when a Lemma has no lower secondary details), and keeps
-        -- any private PersonalNote, manual Pronunciation Clip replay, linked
-        -- Inflection Class lookup, and the direct link to the full Lemma Profile
-        -- (with a safe return link back to Study) always visible even when the
-        -- extra-details section is collapsed.
+        -- a subtle frequency rank badge, a Pronunciation Clip play control, any
+        -- linked Inflection Class (or unlinked Invariable badge for indeclinable
+        -- nouns/adjectives), verb Principal Parts, concise spoiler-free Inflection
+        -- Note, and all Core Sense Example Sentences (1-2 per sense) grouped into
+        -- numbered senses matching the full Lemma Profile on the front. Each
+        -- numbered front group displays the sense number, part-of-speech tag,
+        -- register tag (when present), and its Polish Example Sentence(s) with the
+        -- inflected Lemma bolded — omitting all English glosses, English
+        -- translations, and usage cues. Revealing the card back displays "Everyday
+        -- core senses" (gloss, usage cues, and full Example Sentences with English
+        -- translations and consistently bolded inflected Lemmas, matching full
+        -- Lemma Profiles across both Core Senses and Extended Senses) prominently,
+        -- folds lower secondary details (non-duplicated key grammar cues, any
+        -- English-speaker pitfall, and related Lemma Profile links) into a
+        -- collapsible extra-details section below "Everyday core senses" (omitted
+        -- cleanly when a Lemma has no lower secondary details), and keeps any
+        -- private PersonalNote, manual Pronunciation Clip replay, linked Inflection
+        -- Class lookup, and the direct link to the full Lemma Profile (with a safe
+        -- return link back to Study) always visible even when the extra-details
+        -- section is collapsed.
 
     @invariant ProductionCardAndLeakPrevention
         -- Production (EN -> PL) Study Card fronts display an adaptive top-of-card
         -- recall focus question based on Core Sense count ("What lemma has this
         -- meaning?" for 1 Core Sense, or "What lemma has these meanings?" for 2+
-        -- Core Senses), everyday Core Senses' English glosses, part-of-speech
-        -- tag(s) (grouped by part of speech when Core Senses span multiple parts
-        -- of speech), concise Polish-free disambiguation cues derived from
-        -- when_to_use, and verb aspect tag for verbs, with zero Polish text, zero
-        -- Inflection Class, Principal Parts, or Inflection Note, no PersonalNote
-        -- and no front audio leak. Revealing a production Study Card keeps the
-        -- revealed Polish Lemma headword (displaying '<verb> się' for inherently
-        -- reflexive verbs), its Pronunciation Clip replay control, linked
-        -- Inflection Class (or unlinked Invariable badge), verb Principal Parts,
-        -- concise Inflection Note, and "Everyday core senses" always visible,
-        -- folds lower secondary details (non-duplicated grammar cues, pitfall, and
-        -- related Lemma Profile links) into the same collapsible extra-details
-        -- section below "Everyday core senses" (omitted cleanly when a Lemma has
-        -- no lower secondary details), keeps PersonalNote and the direct link to
-        -- the full Lemma Profile always visible even when closed, and triggers
-        -- Pronunciation Clip autoplay (respecting the shared per-device toggle).
+        -- Core Senses), numbered Core Senses retaining each sense's English gloss,
+        -- part-of-speech tag(s) (grouped by part of speech when Core Senses span
+        -- multiple parts of speech), verb aspect tag for verbs, optional register
+        -- tag, and concise Polish-free disambiguation cues derived from
+        -- when_to_use, together with all Core Sense Example Sentences (1-2 per
+        -- sense) for that sense. Each front Example Sentence replaces the inflected
+        -- Lemma — including obligatory 'się' for inherently reflexive verbs — with
+        -- a single uniform blank ("___") that never hints word length or
+        -- reflexivity, paired with the full unhighlighted English translation. Zero
+        -- unblanked occurrences of the target Lemma (including obligatory 'się'),
+        -- zero Polish headword, zero Inflection Class, Principal Parts, or
+        -- Inflection Note, no PersonalNote, and no front audio leak appear on
+        -- production fronts. Revealing a production Study Card keeps the revealed
+        -- Polish Lemma headword (displaying '<verb> się' for inherently reflexive
+        -- verbs), its Pronunciation Clip replay control, linked Inflection Class
+        -- (or unlinked Invariable badge), verb Principal Parts, concise Inflection
+        -- Note, and "Everyday core senses" (with full Example Sentences and bolded
+        -- inflected Lemmas) always visible, folds lower secondary details
+        -- (non-duplicated grammar cues, pitfall, and related Lemma Profile links)
+        -- into the same collapsible extra-details section below "Everyday core
+        -- senses" (omitted cleanly when a Lemma has no lower secondary details),
+        -- keeps PersonalNote and the direct link to the full Lemma Profile always
+        -- visible even when closed, and triggers Pronunciation Clip autoplay
+        -- (respecting the shared per-device toggle).
 
     @invariant StickyCardBackDetailsPreference
         -- The collapsible card-back extra-details section defaults to collapsed on
@@ -737,13 +758,13 @@ contract LemmaSpacedRepetition {
         -- viewable notice explaining that they are not signed in and should sign in
         -- to save progress or resume where they left off, and can interactively
         -- preview top-ranked Study Cards locally (consuming live Lemma Profile
-        -- Inflection Class, Principal Parts, and Inflection Note metadata with
-        -- context-preserving overlay lookup): flipping and rating cards with FSRS-6,
-        -- marking and restoring Known Lemmas, playing Pronunciation Clips, opening
-        -- full Lemma Profiles, switching recall direction (pl_to_en default,
-        -- en_to_pl, or both), and toggling the sticky collapsible card-back
-        -- extra-details section (collapsed by default, synced across the Study
-        -- Stream). Attempting to author Personal Notes or customize
+        -- Example Sentences, Inflection Class, Principal Parts, and Inflection Note
+        -- metadata with context-preserving overlay lookup): flipping and rating
+        -- cards with FSRS-6, marking and restoring Known Lemmas, playing
+        -- Pronunciation Clips, opening full Lemma Profiles, switching recall
+        -- direction (pl_to_en default, en_to_pl, or both), and toggling the sticky
+        -- collapsible card-back extra-details section (collapsed by default, synced
+        -- across the Study Stream). Attempting to author Personal Notes or customize
         -- advanced FSRS-6 scheduler settings while signed out displays clear
         -- sign-in prompts; Personal Notes are never authored or migrated while
         -- signed out. Local preview state persists per browser for up to
@@ -1049,7 +1070,10 @@ surface LearnerLemmaStudy {
     @guarantee SignedInStudyAndReferenceFlow
         -- Signed-in Learners study recognition (PL -> EN), production (EN -> PL),
         -- or both directions of active Lemma Profiles in FSRS-6 priority order
-        -- with adaptive top-of-card recall focus questions and sticky collapsible
+        -- with adaptive top-of-card recall focus questions, contextual Core Sense
+        -- Example Sentences on both card fronts (bolded Polish on PL -> EN,
+        -- uniformly blanked Polish with full English translations on EN -> PL),
+        -- bolded Example Sentences on revealed backs, and sticky collapsible
         -- card-back extra details within a continuous downward Study Stream with
         -- varied entrance transitions (and reduced-motion fade fallback),
         -- chronological locked scroll-back history with active reference and

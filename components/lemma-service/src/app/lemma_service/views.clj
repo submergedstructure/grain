@@ -85,7 +85,8 @@
    ".lemma-sense-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.8rem; }"
    ".lemma-gloss { font-weight: 700; color: #1d1f23; }"
    ".lemma-patterns { list-style: none; padding: 0; margin: 0.35rem 0 0; display: grid; gap: 0.25rem; }"
-   ".lemma-pattern-pl { font-weight: 600; color: #1d1f23; }"
+   ".lemma-pattern-pl { font-weight: 400; color: #1d1f23; }"
+   ".lemma-target-highlight { font-weight: 700; color: #1d1f23; }"
    ".lemma-pattern-en { color: #5a606c; }"
    ".lemma-dl { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 0.45rem 1rem; margin: 0; }"
    ".lemma-dl dt { font-weight: 600; color: #5a606c; }"
@@ -374,6 +375,12 @@
    ".study-modal-form input, .study-modal-form textarea, .study-modal-form select { padding: 0.55rem 0.65rem; border: 1px solid var(--border); "
    "border-radius: 0.45rem; font: inherit; font-weight: 400; color: var(--ink); background: var(--surface); }"
    ".study-production-prompt { margin-top: 0.35rem; }"
+   ".study-recognition-examples { margin-top: 0.9rem; }"
+   ".study-example-sense-meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.2rem; }"
+   ".study-example-list { list-style: none; padding: 0; margin: 0.35rem 0 0; display: grid; gap: 0.3rem; }"
+   ".study-example-item { font-size: 0.96rem; color: var(--ink); line-height: 1.48; }"
+   ".study-example-blank { font-weight: 700; color: var(--accent); letter-spacing: 0.04em; padding: 0 0.08rem; }"
+   ".study-example-en { color: var(--muted); }"
    ".study-prompt-sense-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.65rem; }"
    ".study-prompt-gloss { font-size: 1.15rem; font-weight: 700; color: var(--ink); }"
    ".study-aspect-pill { background: #eef4fb; color: #1d4f8c; }"
@@ -1283,6 +1290,24 @@
            (when structural-note
              ["Grammar & structure" structural-note])])))
 
+(defn- render-bolded-segments [segments]
+  (for [{:keys [text target?]} segments]
+    (if target?
+      [:strong.lemma-target-highlight {:data-lemma-target "true"} text]
+      text)))
+
+(defn- render-bolded-polish [polish]
+  (let [parsed (logic/parse-example-sentence polish)]
+    (if (or (:error parsed) (empty? (:segments parsed)))
+      (logic/strip-example-markers polish)
+      (render-bolded-segments (:segments parsed)))))
+
+(defn- render-blanked-segments [segments]
+  (for [{:keys [text blank?]} segments]
+    (if blank?
+      [:span.study-example-blank {:data-example-blank "true"} text]
+      text)))
+
 (defn- sense-item [{:keys [gloss when-to-use patterns register]}]
   [:li
    [:div
@@ -1293,7 +1318,7 @@
    [:ul.lemma-patterns
     (for [{:keys [polish english]} patterns]
       [:li
-       [:span.lemma-pattern-pl polish]
+       [:span.lemma-pattern-pl (render-bolded-polish polish)]
        " — "
        [:span.lemma-pattern-en english]])]])
 
@@ -1333,12 +1358,21 @@
        [:p.lemma-cue note])]))
 
 (defn- sense-groups-content [sense-groups]
-  (for [{:keys [pos senses]} sense-groups]
-    [:div.lemma-pos-group
-     [:h3.lemma-pos-heading (pos-label pos)]
-     [:ol.lemma-sense-list
-      (for [s senses]
-        (sense-item s))]]))
+  (seq
+   (first
+    (reduce
+     (fn [[nodes next-num] {:keys [pos senses]}]
+       [(conj nodes
+              [:div.lemma-pos-group
+               [:h3.lemma-pos-heading (pos-label pos)]
+               [:ol.lemma-sense-list
+                (cond-> {}
+                  (> next-num 1) (assoc :start (str next-num)))
+                (for [s senses]
+                  (sense-item s))]])
+        (+ next-num (count senses))])
+     [[] 1]
+     sense-groups))))
 
 (defn- study-status-badge
   ([status] (study-status-badge status nil))
@@ -1837,25 +1871,50 @@
        {:data-out-of-catalogue-connection target-lemma}
        chip-label])))
 
-(defn- production-prompt-senses [senses]
+(defn- recognition-prompt-body [{:keys [senses]}]
+  (when (seq senses)
+    [:div#study-card-recognition-examples.study-recognition-examples
+     {:data-recognition-examples "true"}
+     [:ol.study-prompt-sense-list
+      (for [{:keys [number pos register examples]} senses]
+        [:li {:data-sense-number (str number)}
+         [:div.study-example-sense-meta
+          [:span.lemma-pill (pos-label pos)]
+          (when (seq register)
+            [:span.lemma-pill.lemma-pill-muted register])]
+         [:ul.study-example-list
+          (for [{:keys [segments]} examples]
+            [:li.study-example-item
+             [:span.lemma-pattern-pl (render-bolded-segments segments)]])]])]]))
+
+(defn- production-prompt-senses [senses start-num]
   [:ol.study-prompt-sense-list
-   (for [{:keys [gloss when-to-use register]} senses]
-     [:li
+   (cond-> {}
+     (and start-num (> start-num 1)) (assoc :start (str start-num)))
+   (for [{:keys [number gloss when-to-use register examples]} senses]
+     [:li (cond-> {} number (assoc :data-sense-number (str number)))
       [:div
        [:span.study-prompt-gloss gloss]
        (when (seq register)
          (list " " [:span.lemma-pill register]))]
       (when (seq when-to-use)
-        [:p.lemma-cue when-to-use])])])
+        [:p.lemma-cue when-to-use])
+      (when (seq examples)
+        [:ul.study-example-list {:data-production-examples "true"}
+         (for [{:keys [segments english]} examples]
+           [:li.study-example-item
+            [:span.lemma-pattern-pl (render-blanked-segments segments)]
+            " — "
+            [:span.study-example-en english]])])])])
 
 (defn- production-prompt-body [{:keys [sense-groups]}]
   [:div#study-card-production-prompt.study-production-prompt
    (if (= 1 (count sense-groups))
-     (production-prompt-senses (:senses (first sense-groups)))
-     (for [{:keys [pos senses]} sense-groups]
+     (production-prompt-senses (:senses (first sense-groups)) (:start (first sense-groups)))
+     (for [{:keys [pos start senses]} sense-groups]
        [:div.lemma-pos-group
         [:h3.lemma-pos-heading (pos-label pos)]
-        (production-prompt-senses senses)]))])
+        (production-prompt-senses senses start)]))])
 
 (defn- personal-note-section [slug personal-note editing-note note-draft]
   (let [has-note? (boolean (seq personal-note))
@@ -1948,8 +2007,10 @@
                               (ui/set-signal editing-note false)
                               (ui/set-signal note-draft "")))]
     (if current-card
-      (let [{:keys [slug direction profile state card-key personal-note production-prompt review-ahead?]} current-card
+      (let [{:keys [slug direction profile state card-key personal-note recognition-prompt production-prompt review-ahead?]} current-card
             production? (= :en-to-pl direction)
+            resolved-recognition (when-not production?
+                                   (or recognition-prompt (logic/recognition-prompt profile)))
             core-sense-count (count (:senses profile))
             focus-prompt (logic/study-card-focus-prompt direction core-sense-count)
             sense-groups (logic/group-senses-by-pos (:senses profile))
@@ -2008,7 +2069,8 @@
              [:div.lemma-audio-controls
               (play-clip-button profile)
               (autoplay-toggle)]]
-            (lemma-morphology-strip profile {:surface-role :study-front})))
+            (lemma-morphology-strip profile {:surface-role :study-front})
+            (recognition-prompt-body resolved-recognition)))
          [:div.study-card-front-actions {:bind/show (ui/js "!" revealed)}
           [:button#reveal-answer-btn.lemma-btn.lemma-btn-primary
            {:type "button"

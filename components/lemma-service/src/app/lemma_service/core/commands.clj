@@ -14,7 +14,8 @@
   [{:keys [command] :as ctx}]
   (let [payload (logic/clean-profile-payload command)
         self-links (logic/self-referential-connections payload)
-        inflection-errors (logic/inflection-validation-errors payload)]
+        inflection-errors (logic/inflection-validation-errors payload)
+        example-errors (logic/example-sentence-validation-errors payload)]
     (cond
       (seq self-links)
       {:cognitect.anomalies/category :cognitect.anomalies/incorrect
@@ -25,6 +26,11 @@
       {:cognitect.anomalies/category :cognitect.anomalies/incorrect
        :cognitect.anomalies/message "Lemma Profile inflection metadata is invalid."
        :lemma/inflection-errors inflection-errors}
+
+      (seq example-errors)
+      {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+       :cognitect.anomalies/message "Lemma Profile Example Sentences are invalid."
+       :lemma/example-errors example-errors}
 
       :else
       (let [existing (reads/profile-record ctx (:slug payload))]

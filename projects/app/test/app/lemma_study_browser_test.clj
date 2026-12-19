@@ -990,7 +990,7 @@
                        :senses [{:pos :noun
                                  :gloss "cinema; movie theater"
                                  :when-to-use "Going out to watch a film."
-                                 :patterns [{:polish "Idę do kina." :english "I am going to the cinema."}]}]
+                                 :patterns [{:polish "Idę do **kina**." :english "I am going to the cinema."}]}]
                        :extended-senses []
                        :grammar {:inflection-classes [{:class :noun-neut-o-e}]
                                  :inflection-note "Regular neuter -o noun."}
@@ -1210,6 +1210,187 @@
                     (.click (.locator page "#reveal-answer-btn"))
                     (.waitFor (.locator page "#study-card-back"))
                     (is (false? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+                    (is (empty? @errors)))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest contextual-example-sentences-browser-test
+  (let [dir (.toFile (Files/createTempDirectory "grain-lemma-examples-browser-test"
+                                                (make-array FileAttribute 0)))
+        sent (LinkedBlockingQueue.)
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :email/sender (recording-sender sent)
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
+    (try
+      (let [system (app/start opts)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            origin (str "http://127.0.0.1:" port)]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/publish-profile!
+                      ctx
+                      {:slug "podobac"
+                       :lemma "podobać się"
+                       :rank 1
+                       :summary "to appeal to, to like (podobać się) — obligatory reflexive verb with dative experiencer"
+                       :senses [{:pos :verb
+                                 :gloss "to appeal to, to like"
+                                 :when-to-use "Used with a dative person to say that something pleases or appeals to someone."
+                                 :patterns [{:polish "Bardzo **podoba** mi **się** to miasto." :english "I really like this city."}
+                                            {:polish "Ten film **podoba się** wszystkim." :english "Everyone likes this movie."}]}
+                                {:pos :verb
+                                 :gloss "to please, to suit"
+                                 :when-to-use "Informal way to say someone can do as they wish."
+                                 :patterns [{:polish "Zrób to tak, jak ci **się podoba**." :english "Do it however you please."}]
+                                 :register "colloquial"}]
+                       :extended-senses []
+                       :grammar {:verb-aspect :imperfective
+                                 :reflexive-note "Obligatory reflexive verb taking 'się'."
+                                 :inflection-classes [{:class :verb-conj-3-am}]
+                                 :principal-parts {:non-past-1sg "podobam się" :non-past-2sg "podobasz się"}
+                                 :inflection-note "Regular -am/-asz conjugation with obligatory się."}
+                       :pitfall "The thing liked is the grammatical subject, and the person liking it goes in the dative."
+                       :surface-forms [{:form "podoba" :frequency 12000 :label "it appeals to (present 3rd sg, with 'się')"}]
+                       :connections []}))))
+          (let [prov (users/provision! ctx "examples-browser@example.org")
+                user-id (-> prov :command-result/events first :user-id)]
+            (is (some? user-id))
+            (with-open [playwright (Playwright/create)
+                        browser (.launch (.chromium playwright))]
+
+              (testing "signed-in Learner sees numbered bolded Polish-only Example Sentences on PL -> EN front, uniform blanks without się leaks on EN -> PL front, and bolded examples on backs and completed Study Stream cards"
+                (with-open [context (.newContext browser)
+                            page (.newPage context)]
+                  (let [errors (atom [])]
+                    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                    (.setDefaultTimeout page 15000)
+                    (.addInitScript context stub-audio-js)
+
+                    (http-post-form origin "/auth/magic-link" "email-address=examples-browser%40example.org")
+                    (let [message (.poll sent 30 TimeUnit/SECONDS)
+                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                      (is (some? verify-path))
+                      (.navigate page (str origin verify-path))
+                      (.waitFor (.locator page "a[href='/study']"))
+                      (.click (.locator page "a[href='/study']"))
+                      (.waitFor (.locator page "#study-card"))
+                      (.waitForFunction page "() => !!window.__lemmaStudyStream"))
+
+                    (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                    (let [rec-text (.textContent (.locator page "#study-card-recognition-examples"))
+                          bold-targets (.allTextContents (.locator page "#study-card-recognition-examples [data-lemma-target='true']"))]
+                      (is (= 3 (.count (.locator page "#study-card-recognition-examples > ol > li"))))
+                      (is (str/includes? rec-text "Verb"))
+                      (is (str/includes? rec-text "Jestem w domu."))
+                      (is (str/includes? rec-text "Jutro będzie spotkanie."))
+                      (is (not (str/includes? rec-text "I am at home.")))
+                      (is (not (str/includes? rec-text "to be")))
+                      (is (not (str/includes? rec-text "po obiedzie")))
+                      (is (not (str/includes? rec-text "**")))
+                      (is (some #{"Jestem"} bold-targets))
+                      (is (some #{"jest"} bold-targets))
+                      (is (some #{"będzie"} bold-targets)))
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (let [back-text (.textContent (.locator page "#study-card-back"))
+                          back-bolds (.allTextContents (.locator page "#study-card-back [data-lemma-target='true']"))]
+                      (is (str/includes? back-text "Jestem w domu."))
+                      (is (str/includes? back-text "I am at home."))
+                      (is (not (str/includes? back-text "po obiedzie")))
+                      (is (not (str/includes? back-text "**")))
+                      (is (some #{"Jestem"} back-bolds)))
+
+                    (.click (.locator page "#rate-good"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'podobac' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+                    (is (= 1 (.count (.locator page "#study-stream-history [data-history-recognition-examples='true']"))))
+                    (is (= 1 (.count (.locator page "#study-card-recognition-examples"))))
+                    (is (pos? (.count (.locator page "#study-stream-history [data-history-card-back='true'] [data-lemma-target='true']"))))
+
+                    (let [rec-text (.textContent (.locator page "#study-card-recognition-examples"))
+                          bold-targets (.allTextContents (.locator page "#study-card-recognition-examples [data-lemma-target='true']"))]
+                      (is (str/includes? rec-text "colloquial"))
+                      (is (str/includes? rec-text "Bardzo podoba mi się to miasto."))
+                      (is (not (str/includes? rec-text "I really like this city.")))
+                      (is (some #{"podoba"} bold-targets))
+                      (is (some #{"się"} bold-targets))
+                      (is (some #{"podoba się"} bold-targets)))
+
+                    (.click (.locator page "#open-settings-btn"))
+                    (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                    (.selectOption (.locator page "#settings-recall-direction") "en-to-pl")
+                    (.click (.locator page "#save-settings-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl' && document.querySelector('#study-card')?.dataset.lemmaSlug === 'być'")
+
+                    (let [prod-text (.textContent (.locator page "#study-card-production-prompt"))
+                          blanks (.allTextContents (.locator page "#study-card-production-prompt [data-example-blank='true']"))]
+                      (is (str/includes? prod-text "___ w domu."))
+                      (is (str/includes? prod-text "I am at home."))
+                      (is (not (str/includes? prod-text "Jestem")))
+                      (is (not (str/includes? prod-text "to jest")))
+                      (is (not (str/includes? prod-text "**")))
+                      (is (every? #(= "___" %) blanks))
+                      (is (= 0 (.count (.locator page "#study-card-production-prompt .study-example-en strong"))))
+                      (is (not (.isVisible (.locator page "#study-card-headword")))))
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (.click (.locator page "#rate-good"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl' && document.querySelector('#study-card')?.dataset.lemmaSlug === 'podobac'")
+
+                    (let [prod-text (.textContent (.locator page "#study-card-production-prompt"))]
+                      (is (str/includes? prod-text "Bardzo ___ mi to miasto."))
+                      (is (str/includes? prod-text "I really like this city."))
+                      (is (str/includes? prod-text "Ten film ___ wszystkim."))
+                      (is (str/includes? prod-text "Zrób to tak, jak ci ___."))
+                      (is (not (str/includes? prod-text "się")))
+                      (is (not (str/includes? prod-text "podoba")))
+                      (is (not (.isVisible (.locator page "#study-card-headword"))))
+                      (is (= 0 (.count (.locator page "#study-card [data-morphology-role='study-front']")))))
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (.isVisible (.locator page "#study-card-headword")))
+                    (is (= "podobać się" (.textContent (.locator page "#study-card-headword"))))
+                    (is (str/includes? (.textContent (.locator page "#study-card-back")) "Bardzo podoba mi się to miasto."))
+                    (is (pos? (.count (.locator page "#study-card-back [data-lemma-target='true']"))))
+                    (is (empty? @errors)))))
+
+              (testing "signed-out Study Preview and full Lemma Profile render contextual Example Sentences and bolded targets consistently across Core and Extended Senses"
+                (with-open [context (.newContext browser)
+                            page (.newPage context)]
+                  (let [errors (atom [])]
+                    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                    (.setDefaultTimeout page 15000)
+                    (.addInitScript context stub-audio-js)
+
+                    (.navigate page (str origin "/study"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!window.__lemmaStudyPreview && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+                    (is (str/includes? (.textContent (.locator page "#study-card-recognition-examples")) "Jestem w domu."))
+                    (is (not (str/includes? (.textContent (.locator page "#study-card-recognition-examples")) "I am at home.")))
+
+                    (.selectOption (.locator page "#preview-recall-direction") "en-to-pl")
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl'")
+                    (is (str/includes? (.textContent (.locator page "#study-card-production-prompt")) "___ w domu."))
+                    (is (str/includes? (.textContent (.locator page "#study-card-production-prompt")) "I am at home."))
+
+                    (.navigate page (str origin "/lemmas/by%C4%87"))
+                    (.waitFor (.locator page "#lemma-profile"))
+                    (is (pos? (.count (.locator page "#lemma-senses [data-lemma-target='true']"))))
+                    (is (not (str/includes? (.textContent (.locator page "#lemma-senses")) "**")))
+                    (.click (.locator page "#lemma-extended-senses sb-details summary"))
+                    (is (pos? (.count (.locator page "#lemma-extended-senses [data-lemma-target='true']"))))
+                    (is (not (str/includes? (.textContent (.locator page "#lemma-extended-senses")) "**")))
                     (is (empty? @errors)))))))
           (finally (app/stop system))))
       (finally

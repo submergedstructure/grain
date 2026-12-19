@@ -162,6 +162,49 @@
   "Slash-delimited IPA notation such as /bɨtɕ/."
   #"/(?:[^/\s]{1,24}[\u0250-\u02AFˈˌːɲɕʑʂʐʈɖŋɔɛ][^/\s]{0,24})/")
 
+(def sentence-terminal-regex
+  "Terminal punctuation expected at the end of a self-contained Example Sentence."
+  #"[.!?…][\"”»’)\]]*\z")
+
+(def standalone-sie-regex
+  "Standalone Polish reflexive pronoun 'się' outside word characters."
+  #"(?iu)(?<!\p{L})się(?!\p{L})")
+
+(defn- parse-example-sentence [text]
+  (if-not (and (string? text) (not (str/blank? text)))
+    {:error "missing or blank Polish Example Sentence"}
+    (let [parts (str/split text #"\*\*" -1)]
+      (if (even? (count parts))
+        {:error "unmatched '**' target Lemma marker"}
+        (loop [idx 0
+               segments []
+               targets []]
+          (if (= idx (count parts))
+            {:segments segments :targets targets}
+            (let [part (nth parts idx)
+                  target? (odd? idx)]
+              (cond
+                (str/includes? part "*")
+                {:error "stray '*' inside Example Sentence"}
+
+                (and target? (str/blank? part))
+                {:error "empty '**...**' target Lemma marker"}
+
+                (and target? (not= part (str/trim part)))
+                {:error "leading or trailing whitespace inside '**...**' target Lemma marker"}
+
+                target?
+                (recur (inc idx) (conj segments {:text part :target? true}) (conj targets part))
+
+                (seq part)
+                (recur (inc idx) (conj segments {:text part :target? false}) targets)
+
+                :else
+                (recur (inc idx) segments targets)))))))))
+
+(defn- strip-example-markers [text]
+  (str/replace (or text "") "**" ""))
+
 ;; --- Parsing & Helpers ---
 
 (defn- lemma->slug [lemma]
@@ -204,37 +247,61 @@
 
 ;; --- Profile Validation Rules ---
 
-(defn- validate-sense [slug tier idx sense]
+(defn- validate-example-sentence [slug prefix idx reflexive? example]
+  (if-not (and (map? example)
+               (non-blank-string? (:polish example))
+               (non-blank-string? (:english example)))
+    [(str prefix " example[" idx "]: every Example Sentence needs non-blank :polish and :english")]
+    (let [polish (:polish example)
+          parsed (parse-example-sentence polish)
+          plain (str/trim (strip-example-markers polish))
+          unmarked-text (when-not (:error parsed)
+                          (str/join " " (map :text (remove :target? (:segments parsed)))))]
+      (cond-> []
+        (:error parsed)
+        (conj (str prefix " example[" idx "]: " (:error parsed) " in " (pr-str polish)))
+
+        (and (not (:error parsed)) (empty? (:targets parsed)))
+        (conj (str prefix " example[" idx "]: missing '**...**' target Lemma marker in " (pr-str polish)))
+
+        (and (seq plain) (not (re-find sentence-terminal-regex plain)))
+        (conj (str prefix " example[" idx "]: Example Sentence must end with sentence punctuation: " (pr-str polish)))
+
+        (and reflexive?
+             (not (:error parsed))
+             (re-find standalone-sie-regex (or unmarked-text "")))
+        (conj (str prefix " example[" idx "]: inherently reflexive verb leaves 'się' unblanked outside '**...**' in "
+                   (pr-str polish)))))))
+
+(defn- validate-sense [slug tier idx reflexive? sense]
   (let [prefix (str slug " " (name tier) "[" idx "]")]
-    (cond-> []
-      (not (map? sense))
-      (conj (str prefix ": sense must be a map"))
+    (into
+     (cond-> []
+       (not (map? sense))
+       (conj (str prefix ": sense must be a map"))
 
-      (not (contains? valid-pos (:pos sense)))
-      (conj (str prefix ": invalid :pos " (pr-str (:pos sense))))
+       (not (contains? valid-pos (:pos sense)))
+       (conj (str prefix ": invalid :pos " (pr-str (:pos sense))))
 
-      (not (non-blank-string? (:gloss sense)))
-      (conj (str prefix ": missing or blank :gloss"))
+       (not (non-blank-string? (:gloss sense)))
+       (conj (str prefix ": missing or blank :gloss"))
 
-      (not (non-blank-string? (:when-to-use sense)))
-      (conj (str prefix ": missing or blank :when-to-use"))
+       (not (non-blank-string? (:when-to-use sense)))
+       (conj (str prefix ": missing or blank :when-to-use"))
 
-      (not (and (vector? (:patterns sense)) (<= 1 (count (:patterns sense)) 2)))
-      (conj (str prefix ": :patterns must be a vector of 1 to 2 usage patterns"))
+       (not (and (vector? (:patterns sense)) (<= 1 (count (:patterns sense)) 2)))
+       (conj (str prefix ": :patterns must be a vector of 1 to 2 Example Sentences"))
 
-      (and (vector? (:patterns sense))
-           (some #(not (and (map? %)
-                            (non-blank-string? (:polish %))
-                            (non-blank-string? (:english %))))
-                 (:patterns sense)))
-      (conj (str prefix ": every usage pattern needs non-blank :polish and :english"))
-
-      (and (some? (:register sense))
-           (or (not (non-blank-string? (:register sense)))
-               (contains? banned-neutral-registers (str/lower-case (str/trim (str (:register sense)))))
-               (not (contains? allowed-registers (str/lower-case (str/trim (str (:register sense))))))))
-      (conj (str prefix ": invalid :register " (pr-str (:register sense))
-                 " (omit when neutral; use controlled vocabulary)")))))
+       (and (some? (:register sense))
+            (or (not (non-blank-string? (:register sense)))
+                (contains? banned-neutral-registers (str/lower-case (str/trim (str (:register sense)))))
+                (not (contains? allowed-registers (str/lower-case (str/trim (str (:register sense))))))))
+       (conj (str prefix ": invalid :register " (pr-str (:register sense))
+                  " (omit when neutral; use controlled vocabulary)")))
+     (when (vector? (:patterns sense))
+       (mapcat #(validate-example-sentence slug prefix %1 reflexive? %2)
+               (range)
+               (:patterns sense))))))
 
 (defn- validate-grammar [slug profile]
   (let [g (:grammar profile)
@@ -287,7 +354,8 @@
                             (mapcat #(re-seq #"[\p{L}]+" (str/lower-case (str %))))
                             (concat [(:slug profile) (:lemma profile)]
                                     (map :form (:surface-forms profile))
-                                    (map :polish (mapcat :patterns (concat (:senses profile) (:extended-senses profile))))))
+                                    (map #(strip-example-markers (:polish %))
+                                         (mapcat :patterns (concat (:senses profile) (:extended-senses profile))))))
         raw-terms (into #{} (mapcat english-candidate-words) gloss-texts)]
     (set/difference raw-terms inflection-metalanguage-words polish-tokens)))
 
@@ -573,9 +641,10 @@
     (let [expected-headword (str slug " się")
           summary (str/lower-case (str (:summary profile)))
           ref-note (str/lower-case (str (get-in profile [:grammar :reflexive-note])))
-          patterns (str/lower-case
-                    (str/join " " (mapcat #(map :polish (:patterns %))
-                                          (concat (:senses profile) (:extended-senses profile)))))]
+          core-targets (mapcat #(mapcat (fn [ex] (:targets (parse-example-sentence (:polish ex))))
+                                        (:patterns %))
+                               (:senses profile))
+          patterns (str/lower-case (str/join " " core-targets))]
       (cond-> []
         (not= expected-headword (:lemma profile))
         (conj (str slug ": inherently reflexive verb must display :lemma " (pr-str expected-headword)
@@ -587,8 +656,8 @@
         (not (str/includes? ref-note "się"))
         (conj (str slug ": inherently reflexive verb must explain 'się' in :grammar :reflexive-note"))
 
-        (not (str/includes? patterns "się"))
-        (conj (str slug ": inherently reflexive verb must include 'się' in usage patterns"))))))
+        (not (re-find standalone-sie-regex patterns))
+        (conj (str slug ": inherently reflexive verb must include 'się' inside marked Core Sense Example Sentence spans"))))))
 
 (defn- validate-profile [profile ground-truth index-slugs]
   (let [slug (:slug profile)
@@ -628,9 +697,9 @@
         (and (some? (:pitfall profile)) (not (non-blank-string? (:pitfall profile))))
         (conj (str slug ": :pitfall must be nil or a non-blank string")))
       (when (vector? senses)
-        (mapcat #(validate-sense slug :senses %1 %2) (range) senses))
+        (mapcat #(validate-sense slug :senses %1 (str/ends-with? (str (:lemma profile)) " się") %2) (range) senses))
       (when (vector? ext-senses)
-        (mapcat #(validate-sense slug :extended-senses %1 %2) (range) ext-senses))
+        (mapcat #(validate-sense slug :extended-senses %1 (str/ends-with? (str (:lemma profile)) " się") %2) (range) ext-senses))
       (validate-grammar slug profile)
       (validate-inflections slug profile)
       (validate-surface-forms slug profile gt)
