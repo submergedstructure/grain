@@ -34,6 +34,10 @@
   "A signed-in learner unlocked an optional same-day review-ahead batch of Study Cards due soon."
   {:schema s/review-ahead-requested-event})
 
+(defevent :lemma/study-caught-up-reached
+  "A signed-in learner reached an 'All caught up for today' milestone in their Study Stream."
+  {:schema s/study-caught-up-reached-event})
+
 (def types
   "Event types consumed by the active Lemma Profiles read model."
   #{:lemma/profile-published :lemma/profile-retired})
@@ -61,3 +65,11 @@
 (def study-pacing-types
   "Event types consumed by the per-account same-day study pacing read model."
   #{:lemma/extra-new-cards-requested :lemma/review-ahead-requested :lemma/study-card-reviewed})
+
+(def study-stream-types
+  "Event types consumed by the per-account calendar-day Study Stream read model."
+  #{:lemma/study-card-reviewed
+    :lemma/known-lemma-updated
+    :lemma/study-caught-up-reached
+    :lemma/extra-new-cards-requested
+    :lemma/review-ahead-requested})

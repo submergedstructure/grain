@@ -69,6 +69,15 @@
   [state event]
   (logic/study-pacing-state state event))
 
+(rmp/defreadmodel :lemma study-stream
+  {:events events/study-stream-types
+   :version 1
+   :route logic/study-stream-route
+   :state-schema s/study-stream-state}
+  "Per-account UTC-day chronological Study Stream entries including completed cards, caught-up milestones, and continuation requests."
+  [state routed]
+  (logic/study-stream-state state routed))
+
 (defn public-profile
   "Look up an active Lemma Profile by slug with live-resolved cross-Lemma connections without learner state."
   [ctx slug]
@@ -302,14 +311,56 @@
   [ctx user-id]
   (rmp/state ctx :lemma/study-pacing user-id))
 
+(defn- session-study-stream-entries
+  "Collect raw Study Stream entries across surrounding UTC-day buckets for user-id around at-ms."
+  [session user-id at-ms]
+  (into []
+        (mapcat (fn [utc-day]
+                  (:entries (rmp/value session :lemma/study-stream [user-id utc-day]))))
+        (logic/surrounding-utc-day-keys at-ms)))
+
+(defn study-command-snapshot
+  "Read the signed-in account's active profiles, schedules, Known Lemmas, settings, pacing, and optionally Study Stream entries in one consistent read session."
+  ([ctx user-id at-ms]
+   (study-command-snapshot ctx user-id at-ms false))
+  ([ctx user-id at-ms include-stream?]
+   (let [models (cond-> [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing]
+                  include-stream? (conj :lemma/study-stream))]
+     (rmp/read-session
+      ctx
+      models
+      (fn [session]
+        (let [profiles (into [] (map :value)
+                             (rmp/values session :lemma/profiles {:index :rank}))
+              profiles-by-slug (into {} (map (fn [p] [(:slug p) p])) profiles)
+              schedules-by-key (into {}
+                                     (map (fn [{:keys [value]}]
+                                            [[(:slug value) (:direction value)] value]))
+                                     (rmp/values session :lemma/study-schedules
+                                                 {:index :by-user :equals user-id}))
+              known-slugs (into #{}
+                                (map (comp :slug :value))
+                                (rmp/values session :lemma/known-lemmas
+                                            {:index :by-user :equals user-id}))
+              settings (rmp/value session :lemma/study-settings user-id)
+              pacing (rmp/value session :lemma/study-pacing user-id)]
+          (cond-> {:profiles profiles
+                   :active-profiles-by-slug profiles-by-slug
+                   :schedules-by-key schedules-by-key
+                   :known-slugs known-slugs
+                   :settings settings
+                   :pacing pacing}
+            include-stream?
+            (assoc :stream-entries (session-study-stream-entries session user-id at-ms)))))))))
+
 (defn study-queue-snapshot
-  "Build the signed-in learner's prioritized Study Queue in one consistent read session."
+  "Build the signed-in learner's prioritized Study Queue and calendar-day Study Stream in one consistent read session."
   ([ctx user-id at-ms]
    (study-queue-snapshot ctx user-id at-ms nil))
   ([ctx user-id at-ms query-timezone]
    (rmp/read-session
     ctx
-    [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing]
+    [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing :lemma/study-stream]
     (fn [session]
       (let [profiles (into [] (map :value)
                            (rmp/values session :lemma/profiles {:index :rank}))
@@ -328,7 +379,8 @@
                                 (rmp/values session :lemma/personal-notes
                                             {:index :by-user :equals user-id}))
             settings (rmp/value session :lemma/study-settings user-id)
-            pacing (rmp/value session :lemma/study-pacing user-id)]
+            pacing (rmp/value session :lemma/study-pacing user-id)
+            stream-entries (session-study-stream-entries session user-id at-ms)]
         (logic/build-study-queue
          profiles
          schedules-by-key
@@ -338,7 +390,8 @@
          pacing
          at-ms
          query-timezone
-         #(rmp/value session :lemma/profiles %)))))))
+         #(rmp/value session :lemma/profiles %)
+         stream-entries))))))
 
 (defn study-preview-snapshot
   "Build a signed-out visitor's interactive Study Preview queue in one consistent read session."
@@ -356,22 +409,24 @@
         #(rmp/value session :lemma/profiles %))))))
 
 (defn study-migration-snapshot
-  "Read the signed-in account's active profiles, schedules, Known Lemmas, and settings for conservative preview migration."
+  "Read the signed-in account's active profiles, schedules, Known Lemmas, settings, and pacing for conservative preview migration."
   [ctx user-id]
   (rmp/read-session
    ctx
-   [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings]
+   [:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing]
    (fn [session]
-     {:active-profiles-by-slug (into {}
-                                     (map (fn [{:keys [key value]}] [key value]))
-                                     (rmp/values session :lemma/profiles {:index :rank}))
-      :schedules-by-key (into {}
-                              (map (fn [{:keys [value]}]
-                                     [[(:slug value) (:direction value)] value]))
-                              (rmp/values session :lemma/study-schedules
-                                          {:index :by-user :equals user-id}))
-      :known-slugs (into #{}
-                         (map (comp :slug :value))
-                         (rmp/values session :lemma/known-lemmas
-                                     {:index :by-user :equals user-id}))
-      :settings (rmp/value session :lemma/study-settings user-id)})))
+     (let [profiles (into [] (map :value)
+                          (rmp/values session :lemma/profiles {:index :rank}))]
+       {:profiles profiles
+        :active-profiles-by-slug (into {} (map (fn [p] [(:slug p) p])) profiles)
+        :schedules-by-key (into {}
+                                (map (fn [{:keys [value]}]
+                                       [[(:slug value) (:direction value)] value]))
+                                (rmp/values session :lemma/study-schedules
+                                            {:index :by-user :equals user-id}))
+        :known-slugs (into #{}
+                           (map (comp :slug :value))
+                           (rmp/values session :lemma/known-lemmas
+                                       {:index :by-user :equals user-id}))
+        :settings (rmp/value session :lemma/study-settings user-id)
+        :pacing (rmp/value session :lemma/study-pacing user-id)}))))

@@ -1702,6 +1702,20 @@
   [epoch-ms ^ZoneId zone]
   (str (local-date-for epoch-ms zone)))
 
+(def ^:private utc-zone
+  (ZoneId/of "UTC"))
+
+(defn utc-day-key
+  "Return the YYYY-MM-DD UTC calendar date string for epoch milliseconds."
+  [ms]
+  (local-day-key ms utc-zone))
+
+(defn surrounding-utc-day-keys
+  "Return the 5 UTC date keys spanning [D-2..D+2] around ms to cover any IANA timezone local calendar day."
+  [ms]
+  (let [d (local-date-for ms utc-zone)]
+    (mapv #(str (.plusDays d (long %))) [-2 -1 0 1 2])))
+
 (defn same-local-day?
   "Return true when two epoch-millisecond timestamps fall on the same local calendar day in zone."
   [ms-a ms-b ^ZoneId zone]
@@ -1872,6 +1886,17 @@
   [weights]
   (not= (mapv double weights) (mapv double (:weights default-study-settings))))
 
+(defn advanced-fsrs-customized?
+  "Return true when desired retention, maximum interval, or FSRS-6 weights differ from official defaults."
+  [settings]
+  (let [effective (effective-study-settings settings)]
+    (boolean
+     (or (not= (double (:request-retention effective))
+               (double (:request-retention default-study-settings)))
+         (not= (long (:maximum-interval effective))
+               (long (:maximum-interval default-study-settings)))
+         (custom-weights? (:weights effective))))))
+
 (defn stored->fsrs-card
   "Reconstruct a cljc-fsrs card map from persisted schedule state or initialize a new FSRS-6 card."
   [schedule at-ms]
@@ -2038,40 +2063,46 @@
 
 (defn study-schedule-transition
   "Build an event and CAS guard for recording one learner's review on one Study Card."
-  [existing-schedule body]
-  (let [user-id (:user-id body)
-        slug (:slug body)
-        direction (:direction body)
-        s-tag (study-schedule-tag user-id slug direction)]
-    {:command-result/events [(es/->event {:type :lemma/study-card-reviewed
-                                          :tags #{[:user user-id] (slug-tag slug) s-tag}
-                                          :body body})]
-     :command-result/cas {:types events/schedule-types
-                          :tags #{s-tag}
-                          :reverse? true
-                          :limit 1
-                          :predicate-fn (fn [history]
-                                          (= (:revision existing-schedule)
-                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
-     :command/result body}))
+  ([existing-schedule body]
+   (study-schedule-transition existing-schedule body nil))
+  ([existing-schedule body trailing-events]
+   (let [user-id (:user-id body)
+         slug (:slug body)
+         direction (:direction body)
+         s-tag (study-schedule-tag user-id slug direction)
+         primary (es/->event {:type :lemma/study-card-reviewed
+                              :tags #{[:user user-id] (slug-tag slug) s-tag}
+                              :body body})]
+     {:command-result/events (vec (cons primary trailing-events))
+      :command-result/cas {:types events/schedule-types
+                           :tags #{s-tag}
+                           :reverse? true
+                           :limit 1
+                           :predicate-fn (fn [history]
+                                           (= (:revision existing-schedule)
+                                              (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+      :command/result body})))
 
 (defn known-lemma-transition
   "Build an event and CAS guard for marking or restoring one learner's Known Lemma."
-  [existing-mark body]
-  (let [user-id (:user-id body)
-        slug (:slug body)
-        k-tag (known-lemma-tag user-id slug)]
-    {:command-result/events [(es/->event {:type :lemma/known-lemma-updated
-                                          :tags #{[:user user-id] (slug-tag slug) k-tag}
-                                          :body body})]
-     :command-result/cas {:types events/known-lemma-types
-                          :tags #{k-tag}
-                          :reverse? true
-                          :limit 1
-                          :predicate-fn (fn [history]
-                                          (= (:revision existing-mark)
-                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
-     :command/result body}))
+  ([existing-mark body]
+   (known-lemma-transition existing-mark body nil))
+  ([existing-mark body trailing-events]
+   (let [user-id (:user-id body)
+         slug (:slug body)
+         k-tag (known-lemma-tag user-id slug)
+         primary (es/->event {:type :lemma/known-lemma-updated
+                              :tags #{[:user user-id] (slug-tag slug) k-tag}
+                              :body body})]
+     {:command-result/events (vec (cons primary trailing-events))
+      :command-result/cas {:types events/known-lemma-types
+                           :tags #{k-tag}
+                           :reverse? true
+                           :limit 1
+                           :predicate-fn (fn [history]
+                                           (= (:revision existing-mark)
+                                              (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+      :command/result body})))
 
 (defn personal-note-transition
   "Build an event and CAS guard for creating, updating, or clearing one learner's Personal Note."
@@ -2093,37 +2124,276 @@
 
 (defn study-settings-transition
   "Build an event and CAS guard for updating one learner's FSRS-6 settings."
-  [existing-settings body]
-  (let [user-id (:user-id body)
-        tag (study-settings-tag user-id)]
-    {:command-result/events [(es/->event {:type :lemma/study-settings-updated
-                                          :tags #{[:user user-id] tag}
-                                          :body body})]
-     :command-result/cas {:types events/study-settings-types
-                          :tags #{tag}
-                          :reverse? true
-                          :limit 1
-                          :predicate-fn (fn [history]
-                                          (= (:revision existing-settings)
-                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
-     :command/result body}))
+  ([existing-settings body]
+   (study-settings-transition existing-settings body nil nil))
+  ([existing-settings body trailing-events datastar-signals]
+   (let [user-id (:user-id body)
+         tag (study-settings-tag user-id)
+         primary (es/->event {:type :lemma/study-settings-updated
+                              :tags #{[:user user-id] tag}
+                              :body body})]
+     (cond-> {:command-result/events (vec (cons primary trailing-events))
+              :command-result/cas {:types events/study-settings-types
+                                   :tags #{tag}
+                                   :reverse? true
+                                   :limit 1
+                                   :predicate-fn (fn [history]
+                                                   (= (:revision existing-settings)
+                                                      (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+              :command/result body}
+       (seq datastar-signals)
+       (assoc :datastar/signals datastar-signals)))))
 
 (defn study-pacing-transition
   "Build an event and CAS guard for recording a learner's same-day extra-new or review-ahead request."
-  [existing-pacing event-type body]
-  (let [user-id (:user-id body)
-        tag (study-pacing-tag user-id)]
-    {:command-result/events [(es/->event {:type event-type
-                                          :tags #{[:user user-id] tag}
-                                          :body body})]
-     :command-result/cas {:types events/study-pacing-request-types
-                          :tags #{tag}
-                          :reverse? true
-                          :limit 1
-                          :predicate-fn (fn [history]
-                                          (= (:request-revision existing-pacing)
-                                             (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
-     :command/result body}))
+  ([existing-pacing event-type body]
+   (study-pacing-transition existing-pacing event-type body nil))
+  ([existing-pacing event-type body leading-events]
+   (let [user-id (:user-id body)
+         tag (study-pacing-tag user-id)
+         primary (es/->event {:type event-type
+                              :tags #{[:user user-id] tag}
+                              :body body})]
+     {:command-result/events (vec (concat leading-events [primary]))
+      :command-result/cas {:types events/study-pacing-request-types
+                           :tags #{tag}
+                           :reverse? true
+                           :limit 1
+                           :predicate-fn (fn [history]
+                                           (= (:request-revision existing-pacing)
+                                              (reduce (fn [_ e] (reduced (:event/id e))) nil history)))}
+      :command/result body})))
+
+;; --- Calendar-Day Study Stream & Caught-Up Milestones ---
+
+(def ^:private stream-entry-kind-order
+  {:review 0
+   :known 0
+   :caught-up 1
+   :extra-new 2
+   :review-ahead 2})
+
+(defn caught-up-summary-text
+  "Build the concise learner-facing pacing summary text for an 'All caught up for today' box."
+  [{:keys [active-lemmas effective-daily-new-limit new-introduced-today can-study-extra-new? buried-count]}]
+  (let [active-lemmas (long (or active-lemmas 0))
+        eff-limit (long (or effective-daily-new-limit 0))
+        intro-today (long (or new-introduced-today 0))
+        buried (long (or buried-count 0))]
+    (cond
+      (zero? active-lemmas)
+      "Publish Polish Lemma Profiles to begin studying."
+
+      (and (zero? eff-limit) can-study-extra-new?)
+      "No reviews are due right now, and your daily new-card limit is set to 0 for a review-only day."
+
+      (and (pos? intro-today) can-study-extra-new?)
+      (str "You've finished all due reviews and today's " eff-limit
+           " new-card allowance. Your daily new-card limit resets on your next local calendar day.")
+
+      (pos? buried)
+      (str "No Polish Study Cards are due right now. "
+           buried
+           (if (= 1 buried)
+             " sibling direction card is buried until tomorrow so seeing the answer today does not distort recall."
+             " sibling direction cards are buried until tomorrow so seeing the answers today does not distort recall."))
+
+      :else
+      "No Polish Study Cards are due right now.")))
+
+(defn caught-up-milestone-payload
+  "Build a :lemma/study-caught-up-reached event payload capturing pacing state at the moment a learner caught up."
+  [user-id queue-snapshot at-ms]
+  (let [{:keys [counts pacing next-due-ms]} queue-snapshot
+        eff-limit (long (or (:effective-daily-new-limit pacing) 0))
+        intro-today (long (or (:new-introduced-today pacing) 0))
+        buried (long (or (:buried counts) 0))
+        can-extra? (boolean (:can-study-extra-new? pacing))
+        ahead-avail (long (or (:review-ahead-available pacing) 0))
+        extra-batch (long (or (:extra-new-batch-size pacing) extra-new-cards-batch-size))
+        ahead-batch (long (or (:review-ahead-batch-size pacing) review-ahead-batch-size))
+        ahead-hours (long (or (:review-ahead-window-hours pacing) review-ahead-window-hours))]
+    {:user-id user-id
+     :local-day (:local-day pacing)
+     :reached-at-ms (long at-ms)
+     :effective-daily-new-limit eff-limit
+     :new-introduced-today intro-today
+     :buried-count buried
+     :next-due-ms next-due-ms
+     :can-study-extra-new can-extra?
+     :review-ahead-available ahead-avail
+     :extra-new-batch-size extra-batch
+     :review-ahead-batch-size ahead-batch
+     :review-ahead-window-hours ahead-hours
+     :summary (caught-up-summary-text
+               {:active-lemmas (:total-active-lemmas counts)
+                :effective-daily-new-limit eff-limit
+                :new-introduced-today intro-today
+                :can-study-extra-new? can-extra?
+                :buried-count buried})}))
+
+(defn study-caught-up-event
+  "Create a :lemma/study-caught-up-reached event for a learner."
+  [user-id payload]
+  (es/->event {:type :lemma/study-caught-up-reached
+               :tags #{[:user user-id]}
+               :body payload}))
+
+(defn study-stream-route
+  "Route Study Stream domain events into per-account UTC-day buckets, omitting non-Study Known Lemma changes."
+  [event]
+  (let [user-id (:user-id event)
+        ev-id (:event/id event)]
+    (when (and user-id ev-id)
+      (case (:event/type event)
+        :lemma/study-card-reviewed
+        (let [at-ms (long (:reviewed-at-ms event))
+              utc-day (utc-day-key at-ms)
+              entry {:id ev-id
+                     :kind :review
+                     :at-ms at-ms
+                     :slug (:slug event)
+                     :direction (:direction event)
+                     :rating (:rating event)
+                     :review-ahead (boolean (:review-ahead event))}]
+          [[[user-id utc-day] {:user-id user-id :utc-day utc-day :entry entry}]])
+
+        :lemma/known-lemma-updated
+        (if (and (:known event) (= :study (:source event)))
+          (let [at-ms (long (:updated-at-ms event))
+                utc-day (utc-day-key at-ms)
+                entry {:id ev-id
+                       :kind :known
+                       :at-ms at-ms
+                       :slug (:slug event)
+                       :direction (or (:direction event) default-study-direction)}]
+            [[[user-id utc-day] {:user-id user-id :utc-day utc-day :entry entry}]])
+          [])
+
+        :lemma/study-caught-up-reached
+        (let [at-ms (long (:reached-at-ms event))
+              utc-day (utc-day-key at-ms)
+              entry (assoc (select-keys event [:effective-daily-new-limit
+                                               :new-introduced-today
+                                               :buried-count
+                                               :next-due-ms
+                                               :can-study-extra-new
+                                               :review-ahead-available
+                                               :extra-new-batch-size
+                                               :review-ahead-batch-size
+                                               :review-ahead-window-hours
+                                               :summary])
+                           :id ev-id
+                           :kind :caught-up
+                           :at-ms at-ms)]
+          [[[user-id utc-day] {:user-id user-id :utc-day utc-day :entry entry}]])
+
+        :lemma/extra-new-cards-requested
+        (let [at-ms (long (:requested-at-ms event))
+              utc-day (utc-day-key at-ms)
+              entry {:id ev-id
+                     :kind :extra-new
+                     :at-ms at-ms
+                     :batch-size (long (:batch-size event))}]
+          [[[user-id utc-day] {:user-id user-id :utc-day utc-day :entry entry}]])
+
+        :lemma/review-ahead-requested
+        (let [at-ms (long (:started-at-ms event))
+              utc-day (utc-day-key at-ms)
+              span-ms (max ms-per-hour (- (long (:until-ms event)) at-ms))
+              window-hours (max 1 (long (Math/round (/ (double span-ms) (double ms-per-hour)))))
+              entry {:id ev-id
+                     :kind :review-ahead
+                     :at-ms at-ms
+                     :batch-size (long (:batch-size event))
+                     :window-hours window-hours}]
+          [[[user-id utc-day] {:user-id user-id :utc-day utc-day :entry entry}]])
+
+        []))))
+
+(defn study-stream-state
+  "Fold routed Study Stream entries into a per-account UTC-day chronological vector."
+  [state {:keys [user-id utc-day entry]}]
+  (let [existing (or (:entries state) [])
+        already? (some #(= (:id %) (:id entry)) existing)
+        entries (if already? existing (conj existing entry))]
+    {:user-id user-id
+     :utc-day utc-day
+     :entries entries
+     :revision (:id entry)}))
+
+(defn today-raw-stream-entries
+  "Filter and chronologically order raw Study Stream entries falling in the current local calendar day."
+  [raw-entries at-ms ^ZoneId zone]
+  (->> (or raw-entries [])
+       (filter (fn [e]
+                 (and (integer? (:at-ms e))
+                      (<= (long (:at-ms e)) (long at-ms))
+                      (same-local-day? (long (:at-ms e)) (long at-ms) zone))))
+       (map-indexed (fn [idx e] [idx e]))
+       (sort-by (fn [[idx e]]
+                  [(long (:at-ms e))
+                   (get stream-entry-kind-order (:kind e) 0)
+                   idx]))
+       (mapv second)))
+
+(defn stream-section-header
+  "Build a continuation or later-return section header item for the Study Stream."
+  [section-kind id {:keys [batch-size window-hours]}]
+  (case section-kind
+    :extra-new
+    {:kind :section-header
+     :id id
+     :section-kind :extra-new
+     :title "Extra new cards"
+     :subtitle (if batch-size
+                 (str "You chose to learn +" batch-size " extra new cards beyond today's daily limit.")
+                 "You chose to learn extra new cards beyond today's daily limit.")}
+
+    :review-ahead
+    {:kind :section-header
+     :id id
+     :section-kind :review-ahead
+     :title "Reviewing ahead"
+     :subtitle (if window-hours
+                 (str "You chose to review upcoming cards due within the next " window-hours " hours ahead of schedule.")
+                 "You chose to review upcoming cards ahead of schedule.")}
+
+    {:kind :section-header
+     :id id
+     :section-kind :newly-due
+     :title "Newly due cards"
+     :subtitle "Cards that became due later today after you caught up."}))
+
+(defn- drop-trailing-active-caught-up
+  "When the active end of the Study Stream is caught up right now, omit the trailing active caught-up milestone (and any empty continuation after it) from history so it is not duplicated."
+  [entries]
+  (let [n (count entries)]
+    (cond
+      (zero? n) entries
+
+      (= :caught-up (:kind (peek entries)))
+      (recur (pop entries))
+
+      (and (>= n 2)
+           (contains? #{:extra-new :review-ahead} (:kind (peek entries)))
+           (= :caught-up (:kind (nth entries (- n 2)))))
+      (recur (subvec entries 0 (- n 2)))
+
+      :else
+      entries)))
+
+(defn- dedupe-consecutive-caught-up
+  "Collapse consecutive caught-up milestones so only the latest snapshot before subsequent activity remains."
+  [entries]
+  (reduce
+   (fn [acc e]
+     (if (and (= :caught-up (:kind e))
+              (= :caught-up (:kind (peek acc))))
+       (conj (pop acc) e)
+       (conj acc e)))
+   []
+   entries))
 
 ;; --- Production Prompt Projection ---
 
@@ -2529,13 +2799,95 @@
       (= :en-to-pl direction)
       (assoc :production-prompt (production-prompt resolved-profile)))))
 
+(defn- enrich-completed-stream-card
+  "Prepare a completed Study Stream card with live-resolved connections, Pronunciation Clip metadata, directional prompt, and current Personal Note."
+  [{:keys [id kind at-ms slug direction rating review-ahead]} history-index profile personal-note lookup-active-profile]
+  (let [dir (or direction default-study-direction)
+        resolved-profile (attach-pronunciation-clip
+                          (assoc profile :connections
+                                 (resolve-connections (:connections profile)
+                                                      lookup-active-profile
+                                                      (:slug profile))))
+        action (if (= :known kind) :known rating)]
+    (cond-> {:kind :completed-card
+             :id (str id)
+             :history-index history-index
+             :at-ms at-ms
+             :slug slug
+             :direction dir
+             :action action
+             :review-ahead? (boolean review-ahead)
+             :profile resolved-profile
+             :personal-note personal-note}
+      (= :pl-to-en dir)
+      (assoc :recognition-prompt (recognition-prompt resolved-profile))
+
+      (= :en-to-pl dir)
+      (assoc :production-prompt (production-prompt resolved-profile)))))
+
+(defn build-study-stream
+  "Assemble the chronological calendar-day Study Stream items (completed cards, archived caught-up milestones, and continuation/return section headers)."
+  [raw-entries active-profiles-by-slug notes-by-slug at-ms ^ZoneId zone current-card lookup-active-profile]
+  (let [today-entries (today-raw-stream-entries raw-entries at-ms zone)
+        active-filtered (filterv (fn [{:keys [kind slug]}]
+                                   (if (contains? #{:review :known} kind)
+                                     (contains? active-profiles-by-slug slug)
+                                     true))
+                                 today-entries)
+        collapsed (dedupe-consecutive-caught-up active-filtered)
+        trimmed (if (nil? current-card)
+                  (drop-trailing-active-caught-up collapsed)
+                  collapsed)
+        {:keys [items after-caught-up?]}
+        (reduce
+         (fn [{:keys [items card-idx after-caught-up?]} entry]
+           (case (:kind entry)
+             (:review :known)
+             (let [next-idx (inc card-idx)
+                   profile (get active-profiles-by-slug (:slug entry))
+                   items' (cond-> items
+                            after-caught-up?
+                            (conj (stream-section-header :newly-due (str "return-" (:id entry)) {})))
+                   card (enrich-completed-stream-card entry
+                                                      next-idx
+                                                      profile
+                                                      (get notes-by-slug (:slug entry))
+                                                      lookup-active-profile)]
+               {:items (conj items' card)
+                :card-idx next-idx
+                :after-caught-up? false})
+
+             :caught-up
+             {:items (conj items (assoc entry :kind :caught-up-milestone :id (str (:id entry))))
+              :card-idx card-idx
+              :after-caught-up? true}
+
+             :extra-new
+             {:items (conj items (stream-section-header :extra-new (str "extra-new-" (:id entry)) entry))
+              :card-idx card-idx
+              :after-caught-up? false}
+
+             :review-ahead
+             {:items (conj items (stream-section-header :review-ahead (str "review-ahead-" (:id entry)) entry))
+              :card-idx card-idx
+              :after-caught-up? false}
+
+             {:items items :card-idx card-idx :after-caught-up? after-caught-up?}))
+         {:items [] :card-idx 0 :after-caught-up? false}
+         trimmed)]
+    (if (and (some? current-card) after-caught-up?)
+      (conj items (stream-section-header :newly-due "return-active" {}))
+      items)))
+
 (defn build-study-queue
-  "Assemble a signed-in learner's prioritized FSRS-6 Study Queue, daily pacing, progress breakdown, and rolling milestone forecast."
+  "Assemble a signed-in learner's prioritized FSRS-6 Study Queue, calendar-day Study Stream, daily pacing, progress breakdown, and rolling milestone forecast."
   ([active-profiles schedules-by-key known-slugs settings at-ms lookup-active-profile]
-   (build-study-queue active-profiles schedules-by-key known-slugs {} settings nil at-ms nil lookup-active-profile))
+   (build-study-queue active-profiles schedules-by-key known-slugs {} settings nil at-ms nil lookup-active-profile nil))
   ([active-profiles schedules-by-key known-slugs notes-by-slug settings at-ms query-timezone lookup-active-profile]
-   (build-study-queue active-profiles schedules-by-key known-slugs notes-by-slug settings nil at-ms query-timezone lookup-active-profile))
+   (build-study-queue active-profiles schedules-by-key known-slugs notes-by-slug settings nil at-ms query-timezone lookup-active-profile nil))
   ([active-profiles schedules-by-key known-slugs notes-by-slug settings pacing at-ms query-timezone lookup-active-profile]
+   (build-study-queue active-profiles schedules-by-key known-slugs notes-by-slug settings pacing at-ms query-timezone lookup-active-profile nil))
+  ([active-profiles schedules-by-key known-slugs notes-by-slug settings pacing at-ms query-timezone lookup-active-profile raw-stream-entries]
    (let [effective (effective-study-settings settings)
          params (select-keys effective [:weights :request-retention :maximum-interval])
          recall-direction (:recall-direction effective)
@@ -2686,8 +3038,17 @@
                                                           [(:direction s)
                                                            (select-keys s [:state :reps :lapses :stability :difficulty :due-ms])]))
                                                    all-scheds)}))
-                            known-profiles)]
+                            known-profiles)
+         active-profiles-by-slug (into {} (map (fn [p] [(:slug p) p])) active-profiles)
+         study-stream (build-study-stream raw-stream-entries
+                                          active-profiles-by-slug
+                                          notes-by-slug
+                                          at-ms
+                                          zone
+                                          current-card
+                                          lookup-active-profile)]
      {:current-card current-card
+      :study-stream study-stream
       :preview-intervals previews
       :counts {:due-learning (count due-learning)
                :due-review (count due-review)
@@ -2720,7 +3081,25 @@
       :settings effective
       :recall-direction recall-direction
       :timezone timezone-str
-      :custom-weights? (custom-weights? (:weights params))})))
+      :custom-weights? (custom-weights? (:weights params))
+      :advanced-customized? (advanced-fsrs-customized? effective)})))
+
+(defn maybe-caught-up-event
+  "Evaluate the Study Queue for the given state at at-ms and return a :lemma/study-caught-up-reached event if the queue is caught up with active profiles."
+  [user-id {:keys [profiles active-profiles-by-slug schedules-by-key known-slugs settings pacing]} at-ms query-timezone]
+  (let [queue (build-study-queue profiles
+                                 schedules-by-key
+                                 known-slugs
+                                 {}
+                                 settings
+                                 pacing
+                                 at-ms
+                                 query-timezone
+                                 #(get active-profiles-by-slug %)
+                                 nil)]
+    (when (and (nil? (:current-card queue))
+               (pos? (get-in queue [:counts :total-active-lemmas] 0)))
+      (study-caught-up-event user-id (caught-up-milestone-payload user-id queue at-ms)))))
 
 ;; --- Signed-Out Study Preview & Conservative Sign-In Migration ---
 
@@ -2765,13 +3144,178 @@
      {}
      ordered)))
 
+(defn- ordered-valid-preview-known-events
+  "Filter preview Study-view Known events to active slugs, cap count, clamp timestamps, and preserve chronological order."
+  [active-slug-set known-events clamp-now-ms]
+  (->> (or known-events [])
+       (filter #(and (contains? active-slug-set (:slug %))
+                     (contains? #{:pl-to-en :en-to-pl} (:direction %))
+                     (integer? (:at-ms %))))
+       (take preview-max-reviews)
+       (map-indexed (fn [idx k]
+                      (let [ts (long (:at-ms k))]
+                        (assoc k
+                               :idx idx
+                               :at-ms (if clamp-now-ms
+                                        (min ts (long clamp-now-ms))
+                                        ts)))))
+       (sort-by (juxt :at-ms :idx))
+       vec))
+
+(defn- ordered-valid-preview-extra-requests
+  "Filter preview extra-new requests, clamp timestamps, and preserve chronological order."
+  [extra-requests clamp-now-ms]
+  (->> (or extra-requests [])
+       (filter #(and (integer? (:at-ms %))
+                     (integer? (:batch-size %))
+                     (pos? (long (:batch-size %)))))
+       (take 50)
+       (map-indexed (fn [idx r]
+                      (let [ts (long (:at-ms r))]
+                        {:at-ms (if clamp-now-ms (min ts (long clamp-now-ms)) ts)
+                         :batch-size (min 100 (long (:batch-size r)))
+                         :idx idx})))
+       (sort-by (juxt :at-ms :idx))
+       vec))
+
+(defn- preview-caught-up-at?
+  "Check whether a preview state is caught up at ev-ms and return a caught-up milestone entry map if so."
+  [active-profiles schedules known-set settings today-key extra-new ev-ms tz-str lookup-active-profile id]
+  (let [pacing (when (pos? extra-new)
+                 {:local-day today-key
+                  :extra-new-allowance extra-new
+                  :review-ahead-remaining 0
+                  :review-ahead-completed #{}})
+        q (build-study-queue active-profiles
+                             schedules
+                             known-set
+                             {}
+                             settings
+                             pacing
+                             ev-ms
+                             tz-str
+                             lookup-active-profile
+                             nil)]
+    (when (and (nil? (:current-card q))
+               (pos? (get-in q [:counts :total-active-lemmas] 0)))
+      (assoc (caught-up-milestone-payload nil q ev-ms)
+             :id id
+             :kind :caught-up
+             :at-ms ev-ms))))
+
+(defn- replay-preview-stream-entries
+  "Chronologically replay today's preview reviews, Study-view Known marks, and extra-new requests to derive raw Study Stream entries including caught-up milestones."
+  [active-profiles valid-reviews valid-known-events valid-extra-requests final-known-set settings at-ms tz-str ^ZoneId zone lookup-active-profile]
+  (let [today-key (local-day-key at-ms zone)
+        prior-reviews (filterv #(not (same-local-day? (:reviewed-at-ms %) at-ms zone)) valid-reviews)
+        today-reviews (filterv #(same-local-day? (:reviewed-at-ms %) at-ms zone) valid-reviews)
+        today-known (filterv #(same-local-day? (:at-ms %) at-ms zone) valid-known-events)
+        today-extra (filterv #(same-local-day? (:at-ms %) at-ms zone) valid-extra-requests)
+        active-slug-set (into #{} (map :slug) active-profiles)
+        initial-schedules (replay-preview-schedules active-slug-set prior-reviews default-study-settings)
+        initial-known (set/difference final-known-set (into #{} (map :slug) today-known))
+        timeline (->> (concat
+                       (map-indexed (fn [i r]
+                                      {:kind :review
+                                       :at-ms (long (:reviewed-at-ms r))
+                                       :ord i
+                                       :slug (:slug r)
+                                       :direction (:direction r)
+                                       :rating (:rating r)})
+                                    today-reviews)
+                       (map-indexed (fn [i k]
+                                      {:kind :known
+                                       :at-ms (long (:at-ms k))
+                                       :ord (+ 1000 i)
+                                       :slug (:slug k)
+                                       :direction (:direction k)})
+                                    today-known)
+                       (map-indexed (fn [i x]
+                                      {:kind :extra-new
+                                       :at-ms (long (:at-ms x))
+                                       :ord (+ 2000 i)
+                                       :batch-size (:batch-size x)})
+                                    today-extra))
+                      (sort-by (fn [{:keys [at-ms kind ord]}]
+                                 [at-ms (get stream-entry-kind-order kind 0) ord]))
+                      vec)]
+    (:entries
+     (reduce
+      (fn [{:keys [schedules known extra-new entries step]} ev]
+        (let [ev-ms (:at-ms ev)
+              step' (inc step)]
+          (case (:kind ev)
+            :review
+            (let [{:keys [slug direction rating]} ev
+                  k [slug direction]
+                  prior (get schedules k)
+                  scheduled (schedule-review prior rating ev-ms default-study-settings)
+                  schedules' (assoc schedules k (assoc scheduled
+                                                       :slug slug
+                                                       :direction direction
+                                                       :first-reviewed-ms (or (:first-reviewed-ms prior) ev-ms)))
+                  review-entry {:id (str "pv-r-" step')
+                                :kind :review
+                                :at-ms ev-ms
+                                :slug slug
+                                :direction direction
+                                :rating rating
+                                :review-ahead false}
+                  cu (preview-caught-up-at? active-profiles schedules' known settings today-key extra-new ev-ms tz-str lookup-active-profile (str "pv-cu-" step'))]
+              {:schedules schedules'
+               :known known
+               :extra-new extra-new
+               :entries (cond-> (conj entries review-entry) cu (conj cu))
+               :step step'})
+
+            :known
+            (let [{:keys [slug direction]} ev
+                  known' (conj known slug)
+                  known-entry {:id (str "pv-k-" step')
+                               :kind :known
+                               :at-ms ev-ms
+                               :slug slug
+                               :direction direction}
+                  cu (preview-caught-up-at? active-profiles schedules known' settings today-key extra-new ev-ms tz-str lookup-active-profile (str "pv-cu-" step'))]
+              {:schedules schedules
+               :known known'
+               :extra-new extra-new
+               :entries (cond-> (conj entries known-entry) cu (conj cu))
+               :step step'})
+
+            :extra-new
+            (let [need-cu? (not= :caught-up (:kind (peek entries)))
+                  cu (when need-cu?
+                       (preview-caught-up-at? active-profiles schedules known settings today-key extra-new ev-ms tz-str lookup-active-profile (str "pv-cu-" step')))
+                  extra-new' (+ extra-new (long (:batch-size ev)))
+                  en-entry {:id (str "pv-en-" step')
+                            :kind :extra-new
+                            :at-ms ev-ms
+                            :batch-size (long (:batch-size ev))}]
+              {:schedules schedules
+               :known known
+               :extra-new extra-new'
+               :entries (cond-> entries
+                          cu (conj cu)
+                          true (conj en-entry))
+               :step step'}))))
+      {:schedules initial-schedules
+       :known initial-known
+       :extra-new 0
+       :entries []
+       :step 0}
+      timeline))))
+
 (defn build-study-preview-queue
-  "Assemble a signed-out visitor's interactive FSRS-6 Study Preview queue from local browser preview state."
-  [active-profiles {:keys [preview-reviews preview-known-slugs preview-recall-direction
+  "Assemble a signed-out visitor's interactive FSRS-6 Study Preview queue and calendar-day Study Stream from local browser preview state."
+  [active-profiles {:keys [preview-reviews preview-known-slugs preview-known-events
+                           preview-extra-new-requests preview-recall-direction
                            preview-expand-card-back-details preview-extra-new timezone preview-synced]}
    at-ms lookup-active-profile]
   (let [active-slug-set (into #{} (map :slug) active-profiles)
         valid-reviews (ordered-valid-preview-reviews active-slug-set preview-reviews at-ms)
+        valid-known-events (ordered-valid-preview-known-events active-slug-set preview-known-events at-ms)
+        valid-extra-reqs (ordered-valid-preview-extra-requests preview-extra-new-requests at-ms)
         schedules-by-key (replay-preview-schedules active-slug-set valid-reviews default-study-settings)
         known-set (into #{} (filter active-slug-set) (or preview-known-slugs []))
         recall-dir (or preview-recall-direction default-recall-direction)
@@ -2780,7 +3324,9 @@
                    default-timezone)
         zone (resolve-zone-id tz-str)
         today-key (local-day-key at-ms zone)
-        extra-new (max 0 (long (or preview-extra-new 0)))
+        today-extra-sum (reduce + 0 (map :batch-size
+                                         (filter #(same-local-day? (:at-ms %) at-ms zone) valid-extra-reqs)))
+        extra-new (max 0 (long (or preview-extra-new 0)) (long today-extra-sum))
         settings (assoc default-study-settings
                         :recall-direction recall-dir
                         :timezone tz-str
@@ -2790,7 +3336,17 @@
                  {:local-day today-key
                   :extra-new-allowance extra-new
                   :review-ahead-remaining 0
-                  :review-ahead-completed #{}})]
+                  :review-ahead-completed #{}})
+        raw-stream (replay-preview-stream-entries active-profiles
+                                                  valid-reviews
+                                                  valid-known-events
+                                                  valid-extra-reqs
+                                                  known-set
+                                                  settings
+                                                  at-ms
+                                                  tz-str
+                                                  zone
+                                                  lookup-active-profile)]
     (assoc (build-study-queue active-profiles
                               schedules-by-key
                               known-set
@@ -2799,7 +3355,8 @@
                               pacing
                               at-ms
                               tz-str
-                              lookup-active-profile)
+                              lookup-active-profile
+                              raw-stream)
            :authenticated? false
            :preview? true
            :preview-synced? (boolean preview-synced)
@@ -2865,11 +3422,13 @@
 (defn plan-study-preview-migration
   "Compute the conservative non-destructive migration events and summary for merging preview activity into a signed-in account."
   [user-id active-profiles-by-slug existing-schedules-by-key existing-known-slugs
-   existing-settings {:keys [reviews known-slugs recall-direction recall-direction-chosen
+   existing-settings {:keys [reviews known-slugs known-events recall-direction recall-direction-chosen
                              expand-card-back-details expand-card-back-details-chosen timezone]} now]
   (let [active-slug-set (set (keys active-profiles-by-slug))
         existing-known-set (set existing-known-slugs)
         valid-reviews (ordered-valid-preview-reviews active-slug-set reviews now)
+        valid-known-events (ordered-valid-preview-known-events active-slug-set known-events now)
+        known-event-by-slug (reduce (fn [acc ev] (assoc acc (:slug ev) ev)) {} valid-known-events)
         valid-known-slugs (vec (distinct (filter active-slug-set (or known-slugs []))))
         touched-slugs (vec (distinct (concat (map :slug valid-reviews) valid-known-slugs)))
         has-existing-progress? (fn [slug]
@@ -2906,16 +3465,22 @@
          {:schedules {} :events [] :imported-slugs #{}}
          eligible-reviews)
         eligible-known-slugs (filterv #(contains? eligible-slug-set %) valid-known-slugs)
-        known-events
-        (mapv (fn [slug]
-                (es/->event {:type :lemma/known-lemma-updated
-                             :tags #{[:user user-id] (slug-tag slug) (known-lemma-tag user-id slug)}
-                             :body {:user-id user-id
-                                    :slug slug
-                                    :known true
-                                    :updated-at-ms now}}))
-              eligible-known-slugs)
         preview-dir (or recall-direction default-recall-direction)
+        known-events-emitted
+        (mapv (fn [slug]
+                (let [ke (get known-event-by-slug slug)
+                      ev-dir (or (:direction ke)
+                                 (if (= :en-to-pl preview-dir) :en-to-pl default-study-direction))
+                      ev-ms (long (or (:at-ms ke) now))]
+                  (es/->event {:type :lemma/known-lemma-updated
+                               :tags #{[:user user-id] (slug-tag slug) (known-lemma-tag user-id slug)}
+                               :body {:user-id user-id
+                                      :slug slug
+                                      :known true
+                                      :source :study
+                                      :direction ev-dir
+                                      :updated-at-ms ev-ms}})))
+              eligible-known-slugs)
         explicitly-chosen? (boolean (or recall-direction-chosen
                                         (and recall-direction (not= recall-direction default-recall-direction))))
         account-dir (or (:recall-direction existing-settings) default-recall-direction)
@@ -2966,11 +3531,11 @@
                                                                 default-expand-card-back-details)
                                      :updated-at-ms now)})]
           [])
-        all-events (vec (concat (:events review-replay) known-events settings-events))
+        all-events (vec (concat (:events review-replay) known-events-emitted settings-events))
         imported-slugs (set/union (:imported-slugs review-replay) (set eligible-known-slugs))
         summary-data {:imported-reviews (count (:events review-replay))
                       :imported-lemmas (count imported-slugs)
-                      :imported-known-lemmas (count known-events)
+                      :imported-known-lemmas (count known-events-emitted)
                       :preserved-lemmas (count preserved-slugs)
                       :preserved-slugs preserved-slugs
                       :recall-direction-status recall-direction-status
@@ -2981,6 +3546,9 @@
     {:events all-events
      :imported-slugs imported-slugs
      :import-settings? import-settings?
+     :imported-schedules (:schedules review-replay)
+     :imported-known-slugs (set eligible-known-slugs)
+     :new-settings (when (seq settings-events) (first settings-events))
      :result (assoc summary-data :summary summary-text)}))
 
 (defn study-preview-migration-transition

@@ -717,7 +717,7 @@
   :aliases ["FSRS" "FSRS-6" "spaced repetition" "SRS" "scheduler" "21 weights" "custom weights" "custom FSRS-6 weights"]
   :prose-patterns ["FSRS-6" "FSRS"]
   :lead "Free Spaced Repetition Scheduler (version 6) — a modern memory model that predicts when you are about to forget each Study Card and schedules the next review right before forgetting, using 21 validated parameters (weights)."
-  :examples ["Official FSRS-6 default weights work well out of the box; advanced learners can paste custom 21-weight vectors in FSRS-6 Study Settings."
+  :examples ["Official FSRS-6 default weights work well out of the box; advanced learners can paste custom 21-weight vectors in Learner settings under Advanced."
              "Each Polish lemma and recall direction (PL → EN and EN → PL) keeps its own independent FSRS-6 schedule."]
   :related-glossary ["desired-retention" "stability" "difficulty" "maximum-interval" "recall-ratings"]
   :inflection-links []}
@@ -795,7 +795,7 @@
   :prose-patterns ["maximum interval" "maximum review interval"]
   :lead "The upper cap (in days) that FSRS-6 is allowed to schedule between reviews of a card. Lowering it forces even well-known words to reappear periodically; the default (36,500 days) lets mature intervals grow freely."
   :examples ["Setting Maximum interval to 180 days guarantees no active review card waits longer than six months."
-             "You can adjust Maximum interval anytime in FSRS-6 Study Settings without losing schedule history."]
+             "You can adjust Maximum interval anytime in Learner settings under Advanced without losing schedule history."]
   :related-glossary ["fsrs-6" "stability" "desired-retention"]
   :inflection-links []}
 
@@ -806,7 +806,7 @@
   :prose-patterns ["sibling burying" "buries its sibling" "buried until tomorrow"]
   :lead "In Both recall direction mode, reviewing one direction of a lemma (for example PL → EN) automatically hides its opposite direction (EN → PL) until your next local calendar day so seeing the answer minutes earlier does not inflate recall."
   :examples ["If you review być (PL → EN) today, być (EN → PL) shows in 'Buried today' and returns fresh tomorrow."
-             "Local calendar day rollover follows the IANA timezone configured in Study Settings."]
+             "Local calendar day rollover follows the IANA timezone configured in Learner settings."]
   :related-glossary ["study-card" "daily-new-limit" "fsrs-6"]
   :inflection-links []}
 
@@ -859,9 +859,9 @@
   :category :study-and-spaced-repetition
   :aliases ["study stream" "scroll-back" "completed cards"]
   :prose-patterns ["Study Stream"]
-  :lead "The downward chronological session feed of Study Cards you have completed during your current visit, leading down to your active Study Card or caught-up summary. Lets you scroll back to re-read notes, replay audio, or inspect grammar without re-submitting past answers."
-  :examples ["If you scroll up through completed cards, a bottom jump popover lets you hop straight back to the active card without spoiling it."
-             "Study Stream history resets cleanly on a fresh page visit."]
+  :lead "The downward chronological sequence of Study Cards you have completed during your current local calendar day—including persistent caught-up milestones and continuation or return sections—leading down to your active Study Card or current caught-up summary. Lets you scroll back across reloads and visits today to re-read notes, replay audio, or inspect grammar without re-submitting past answers."
+  :examples ["If you scroll up through today's completed cards, a bottom jump popover lets you hop straight back to the active card without spoiling it."
+             "Study Stream history persists across your current local calendar day and resets cleanly at the start of the next local calendar day."]
   :related-glossary ["study-card" "personal-note" "recall-ratings"]
   :inflection-links []}
 

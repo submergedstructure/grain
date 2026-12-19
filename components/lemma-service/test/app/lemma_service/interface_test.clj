@@ -2628,3 +2628,228 @@
           (is (some? (:datastar/hiccup page-res)))
           (is (str/includes? (pr-str (:datastar/hiccup page-res)) "Polish Learner Glossary"))
           (is (str/includes? (pr-str (:datastar/hiccup page-res)) "Sibling burying")))))))
+
+(deftest calendar-day-study-stream-milestones-and-learner-settings
+  (with-context
+    (fn [ctx]
+      (let [base-day 1765962000000
+            minute-ms 60000
+            hour-ms 3600000
+            day-ms (* 24 hour-ms)
+            user-a (random-uuid)
+            user-b (random-uuid)
+            user-c (random-uuid)]
+        (doseq [[idx [slug lemma]] (map-indexed vector [["być" "być"]
+                                                        ["w" "w"]
+                                                        ["nie" "nie"]
+                                                        ["mieć" "mieć"]
+                                                        ["na" "na"]
+                                                        ["dom" "dom"]
+                                                        ["rok" "rok"]
+                                                        ["czas" "czas"]])]
+          (lemmas/publish-profile! ctx (sample-profile {:slug slug :lemma lemma :rank (inc idx)})))
+
+        (testing "first visit of the day with due cards never shows a phantom earlier caught-up box"
+          (let [q (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" base-day)
+                                                     {:now-ms base-day}))]
+            (is (= "być" (get-in q [:current-card :slug])))
+            (is (empty? (:study-stream q)))
+            (is (false? (:advanced-customized? q)))))
+
+        (testing "calendar-day Study Stream preserves ratings, repeat ratings, and Study-sourced Known marks while excluding Reference/Profile toggles"
+          (lemmas/update-study-settings! (learner-ctx ctx user-a "a@example.org" base-day)
+                                         {:request-retention 0.9
+                                          :maximum-interval 36500
+                                          :daily-new-limit 2
+                                          :timezone "UTC"
+                                          :recall-direction :pl-to-en})
+          (is (false? (:advanced-customized?
+                       (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" base-day)
+                                                          {:now-ms base-day})))))
+
+          (lemmas/review-study-card! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 1 minute-ms)))
+                                     "być" :again :pl-to-en)
+          (lemmas/set-known-lemma! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 2 minute-ms)))
+                                   "w" true {:source :study :direction :pl-to-en})
+          (lemmas/set-known-lemma! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 3 minute-ms)))
+                                   "czas" true {:source :reference})
+          (lemmas/set-known-lemma! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 4 minute-ms)))
+                                   "rok" true {:source :profile})
+          (lemmas/review-study-card! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 5 minute-ms)))
+                                     "być" :good :pl-to-en)
+          (let [q-mid (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" (+ base-day (* 5 minute-ms)))
+                                                         {:now-ms (+ base-day (* 5 minute-ms))}))
+                stream (:study-stream q-mid)]
+            (is (= [[:completed-card "być" :again :pl-to-en]
+                    [:completed-card "w" :known :pl-to-en]
+                    [:completed-card "być" :good :pl-to-en]]
+                   (mapv (juxt :kind :slug :action :direction) stream)))
+            (is (= "nie" (get-in q-mid [:current-card :slug])))))
+
+        (testing "reaching caught up keeps trailing active caught-up un-duplicated, then archives it with mode-specific headers on extra-new, review-ahead, and later newly due returns"
+          (lemmas/review-study-card! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 6 minute-ms)))
+                                     "nie" :good :pl-to-en)
+          (let [t-cu (+ base-day (* 6 minute-ms))
+                q-cu (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-cu)
+                                                        {:now-ms t-cu}))]
+            (is (nil? (:current-card q-cu)))
+            (is (= [:completed-card :completed-card :completed-card :completed-card]
+                   (mapv :kind (:study-stream q-cu))))
+
+            (let [t-return (+ base-day (* 18 minute-ms))
+                  q-ret (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-return)
+                                                           {:now-ms t-return}))
+                  kinds (mapv (fn [item]
+                                (if (= :section-header (:kind item))
+                                  [:section-header (:section-kind item) (:title item)]
+                                  (:kind item)))
+                              (:study-stream q-ret))]
+              (is (= "być" (get-in q-ret [:current-card :slug])))
+              (is (= [:completed-card :completed-card :completed-card :completed-card
+                      :caught-up-milestone
+                      [:section-header :newly-due "Newly due cards"]]
+                     kinds)))
+
+            (lemmas/review-study-card! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 19 minute-ms)))
+                                       "być" :easy :pl-to-en)
+            (lemmas/review-study-card! (learner-ctx ctx user-a "a@example.org" (+ base-day (* 20 minute-ms)))
+                                       "nie" :easy :pl-to-en)
+            (let [t-cu2 (+ base-day (* 20 minute-ms))
+                  q-cu2 (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-cu2)
+                                                           {:now-ms t-cu2}))]
+              (is (nil? (:current-card q-cu2)))
+              (is (= 1 (count (filter #(= :caught-up-milestone (:kind %)) (:study-stream q-cu2)))))
+              (is (= :newly-due (:section-kind (first (filter #(= :section-header (:kind %)) (:study-stream q-cu2)))))))
+
+            (let [t-extra (+ base-day (* 21 minute-ms))]
+              (lemmas/request-extra-new-cards! (learner-ctx ctx user-a "a@example.org" t-extra)
+                                               {:batch-size 1})
+              (let [q-ex (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-extra)
+                                                            {:now-ms t-extra}))
+                    headers (mapv :section-kind (filter #(= :section-header (:kind %)) (:study-stream q-ex)))]
+                (is (= "mieć" (get-in q-ex [:current-card :slug])))
+                (is (= 2 (count (filter #(= :caught-up-milestone (:kind %)) (:study-stream q-ex)))))
+                (is (= [:newly-due :extra-new] headers))))
+
+            (let [t-ex-done (+ base-day (* 22 minute-ms))]
+              (lemmas/review-study-card! (learner-ctx ctx user-a "a@example.org" t-ex-done)
+                                         "mieć" :good :pl-to-en)
+              (let [t-ra (+ base-day (* 23 minute-ms))]
+                (lemmas/request-review-ahead! (learner-ctx ctx user-a "a@example.org" t-ra)
+                                              {:window-hours 24 :batch-size 5})
+                (let [q-ra (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-ra)
+                                                              {:now-ms t-ra}))
+                      headers (mapv :section-kind (filter #(= :section-header (:kind %)) (:study-stream q-ra)))]
+                  (is (= "mieć" (get-in q-ra [:current-card :slug])))
+                  (is (true? (get-in q-ra [:current-card :review-ahead?])))
+                  (is (= 3 (count (filter #(= :caught-up-milestone (:kind %)) (:study-stream q-ra)))))
+                  (is (= [:newly-due :extra-new :review-ahead] headers)))))))
+
+        (testing "mid-day recall direction switch keeps earlier cards' directions, retiring a lemma omits it cleanly, and next day resets stream"
+          (let [t-dir (+ base-day (* 24 minute-ms))]
+            (lemmas/update-study-settings! (learner-ctx ctx user-a "a@example.org" t-dir)
+                                           {:request-retention 0.85
+                                            :maximum-interval 36500
+                                            :daily-new-limit 2
+                                            :timezone "UTC"
+                                            :recall-direction :en-to-pl})
+            (let [q-dir (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-dir)
+                                                           {:now-ms t-dir}))
+                  card-dirs (mapv :direction (filter #(= :completed-card (:kind %)) (:study-stream q-dir)))]
+              (is (true? (:advanced-customized? q-dir)))
+              (is (every? #(= :pl-to-en %) card-dirs)))
+
+            (lemmas/retire-profile! ctx "nie")
+            (let [q-ret (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-dir)
+                                                           {:now-ms t-dir}))
+                  slugs (set (keep :slug (filter #(= :completed-card (:kind %)) (:study-stream q-ret))))]
+              (is (not (contains? slugs "nie")))
+              (is (contains? slugs "być")))
+            (lemmas/publish-profile! ctx (sample-profile {:slug "nie" :lemma "nie" :rank 3}))
+
+            (let [t-next-day (+ base-day day-ms)
+                  q-next (:query/result (lemmas/study-queue (learner-ctx ctx user-a "a@example.org" t-next-day)
+                                                            {:now-ms t-next-day}))]
+              (is (empty? (:study-stream q-next))))))
+
+        (testing "changing timezone mid-day re-evaluates local calendar day boundary cleanly"
+          (let [t-late 1766014200000
+                t-earlier (- t-late (* 3 hour-ms))
+                ctx-b-early (learner-ctx ctx user-b "b@example.org" t-earlier)
+                ctx-b-late (learner-ctx ctx user-b "b@example.org" t-late)]
+            (lemmas/review-study-card! ctx-b-early "być" :good :pl-to-en)
+            (lemmas/review-study-card! ctx-b-late "w" :good :pl-to-en)
+            (let [q-utc (:query/result (lemmas/study-queue ctx-b-late {:now-ms t-late}))]
+              (is (= ["być" "w"] (mapv :slug (filter #(= :completed-card (:kind %)) (:study-stream q-utc))))))
+            (lemmas/update-study-settings! ctx-b-late
+                                           {:request-retention 0.9
+                                            :maximum-interval 36500
+                                            :daily-new-limit 10
+                                            :timezone "Europe/Warsaw"
+                                            :recall-direction :pl-to-en})
+            (let [q-waw (:query/result (lemmas/study-queue ctx-b-late {:now-ms t-late}))]
+              (is (= ["w"] (mapv :slug (filter #(= :completed-card (:kind %)) (:study-stream q-waw))))))))
+
+        (testing "0-limit day without activity never shows phantom caught-up, but explicit extra-new anchors caught-up milestone"
+          (let [t-z (+ base-day (* 2 hour-ms))
+                ctx-c (learner-ctx ctx user-c "c@example.org" t-z)]
+            (lemmas/update-study-settings! ctx-c
+                                           {:request-retention 0.9
+                                            :maximum-interval 36500
+                                            :daily-new-limit 0
+                                            :timezone "UTC"
+                                            :recall-direction :pl-to-en})
+            (let [q0 (:query/result (lemmas/study-queue ctx-c {:now-ms t-z}))]
+              (is (nil? (:current-card q0)))
+              (is (empty? (:study-stream q0))))
+            (lemmas/request-extra-new-cards! ctx-c {:batch-size 2})
+            (let [q1 (:query/result (lemmas/study-queue ctx-c {:now-ms t-z}))
+                  kinds (mapv (fn [item]
+                                (if (= :section-header (:kind item))
+                                  [:section-header (:section-kind item)]
+                                  (:kind item)))
+                              (:study-stream q1))]
+              (is (= "być" (get-in q1 [:current-card :slug])))
+              (is (= [:caught-up-milestone [:section-header :extra-new]] kinds)))))
+
+        (testing "signed-out Study Preview replays calendar-day Study Stream & caught-up milestones and migrates same-day entries into signed-in stream"
+          (let [t-prev (+ base-day (* 4 hour-ms))
+                t-yest (- t-prev day-ms)
+                preview-page (run-query ctx :lemma/study-page
+                                        {:now-ms t-prev
+                                         :timezone "UTC"
+                                         :preview-synced true
+                                         :preview-reviews [{:slug "być" :direction :pl-to-en :rating :easy :reviewed-at-ms t-yest}
+                                                           {:slug "w" :direction :pl-to-en :rating :good :reviewed-at-ms (- t-prev (* 2 minute-ms))}]
+                                         :preview-known-slugs ["nie"]
+                                         :preview-known-events [{:slug "nie" :direction :pl-to-en :at-ms (- t-prev (* 1 minute-ms))}]})
+                preview-res (:query/result preview-page)
+                preview-hiccup (pr-str (:datastar/hiccup preview-page))]
+            (is (= [[:completed-card "w" :good]
+                    [:completed-card "nie" :known]]
+                   (mapv (juxt :kind :slug :action) (:study-stream preview-res))))
+            (is (str/includes? preview-hiccup "Learner settings"))
+            (is (not (str/includes? preview-hiccup "FSRS-6 Study Settings")))
+            (let [user-mig (random-uuid)
+                  ctx-mig (learner-ctx ctx user-mig "mig@example.org" t-prev)]
+              (lemmas/migrate-study-preview! ctx-mig
+                                             {:reviews [{:slug "być" :direction :pl-to-en :rating :easy :reviewed-at-ms t-yest}
+                                                        {:slug "w" :direction :pl-to-en :rating :good :reviewed-at-ms (- t-prev (* 2 minute-ms))}]
+                                              :known-slugs ["nie"]
+                                              :known-events [{:slug "nie" :direction :pl-to-en :at-ms (- t-prev (* 1 minute-ms))}]
+                                              :timezone "UTC"})
+              (let [q-mig (:query/result (lemmas/study-queue ctx-mig {:now-ms t-prev}))]
+                (is (= [[:completed-card "w" :good]
+                        [:completed-card "nie" :known]]
+                       (mapv (juxt :kind :slug :action) (:study-stream q-mig))))))))
+
+        (testing "Learner settings view renders default-closed Advanced FSRS-6 section with warning, Customized badge when customized, and daily pacing guidance in caught-up state"
+          (let [page-res (run-query (learner-ctx ctx user-a "a@example.org" (+ base-day (* 24 minute-ms)))
+                                    :lemma/study-page
+                                    {:now-ms (+ base-day (* 24 minute-ms))})
+                hiccup-str (pr-str (:datastar/hiccup page-res))]
+            (is (str/includes? hiccup-str "Learner settings"))
+            (is (str/includes? hiccup-str "settings-advanced-details"))
+            (is (str/includes? hiccup-str "settings-advanced-warning"))
+            (is (str/includes? hiccup-str "settings-advanced-customized-badge"))
+            (is (str/includes? hiccup-str "Customized"))))))))

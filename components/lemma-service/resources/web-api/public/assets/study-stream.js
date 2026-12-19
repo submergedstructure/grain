@@ -6,14 +6,6 @@ const TRANSITION_VARIANTS = [
   "glide-up",
 ];
 
-const ACTION_LABELS = {
-  again: "Again",
-  hard: "Hard",
-  good: "Good",
-  easy: "Easy",
-  known: "Already know",
-};
-
 const NOTE_VISIBILITY_NOTICE =
   "Personal notes are private to your account and appear only on the back of Study Cards (never on the front) and on the Lemma Profile.";
 
@@ -24,7 +16,6 @@ const NOTE_MAX_LENGTH = 1000;
 if (!window.__lemmaStudyStreamInitialized) {
   window.__lemmaStudyStreamInitialized = true;
 
-  let historyCounter = 0;
   let transitionIndex = 0;
   let pendingCompleted = null;
   let pendingUnlockAdvance = null;
@@ -37,6 +28,8 @@ if (!window.__lemmaStudyStreamInitialized) {
   let lastAppliedServerExtraDetails = null;
   let localExtraDetailsPref = null;
   let pendingExtraDetailsSync = null;
+  let hasLandedOnActive = false;
+  let settingsSubmitPending = null;
 
   const notesBySlug = new Map();
   const pendingNoteSync = new Map();
@@ -57,6 +50,13 @@ if (!window.__lemmaStudyStreamInitialized) {
       if (dialog && (dialog.open || dialog.matches(":modal"))) return true;
     }
     return false;
+  };
+
+  const isModalOpen = (modal) => {
+    if (!modal) return false;
+    if (modal.isOpen || modal.hasAttribute("open")) return true;
+    const dialog = modal.shadowRoot?.querySelector("dialog");
+    return Boolean(dialog && (dialog.open || dialog.matches(":modal")));
   };
 
   const isEditable = (target) => {
@@ -216,26 +216,28 @@ if (!window.__lemmaStudyStreamInitialized) {
     }
   };
 
+  const computeScrollTargetY = (app, activeEl) => {
+    syncStickyHeight(app);
+    const stickyEl = app?.querySelector("#study-sticky-chrome");
+    const stickyHeight = stickyEl ? stickyEl.getBoundingClientRect().height : 0;
+    const rect = activeEl.getBoundingClientRect();
+    return Math.max(
+      0,
+      Math.round(window.scrollY + rect.top - stickyHeight - 16),
+    );
+  };
+
   const scrollToActiveTarget = (
     activeEl,
-    { focus = false, announceMessage = null } = {},
+    { focus = false, announceMessage = null, instant = false } = {},
   ) => {
     if (!activeEl) return;
     window.requestAnimationFrame(() => {
       const app = getApp();
-      syncStickyHeight(app);
-      const stickyEl = app?.querySelector("#study-sticky-chrome");
-      const stickyHeight = stickyEl
-        ? stickyEl.getBoundingClientRect().height
-        : 0;
-      const rect = activeEl.getBoundingClientRect();
-      const targetY = Math.max(
-        0,
-        Math.round(window.scrollY + rect.top - stickyHeight - 16),
-      );
+      const targetY = computeScrollTargetY(app, activeEl);
       window.scrollTo({
         top: targetY,
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        behavior: instant || prefersReducedMotion() ? "auto" : "smooth",
       });
       if (focus && !anyModalOpen() && !isEditable(document.activeElement)) {
         activeEl.focus({ preventScroll: true });
@@ -247,12 +249,275 @@ if (!window.__lemmaStudyStreamInitialized) {
     });
   };
 
+  const setDetailsOpen = (detailsEl, nextOpen, { snap = false } = {}) => {
+    if (!detailsEl) return;
+    if (snap) {
+      detailsEl.style.setProperty("--sb-details-duration", "0ms");
+    }
+    if ("open" in detailsEl) {
+      detailsEl.open = nextOpen;
+    }
+    const innerDetails = detailsEl.shadowRoot?.querySelector?.("details");
+    if (innerDetails && innerDetails.open !== nextOpen) {
+      innerDetails.open = nextOpen;
+    }
+    if (nextOpen) {
+      detailsEl.setAttribute("open", "");
+    } else {
+      detailsEl.removeAttribute("open");
+    }
+    if (snap) {
+      window.requestAnimationFrame(() => {
+        detailsEl.style.removeProperty("--sb-details-duration");
+      });
+    }
+  };
+
+  const clearSettingsErrors = () => {
+    const genErr = document.getElementById("settings-general-error");
+    const advErr = document.getElementById("settings-advanced-error");
+    if (genErr) {
+      genErr.hidden = true;
+      genErr.textContent = "";
+    }
+    if (advErr) {
+      advErr.hidden = true;
+      advErr.textContent = "";
+    }
+  };
+
+  const showSettingsError = (scope, message, focusEl = null) => {
+    clearSettingsErrors();
+    const targetId =
+      scope === "advanced"
+        ? "settings-advanced-error"
+        : "settings-general-error";
+    const errEl = document.getElementById(targetId);
+    if (errEl) {
+      errEl.textContent = message;
+      errEl.hidden = false;
+    }
+    if (scope === "advanced") {
+      const advDetails = document.getElementById("settings-advanced-details");
+      if (advDetails) {
+        setDetailsOpen(advDetails, true, { snap: true });
+      }
+    }
+    if (focusEl && typeof focusEl.focus === "function") {
+      window.requestAnimationFrame(() => {
+        focusEl.focus();
+      });
+    }
+  };
+
+  const syncInputValueWithSignal = (el, value, eventName = "input") => {
+    if (!el || typeof value !== "string") return;
+    if (el.value !== value) {
+      el.value = value;
+      el.dispatchEvent(new Event(eventName, { bubbles: true }));
+    }
+  };
+
+  const resetSettingsFormToSaved = () => {
+    const form = document.getElementById("fsrs-settings-form");
+    if (!form) return;
+    syncInputValueWithSignal(
+      document.getElementById("settings-daily-new-limit"),
+      form.dataset.currentDailyNewLimit ?? "",
+      "input",
+    );
+    syncInputValueWithSignal(
+      document.getElementById("settings-timezone"),
+      form.dataset.currentTimezone ?? "UTC",
+      "input",
+    );
+    syncInputValueWithSignal(
+      document.getElementById("settings-recall-direction"),
+      form.dataset.currentRecallDirection ?? "pl-to-en",
+      "change",
+    );
+    syncInputValueWithSignal(
+      document.getElementById("settings-retention"),
+      form.dataset.currentRetention ?? "0.9",
+      "input",
+    );
+    syncInputValueWithSignal(
+      document.getElementById("settings-max-interval"),
+      form.dataset.currentMaxInterval ?? "36500",
+      "input",
+    );
+    const weightsEl = document.getElementById("settings-weights");
+    syncInputValueWithSignal(
+      weightsEl,
+      form.dataset.currentWeights ?? "",
+      "input",
+    );
+    weightsEl?.setCustomValidity?.("");
+  };
+
+  const openLearnerSettings = () => {
+    const modal = document.getElementById("fsrs-settings-modal");
+    if (!modal) return;
+    settingsSubmitPending = null;
+    clearSettingsErrors();
+    resetSettingsFormToSaved();
+    const advDetails = document.getElementById("settings-advanced-details");
+    if (advDetails) {
+      setDetailsOpen(advDetails, false, { snap: true });
+    }
+    if (typeof modal.show === "function") {
+      modal.show();
+    } else {
+      modal.setAttribute("open", "");
+    }
+  };
+
+  const validateLearnerSettingsForm = () => {
+    const dailyEl = document.getElementById("settings-daily-new-limit");
+    const tzEl = document.getElementById("settings-timezone");
+    const retentionEl = document.getElementById("settings-retention");
+    const maxIntEl = document.getElementById("settings-max-interval");
+    const weightsEl = document.getElementById("settings-weights");
+
+    const dailyRaw = (dailyEl?.value ?? "").trim();
+    const dailyNum = Number(dailyRaw);
+    if (
+      !dailyRaw ||
+      !Number.isFinite(dailyNum) ||
+      !Number.isInteger(dailyNum) ||
+      dailyNum < 0
+    ) {
+      return {
+        valid: false,
+        scope: "general",
+        message: "Daily new-card limit must be a whole number of 0 or more.",
+        focusEl: dailyEl,
+      };
+    }
+
+    const tzRaw = (tzEl?.value ?? "").trim();
+    if (!tzRaw) {
+      return {
+        valid: false,
+        scope: "general",
+        message: "Enter a valid IANA timezone (for example, UTC or Europe/Warsaw).",
+        focusEl: tzEl,
+      };
+    }
+
+    const retentionRaw = (retentionEl?.value ?? "").trim();
+    const retentionNum = Number(retentionRaw);
+    if (
+      !retentionRaw ||
+      !Number.isFinite(retentionNum) ||
+      retentionNum < 0.7 ||
+      retentionNum > 0.99
+    ) {
+      return {
+        valid: false,
+        scope: "advanced",
+        message: "Desired retention must be a number between 0.70 and 0.99.",
+        focusEl: retentionEl,
+      };
+    }
+
+    const maxIntRaw = (maxIntEl?.value ?? "").trim();
+    const maxIntNum = Number(maxIntRaw);
+    if (
+      !maxIntRaw ||
+      !Number.isFinite(maxIntNum) ||
+      !Number.isInteger(maxIntNum) ||
+      maxIntNum < 1
+    ) {
+      return {
+        valid: false,
+        scope: "advanced",
+        message: "Maximum interval must be a whole number of at least 1 day.",
+        focusEl: maxIntEl,
+      };
+    }
+
+    const weightsRaw = (weightsEl?.value ?? "").trim();
+    if (weightsRaw) {
+      const parts = weightsRaw.split(/[\s,]+/).map(Number);
+      if (parts.length !== 21 || !parts.every(Number.isFinite)) {
+        return {
+          valid: false,
+          scope: "advanced",
+          message:
+            "Enter exactly 21 numbers separated by commas or spaces, or leave blank for official FSRS-6 defaults.",
+          focusEl: weightsEl,
+        };
+      }
+    }
+
+    return { valid: true };
+  };
+
+  const reconcileLearnerSettingsSubmit = () => {
+    if (!settingsSubmitPending) return;
+    if (Date.now() - settingsSubmitPending.atMs > PENDING_TTL_MS) {
+      settingsSubmitPending = null;
+      return;
+    }
+
+    const saveSeqEl = document.getElementById("study-settings-save-seq");
+    const currentSeq = (saveSeqEl?.textContent || "").trim();
+    if (currentSeq && currentSeq !== settingsSubmitPending.prevSeq) {
+      settingsSubmitPending = null;
+      clearSettingsErrors();
+      const modal = document.getElementById("fsrs-settings-modal");
+      if (modal && isModalOpen(modal)) {
+        if (typeof modal.close === "function") {
+          modal.close("submit");
+        } else {
+          modal.removeAttribute("open");
+        }
+      }
+      return;
+    }
+
+    const errEl = document.getElementById("study-settings-server-error");
+    const errText = (errEl?.textContent || "").trim();
+    if (!errText) {
+      settingsSubmitPending.sawErrCleared = true;
+      return;
+    }
+    if (
+      settingsSubmitPending.sawErrCleared ||
+      errText !== settingsSubmitPending.prevErr
+    ) {
+      settingsSubmitPending = null;
+      const modal = document.getElementById("fsrs-settings-modal");
+      if (modal && isModalOpen(modal)) {
+        const isTimezoneErr = /timezone|iana/i.test(errText);
+        const focusEl = isTimezoneErr
+          ? document.getElementById("settings-timezone")
+          : /weight/i.test(errText)
+            ? document.getElementById("settings-weights")
+            : /retention/i.test(errText)
+              ? document.getElementById("settings-retention")
+              : document.getElementById("settings-max-interval");
+        showSettingsError(
+          isTimezoneErr ? "general" : "advanced",
+          errText,
+          focusEl,
+        );
+      }
+    }
+  };
+
   const renderHistoryNoteBox = (box, slug, noteText, editing) => {
     if (!box) return;
     const text = typeof noteText === "string" ? noteText : "";
     box.dataset.noteSlug = slug;
     box.dataset.noteValue = text;
     box.dataset.historyNoteEditing = editing ? "true" : "false";
+    if (editing) {
+      box.setAttribute("data-ignore-morph", "true");
+    } else {
+      box.removeAttribute("data-ignore-morph");
+    }
     box.textContent = "";
 
     const heading = document.createElement("h3");
@@ -404,26 +669,6 @@ if (!window.__lemmaStudyStreamInitialized) {
       ? detailsEl?.dataset?.summaryOpen || "Hide extra details"
       : detailsEl?.dataset?.summaryClosed || "Show more about this lemma";
 
-  const getEffectiveExtraDetailsOpen = (app) => {
-    if (
-      pendingExtraDetailsSync &&
-      Date.now() - pendingExtraDetailsSync.atMs <= NOTE_SYNC_TTL_MS
-    ) {
-      return pendingExtraDetailsSync.expected;
-    }
-    if (localExtraDetailsPref !== null) {
-      return localExtraDetailsPref;
-    }
-    if (
-      app &&
-      !isAuthenticatedStudy(app) &&
-      window.__lemmaStudyPreview?.isExpandCardBackDetailsChosen?.()
-    ) {
-      return Boolean(window.__lemmaStudyPreview.getExpandCardBackDetails());
-    }
-    return app?.dataset?.expandCardBackDetails === "true";
-  };
-
   const syncAllExtraDetails = (
     nextOpen,
     { excludeEl = null, anchorEl = null } = {},
@@ -545,163 +790,6 @@ if (!window.__lemmaStudyStreamInitialized) {
     }
   };
 
-  const stripDatastarAndIds = (root) => {
-    const idTagMap = {
-      "study-card-headword": ["data-history-headword", "true"],
-      "study-card-focus-prompt": ["data-history-focus-prompt", "true"],
-      "study-card-back": ["data-history-card-back", "true"],
-      "study-card-extra-details-section": ["data-history-extra-details-section", "true"],
-      "study-card-extra-details": ["data-history-extra-details", "true"],
-      "study-card-grammar": ["data-history-grammar", "true"],
-      "study-card-pitfall": ["data-history-pitfall", "true"],
-      "study-card-connections": ["data-history-connections", "true"],
-      "study-open-profile-link": ["data-history-open-profile", "true"],
-      "study-card-recognition-examples": ["data-history-recognition-examples", "true"],
-      "study-card-production-prompt": ["data-history-production-prompt", "true"],
-      "study-card-rank": ["data-history-rank", "true"],
-      "study-card-direction": ["data-history-direction", "true"],
-    };
-
-    const nodes = [root, ...root.querySelectorAll("*")];
-    for (const node of nodes) {
-      if (node.id && idTagMap[node.id]) {
-        const [attr, val] = idTagMap[node.id];
-        node.setAttribute(attr, val);
-      }
-      if (node.hasAttribute("id")) {
-        node.removeAttribute("id");
-      }
-      const attrs = Array.from(node.attributes);
-      for (const attr of attrs) {
-        const name = attr.name;
-        if (
-          name.startsWith("data-on:") ||
-          name.startsWith("data-bind") ||
-          name.startsWith("data-signals") ||
-          name.startsWith("data-attr:") ||
-          name === "data-show" ||
-          name === "data-text" ||
-          name === "data-preserve-attr" ||
-          name === "data-init"
-        ) {
-          node.removeAttribute(name);
-        }
-      }
-    }
-  };
-
-  const buildCompletedCardItem = (activeCard, action, authenticated) => {
-    const idx = ++historyCounter;
-    const slug = activeCard.dataset.lemmaSlug || "";
-    const direction = activeCard.dataset.studyDirection || "";
-
-    const clone = activeCard.cloneNode(true);
-    stripDatastarAndIds(clone);
-    stripTransitionClasses(clone);
-
-    clone.removeAttribute("tabindex");
-    clone.removeAttribute("data-study-card-active");
-    clone.removeAttribute("data-study-card-key");
-    clone.removeAttribute("data-study-autoplay-on");
-    clone.removeAttribute("data-lemma-autoplay-src");
-    clone.removeAttribute("data-preview-pending");
-    clone.removeAttribute("data-stream-transition");
-
-    clone.classList.add("study-card", "study-history-card");
-    clone.dataset.studyHistoryCard = "true";
-    clone.dataset.historyIndex = String(idx);
-    clone.dataset.completedAction = action;
-    clone.dataset.lemmaSlug = slug;
-    clone.dataset.studyDirection = direction;
-
-    clone.querySelectorAll(".study-card-front-actions").forEach((el) => {
-      el.remove();
-    });
-    clone.querySelectorAll(".study-shortcut-hint").forEach((el) => {
-      el.remove();
-    });
-    clone.querySelectorAll("[data-lemma-autoplay-toggle]").forEach((toggle) => {
-      const parent = toggle.parentElement;
-      toggle.remove();
-      if (parent && parent.classList.contains("lemma-audio-controls") && parent.children.length === 0) {
-        parent.remove();
-      }
-    });
-
-    const backEl = clone.querySelector("[data-history-card-back='true']");
-    if (backEl) {
-      backEl.style.display = "";
-      backEl.hidden = false;
-    }
-
-    const cloneDetails = clone.querySelector("sb-details[data-study-extra-details]");
-    if (cloneDetails) {
-      const openNow = getEffectiveExtraDetailsOpen(getApp());
-      if (openNow) {
-        cloneDetails.setAttribute("open", "");
-      } else {
-        cloneDetails.removeAttribute("open");
-      }
-      cloneDetails.setAttribute(
-        "summary",
-        summaryLabelForExtraDetails(cloneDetails, openNow),
-      );
-    }
-
-    const metaRow = clone.querySelector(".study-card-meta");
-    if (metaRow) {
-      const badge = document.createElement("span");
-      badge.className = `lemma-pill study-completed-badge study-completed-badge-${action}`;
-      badge.dataset.completedBadge = action;
-      badge.textContent = `Completed · ${ACTION_LABELS[action] || action}`;
-      metaRow.appendChild(badge);
-    }
-
-    clone.querySelectorAll("button[data-completion-action]").forEach((btn) => {
-      btn.disabled = true;
-      btn.setAttribute("aria-disabled", "true");
-      if (btn.dataset.completionAction === action) {
-        btn.dataset.chosenAction = "true";
-        btn.setAttribute("aria-pressed", "true");
-        const mark = document.createElement("span");
-        mark.className = "study-chosen-mark";
-        mark.setAttribute("aria-hidden", "true");
-        mark.textContent = "✓";
-        const firstSpan = btn.querySelector("span");
-        if (firstSpan) {
-          firstSpan.prepend(mark);
-        } else {
-          btn.prepend(mark);
-        }
-      } else {
-        btn.setAttribute("aria-pressed", "false");
-      }
-    });
-
-    clone.querySelectorAll("[data-lemma-audio-play]").forEach((btn) => {
-      btn.dataset.audioState = "idle";
-      btn.setAttribute("aria-pressed", "false");
-    });
-
-    if (authenticated) {
-      const noteBox = clone.querySelector("[data-study-note-box]");
-      if (noteBox) {
-        const currentNote = notesBySlug.has(slug)
-          ? notesBySlug.get(slug)
-          : noteBox.dataset.noteValue || "";
-        notesBySlug.set(slug, currentNote);
-        renderHistoryNoteBox(noteBox, slug, currentNote, false);
-      }
-    }
-
-    const li = document.createElement("li");
-    li.className = "study-stream-item";
-    li.id = `study-history-item-${idx}`;
-    li.dataset.historyItem = String(idx);
-    li.appendChild(clone);
-    return li;
-  };
-
   const syncActiveCardNoteIntoHistory = (app, activeCard) => {
     if (!isAuthenticatedStudy(app) || !activeCard) return;
     const noteBox = activeCard.querySelector("[data-study-note-box]");
@@ -712,7 +800,10 @@ if (!window.__lemmaStudyStreamInitialized) {
 
     const pending = pendingNoteSync.get(slug);
     if (pending) {
-      if (serverVal === pending.expected || Date.now() - pending.atMs > NOTE_SYNC_TTL_MS) {
+      if (
+        serverVal === pending.expected ||
+        Date.now() - pending.atMs > NOTE_SYNC_TTL_MS
+      ) {
         pendingNoteSync.delete(slug);
       } else {
         return;
@@ -724,9 +815,50 @@ if (!window.__lemmaStudyStreamInitialized) {
     }
   };
 
+  const waitingOnPreviewHydration = (app, activeCard) => {
+    if (!app) return false;
+    if (app.dataset.studyMode === "preview") {
+      if (activeCard?.dataset?.previewPending === "true") return true;
+      if (
+        app.dataset.previewSynced !== "true" &&
+        window.__lemmaStudyPreview?.hasPendingActivity?.()
+      ) {
+        return true;
+      }
+      return false;
+    }
+    if (app.dataset.studyMode === "authenticated") {
+      const doneEl = document.getElementById("study-migration-done-flag");
+      const migrationDone = doneEl && doneEl.textContent.trim() === "true";
+      if (
+        !migrationDone &&
+        window.__lemmaStudyPreview?.hasMigratableActivity?.()
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const maybeLandOnActiveEnd = (app, activeCard, activeEl) => {
+    if (hasLandedOnActive || !app || !activeEl) return;
+    if (waitingOnPreviewHydration(app, activeCard)) return;
+
+    hasLandedOnActive = true;
+    const historyList = document.getElementById("study-stream-history");
+    const hasVisibleHistory = Boolean(
+      historyList && !historyList.hidden && historyList.children.length > 0,
+    );
+    if (hasVisibleHistory) {
+      scrollToActiveTarget(activeEl, { focus: false, instant: true });
+    }
+  };
+
   const reconcile = () => {
     const app = getApp();
     if (!app) {
+      hasLandedOnActive = false;
+      settingsSubmitPending = null;
       ensureActiveObserver(null);
       ensureStickyObserver(null);
       return;
@@ -734,6 +866,7 @@ if (!window.__lemmaStudyStreamInitialized) {
 
     syncStickyHeight(app);
     ensureStickyObserver(app);
+    reconcileLearnerSettingsSubmit();
 
     const activeCard = app.querySelector("#study-stream-active #study-card");
     const emptyEl = app.querySelector("#study-stream-active #study-empty");
@@ -750,6 +883,7 @@ if (!window.__lemmaStudyStreamInitialized) {
 
     syncActiveCardNoteIntoHistory(app, activeCard);
     syncServerExtraDetails(app);
+    maybeLandOnActiveEnd(app, activeCard, activeEl);
 
     if (pendingCompleted) {
       if (Date.now() - pendingCompleted.createdAtMs > PENDING_TTL_MS) {
@@ -758,12 +892,6 @@ if (!window.__lemmaStudyStreamInitialized) {
         activeSig &&
         activeSig !== `card:${pendingCompleted.fromCardKey}`
       ) {
-        const historyList = document.getElementById("study-stream-history");
-        if (historyList) {
-          historyList.appendChild(pendingCompleted.element);
-          historyList.hidden = false;
-          app.dataset.streamHasHistory = "true";
-        }
         pendingCompleted = null;
         if (activeEl) {
           applyEntranceTransition(activeEl);
@@ -798,6 +926,7 @@ if (!window.__lemmaStudyStreamInitialized) {
     pendingNoteSlug: "",
     pendingNoteText: "",
     pendingExpandCardBackDetails: false,
+    openLearnerSettings,
     getHistoryCount: () =>
       document.querySelectorAll("#study-stream-history [data-study-history-card]")
         .length,
@@ -835,14 +964,6 @@ if (!window.__lemmaStudyStreamInitialized) {
           pendingUnlockAdvance = null;
           pendingCompleted = {
             fromCardKey: activeCard.dataset.studyCardKey,
-            slug: activeCard.dataset.lemmaSlug || "",
-            direction: activeCard.dataset.studyDirection || "",
-            action,
-            element: buildCompletedCardItem(
-              activeCard,
-              action,
-              isAuthenticatedStudy(app),
-            ),
             createdAtMs: Date.now(),
           };
         }
@@ -855,6 +976,33 @@ if (!window.__lemmaStudyStreamInitialized) {
       if (unlockBtn) {
         pendingCompleted = null;
         pendingUnlockAdvance = { createdAtMs: Date.now() };
+      }
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "submit",
+    (evt) => {
+      const settingsForm = evt.target?.closest?.("#fsrs-settings-form");
+      if (settingsForm) {
+        const verdict = validateLearnerSettingsForm();
+        if (!verdict.valid) {
+          evt.preventDefault();
+          evt.stopImmediatePropagation();
+          showSettingsError(verdict.scope, verdict.message, verdict.focusEl);
+          return;
+        }
+        clearSettingsErrors();
+        const saveSeqEl = document.getElementById("study-settings-save-seq");
+        const errEl = document.getElementById("study-settings-server-error");
+        const prevErr = (errEl?.textContent || "").trim();
+        settingsSubmitPending = {
+          prevSeq: (saveSeqEl?.textContent || "").trim(),
+          prevErr,
+          sawErrCleared: !prevErr,
+          atMs: Date.now(),
+        };
       }
     },
     true,
@@ -900,7 +1048,10 @@ if (!window.__lemmaStudyStreamInitialized) {
 
     const nextOpen = Boolean(evt.detail?.open ?? detailsEl.open);
     localExtraDetailsPref = nextOpen;
-    detailsEl.setAttribute("summary", summaryLabelForExtraDetails(detailsEl, nextOpen));
+    detailsEl.setAttribute(
+      "summary",
+      summaryLabelForExtraDetails(detailsEl, nextOpen),
+    );
     syncAllExtraDetails(nextOpen, { excludeEl: detailsEl, anchorEl: detailsEl });
     persistExtraDetailsPreference(app, nextOpen);
   });
@@ -944,14 +1095,17 @@ if (!window.__lemmaStudyStreamInitialized) {
     observer.observe(document.body, {
       childList: true,
       subtree: true,
+      characterData: true,
       attributes: true,
       attributeFilter: [
         "data-study-mode",
         "data-study-card-key",
         "data-preview-pending",
+        "data-preview-synced",
         "data-caught-up",
         "data-note-value",
         "data-expand-card-back-details",
+        "data-stream-has-history",
       ],
     });
     reconcile();

@@ -52,8 +52,8 @@
 
 (defcommand :lemma review-study-card
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}
-   :grain.event-model/produces #{:lemma/study-card-reviewed}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing}
+   :grain.event-model/produces #{:lemma/study-card-reviewed :lemma/study-caught-up-reached}}
   "Record a four-grade FSRS-6 review for a catalogue-backed Polish Lemma Study Card."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])
@@ -74,36 +74,49 @@
        :cognitect.anomalies/message "Cannot review a Known Lemma; restore it to the Study Queue first."}
 
       :else
-      (let [existing (reads/study-schedule ctx user-id slug direction)
-            now (logic/now-ms ctx)
+      (let [now (logic/now-ms ctx)
+            snap (reads/study-command-snapshot ctx user-id now false)
+            existing (get (:schedules-by-key snap) [slug direction])
             review-ahead? (boolean (and existing
                                         (not= :new (:state existing))
                                         (> (:due-ms existing) now)))
-            params (logic/effective-study-params (reads/learner-study-settings ctx user-id))]
+            params (logic/effective-study-params (:settings snap))]
         (try
-          (let [scheduled (logic/schedule-review existing rating now params)]
+          (let [scheduled (logic/schedule-review existing rating now params)
+                body (assoc scheduled
+                            :user-id user-id
+                            :slug slug
+                            :direction direction
+                            :rating rating
+                            :reviewed-at-ms now
+                            :review-ahead review-ahead?)
+                updated-sched (assoc body
+                                     :first-reviewed-ms (or (:first-reviewed-ms existing) now))
+                updated-pacing (logic/study-pacing-state (:pacing snap)
+                                                         (assoc body :event/type :lemma/study-card-reviewed :event/id (random-uuid)))
+                post-snap (assoc snap
+                                 :schedules-by-key (assoc (:schedules-by-key snap) [slug direction] updated-sched)
+                                 :pacing updated-pacing)
+                caught-up-ev (logic/maybe-caught-up-event user-id post-snap now nil)]
             (logic/study-schedule-transition
              existing
-             (assoc scheduled
-                    :user-id user-id
-                    :slug slug
-                    :direction direction
-                    :rating rating
-                    :reviewed-at-ms now
-                    :review-ahead review-ahead?)))
+             body
+             (when caught-up-ev [caught-up-ev])))
           (catch clojure.lang.ExceptionInfo ex
             {:cognitect.anomalies/category :cognitect.anomalies/incorrect
              :cognitect.anomalies/message (ex-message ex)}))))))
 
 (defcommand :lemma set-known-lemma
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/profiles :lemma/known-lemmas}
-   :grain.event-model/produces #{:lemma/known-lemma-updated}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing}
+   :grain.event-model/produces #{:lemma/known-lemma-updated :lemma/study-caught-up-reached}}
   "Mark or restore a Polish Lemma as a Known Lemma for the signed-in account."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])
         slug (:slug command)
-        known (boolean (:known command))]
+        known (boolean (:known command))
+        source (:source command)
+        direction (:direction command)]
     (cond
       (nil? user-id)
       {:cognitect.anomalies/category :cognitect.anomalies/forbidden
@@ -114,13 +127,22 @@
        :cognitect.anomalies/message "Active Lemma Profile not found."}
 
       :else
-      (let [existing (reads/known-lemma-record ctx user-id slug)]
+      (let [now (logic/now-ms ctx)
+            existing (reads/known-lemma-record ctx user-id slug)
+            body (cond-> {:user-id user-id
+                          :slug slug
+                          :known known
+                          :updated-at-ms now}
+                   source (assoc :source source)
+                   direction (assoc :direction direction))
+            caught-up-ev (when (and known (= :study source))
+                           (let [snap (reads/study-command-snapshot ctx user-id now false)
+                                 post-snap (update snap :known-slugs conj slug)]
+                             (logic/maybe-caught-up-event user-id post-snap now nil)))]
         (logic/known-lemma-transition
          existing
-         {:user-id user-id
-          :slug slug
-          :known known
-          :updated-at-ms (logic/now-ms ctx)})))))
+         body
+         (when caught-up-ev [caught-up-ev]))))))
 
 (defcommand :lemma set-personal-note
   {:authorized? logic/authenticated?
@@ -155,15 +177,17 @@
 
 (defcommand :lemma update-study-settings
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/study-settings}
-   :grain.event-model/produces #{:lemma/study-settings-updated}}
-  "Update per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing :lemma/study-stream}
+   :grain.event-model/produces #{:lemma/study-settings-updated :lemma/study-caught-up-reached}}
+  "Update per-account learner settings and FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])]
     (if-not user-id
       {:cognitect.anomalies/category :cognitect.anomalies/forbidden
-       :cognitect.anomalies/message "Authentication required to update FSRS-6 settings."}
-      (let [existing (reads/learner-study-settings ctx user-id)
+       :cognitect.anomalies/message "Authentication required to update Learner settings."}
+      (let [now (logic/now-ms ctx)
+            snap (reads/study-command-snapshot ctx user-id now true)
+            existing (:settings snap)
             weights (logic/resolve-settings-weights command existing)
             recall-direction (logic/resolve-settings-recall-direction command existing)
             daily-new-limit (logic/resolve-settings-daily-new-limit command existing)
@@ -183,15 +207,25 @@
            :cognitect.anomalies/message (:error validated)}
 
           :else
-          (logic/study-settings-transition
-           existing
-           (assoc (:params validated)
-                  :user-id user-id
-                  :recall-direction recall-direction
-                  :timezone (:timezone tz-result)
-                  :daily-new-limit daily-new-limit
-                  :expand-card-back-details expand-details?
-                  :updated-at-ms (logic/now-ms ctx))))))))
+          (let [body (assoc (:params validated)
+                            :user-id user-id
+                            :recall-direction recall-direction
+                            :timezone (:timezone tz-result)
+                            :daily-new-limit daily-new-limit
+                            :expand-card-back-details expand-details?
+                            :updated-at-ms now)
+                new-zone (logic/resolve-zone-id (:timezone tz-result))
+                today-entries (logic/today-raw-stream-entries (:stream-entries snap) now new-zone)
+                studied-today? (boolean (some #(contains? #{:review :known} (:kind %)) today-entries))
+                already-caught-up? (= :caught-up (:kind (peek today-entries)))
+                caught-up-ev (when (and studied-today? (not already-caught-up?))
+                               (logic/maybe-caught-up-event user-id (assoc snap :settings body) now nil))]
+            (logic/study-settings-transition
+             existing
+             body
+             (when caught-up-ev [caught-up-ev])
+             {:error ""
+              :settingsSaveSeq (str (random-uuid))})))))))
 
 (defcommand :lemma set-card-back-details-preference
   {:authorized? logic/authenticated?
@@ -219,54 +253,65 @@
 
 (defcommand :lemma request-extra-new-cards
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/study-settings :lemma/study-pacing}
-   :grain.event-model/produces #{:lemma/extra-new-cards-requested}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing :lemma/study-stream}
+   :grain.event-model/produces #{:lemma/extra-new-cards-requested :lemma/study-caught-up-reached}}
   "Grant an explicit same-day batch of extra new Study Cards for the signed-in account."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])]
     (if-not user-id
       {:cognitect.anomalies/category :cognitect.anomalies/forbidden
        :cognitect.anomalies/message "Authentication required to study extra new cards."}
-      (let [settings (reads/learner-study-settings ctx user-id)
+      (let [now (logic/now-ms ctx)
+            snap (reads/study-command-snapshot ctx user-id now true)
+            settings (:settings snap)
             tz-result (logic/resolve-settings-timezone command settings)]
         (if (:error tz-result)
           {:cognitect.anomalies/category :cognitect.anomalies/incorrect
            :cognitect.anomalies/message (:error tz-result)}
-          (let [now (logic/now-ms ctx)
-                zone (logic/resolve-zone-id (:timezone tz-result))
+          (let [zone (logic/resolve-zone-id (:timezone tz-result))
                 local-day (logic/local-day-key now zone)
                 batch-size (long (or (:batch-size command) logic/extra-new-cards-batch-size))
-                existing (reads/study-pacing-record ctx user-id)]
+                existing (reads/study-pacing-record ctx user-id)
+                today-entries (logic/today-raw-stream-entries (:stream-entries snap) now zone)
+                already-caught-up? (= :caught-up (:kind (peek today-entries)))
+                leading-cu (when-not already-caught-up?
+                             (logic/maybe-caught-up-event user-id snap now (:timezone tz-result)))]
             (logic/study-pacing-transition
              existing
              :lemma/extra-new-cards-requested
              {:user-id user-id
               :local-day local-day
               :batch-size batch-size
-              :requested-at-ms now})))))))
+              :requested-at-ms now}
+             (when leading-cu [leading-cu]))))))))
 
 (defcommand :lemma request-review-ahead
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/study-settings :lemma/study-pacing}
-   :grain.event-model/produces #{:lemma/review-ahead-requested}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing :lemma/study-stream}
+   :grain.event-model/produces #{:lemma/review-ahead-requested :lemma/study-caught-up-reached}}
   "Unlock an optional same-day review-ahead batch of Study Cards due soon for the signed-in account."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])]
     (if-not user-id
       {:cognitect.anomalies/category :cognitect.anomalies/forbidden
        :cognitect.anomalies/message "Authentication required to review ahead."}
-      (let [settings (reads/learner-study-settings ctx user-id)
+      (let [now (logic/now-ms ctx)
+            snap (reads/study-command-snapshot ctx user-id now true)
+            settings (:settings snap)
             tz-result (logic/resolve-settings-timezone command settings)]
         (if (:error tz-result)
           {:cognitect.anomalies/category :cognitect.anomalies/incorrect
            :cognitect.anomalies/message (:error tz-result)}
-          (let [now (logic/now-ms ctx)
-                zone (logic/resolve-zone-id (:timezone tz-result))
+          (let [zone (logic/resolve-zone-id (:timezone tz-result))
                 local-day (logic/local-day-key now zone)
                 window-hours (long (or (:window-hours command) logic/review-ahead-window-hours))
                 batch-size (long (or (:batch-size command) logic/review-ahead-batch-size))
                 until-ms (+ now (* window-hours logic/ms-per-hour))
-                existing (reads/study-pacing-record ctx user-id)]
+                existing (reads/study-pacing-record ctx user-id)
+                today-entries (logic/today-raw-stream-entries (:stream-entries snap) now zone)
+                already-caught-up? (= :caught-up (:kind (peek today-entries)))
+                leading-cu (when-not already-caught-up?
+                             (logic/maybe-caught-up-event user-id snap now (:timezone tz-result)))]
             (logic/study-pacing-transition
              existing
              :lemma/review-ahead-requested
@@ -274,19 +319,20 @@
               :local-day local-day
               :started-at-ms now
               :until-ms until-ms
-              :batch-size batch-size})))))))
+              :batch-size batch-size}
+             (when leading-cu [leading-cu]))))))))
 
 (defcommand :lemma migrate-study-preview
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings}
-   :grain.event-model/produces #{:lemma/study-card-reviewed :lemma/known-lemma-updated :lemma/study-settings-updated}}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/study-settings :lemma/study-pacing}
+   :grain.event-model/produces #{:lemma/study-card-reviewed :lemma/known-lemma-updated :lemma/study-settings-updated :lemma/study-caught-up-reached}}
   "Conservatively migrate signed-out Study preview activity into the signed-in account without overwriting existing progress."
   [{:keys [command] :as ctx}]
   (let [user-id (get-in ctx [:auth-claims :user-id])]
     (if-not user-id
       {:cognitect.anomalies/category :cognitect.anomalies/forbidden
        :cognitect.anomalies/message "Authentication required to migrate Study preview progress."}
-      (let [{:keys [active-profiles-by-slug schedules-by-key known-slugs settings]}
+      (let [{:keys [profiles active-profiles-by-slug schedules-by-key known-slugs settings pacing]}
             (reads/study-migration-snapshot ctx user-id)
             now (logic/now-ms ctx)
             plan (logic/plan-study-preview-migration
@@ -296,8 +342,32 @@
                   known-slugs
                   settings
                   command
-                  now)]
-        (logic/study-preview-migration-transition user-id plan)))))
+                  now)
+            effective-settings (or (:new-settings plan) settings)
+            zone (logic/resolve-zone-id (:timezone (logic/effective-study-settings effective-settings)))
+            has-today-migrated? (boolean
+                                 (some (fn [ev]
+                                         (let [t (:event/type ev)
+                                               ts (or (:reviewed-at-ms ev) (:updated-at-ms ev))]
+                                           (and (contains? #{:lemma/study-card-reviewed :lemma/known-lemma-updated} t)
+                                                (integer? ts)
+                                                (logic/same-local-day? ts now zone))))
+                                       (:events plan)))
+            caught-up-ev (when has-today-migrated?
+                           (logic/maybe-caught-up-event
+                            user-id
+                            {:profiles profiles
+                             :active-profiles-by-slug active-profiles-by-slug
+                             :schedules-by-key (merge schedules-by-key (:imported-schedules plan))
+                             :known-slugs (into known-slugs (:imported-known-slugs plan))
+                             :settings effective-settings
+                             :pacing pacing}
+                            now
+                            nil))
+            plan' (if caught-up-ev
+                    (update plan :events conj caught-up-ev)
+                    plan)]
+        (logic/study-preview-migration-transition user-id plan')))))
 
 (defn invoke
   "Dispatch a lemma command directly through Grain's command processor."
@@ -327,8 +397,13 @@
 
 (defn set-known-lemma!
   "Mark or restore a Polish Lemma as a Known Lemma for the signed-in account."
-  [ctx slug known]
-  (invoke ctx :lemma/set-known-lemma {:slug slug :known known}))
+  ([ctx slug known]
+   (invoke ctx :lemma/set-known-lemma {:slug slug :known known}))
+  ([ctx slug known opts]
+   (invoke ctx :lemma/set-known-lemma
+           (cond-> {:slug slug :known known}
+             (:source opts) (assoc :source (:source opts))
+             (:direction opts) (assoc :direction (:direction opts))))))
 
 (defn set-personal-note!
   "Create, edit, or clear a private per-Lemma Personal Note for the signed-in account."

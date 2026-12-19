@@ -164,14 +164,19 @@
                 (.waitForFunction page "() => !document.querySelector('#known-lemmas-modal dialog:modal')")
                 (is (= "nie" (.textContent (.locator page "#study-card-headword")))))
 
-              (testing "FSRS-6 settings modal updates per-account retention and max interval"
+              (testing "Learner settings modal updates per-account retention and max interval inside collapsed Advanced section"
                 (.click (.locator page "#open-settings-btn"))
                 (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                (is (= "Learner settings" (.textContent (.locator page "#open-settings-btn"))))
+                (is (false? (.evaluate page "() => Boolean(document.querySelector('#settings-advanced-details')?.open)")))
+                (.click (.locator page "#settings-advanced-details summary"))
+                (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.open === true")
                 (.click (.getByRole (.locator page "#fsrs-settings-modal") AriaRole/BUTTON
                                     (.setName (com.microsoft.playwright.Locator$GetByRoleOptions.) "Relaxed (85%)")))
                 (.fill (.locator page "#settings-max-interval") "180")
                 (.click (.locator page "#save-settings-btn"))
-                (.waitForFunction page "() => document.querySelector('#open-settings-btn')?.textContent === 'FSRS-6 (85%)'"))
+                (.waitForFunction page "() => document.getElementById('fsrs-settings-modal')?.isOpen === false")
+                (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.dataset.advancedCustomized === 'true'"))
 
               (testing "autoplay preference toggle on Study Card persists across Lemma Reference"
                 (.click (.locator page "#study-card [data-lemma-autoplay-toggle]"))
@@ -796,7 +801,9 @@
                     (.click (.locator page "#lemma-return-link"))
                     (.waitFor (.locator page "#study-card"))
                     (.waitForFunction page "() => !!window.__lemmaStudyStream")
-                    (is (= 0 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+                    (is (= 4 (.count (.locator page "#study-stream-history [data-study-history-card]"))))
+                    (is (= 1 (.count (.locator page "#study-stream-history [data-caught-up-archived='true']"))))
+                    (is (= 1 (.count (.locator page "#study-stream-history [data-stream-section='extra-new']"))))
                     (is (empty? @errors)))))
 
               (testing "signed-out Study Preview shares Study Stream parity and honors prefers-reduced-motion fade fallback"
@@ -1554,6 +1561,8 @@
 
                     (.click (.locator page "#open-settings-btn"))
                     (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                    (.click (.locator page "#settings-advanced-details summary"))
+                    (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.open === true")
                     (.fill (.locator page "#settings-max-interval") "240")
                     (.click (.locator page "#fsrs-settings-modal .study-field-label button[data-glossary-term='desired-retention']"))
                     (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === true")
@@ -1562,6 +1571,196 @@
                     (.waitForFunction page "() => document.getElementById('learner-glossary-modal')?.isOpen === false && document.getElementById('fsrs-settings-modal')?.isOpen === true")
                     (is (= "240" (.inputValue (.locator page "#settings-max-interval"))))
                     (is (empty? @errors)))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest calendar-day-study-stream-milestones-and-learner-settings-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "lemma-calendar-stream-" (make-array FileAttribute 0)))
+        mail (LinkedBlockingQueue.)
+        settings (config/load-env
+                  {:env "dev"
+                   :nrepl-port nil
+                   :webserver/http-host "127.0.0.1"
+                   :webserver/http-port 0
+                   :event-store-conn/type :sqlite
+                   :event-store-conn/database-file (str (io/file dir "events.sqlite"))
+                   :email/sender (recording-sender mail)})]
+    (try
+      (let [system (app/start settings)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            origin (str "http://127.0.0.1:" (.getLocalPort (first (.getConnectors jetty))))]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "calendar@example.org"))))
+          (is (nil? (:cognitect.anomalies/category (users/provision! ctx "preview-cal@example.org"))))
+
+          (with-open [playwright (Playwright/create)
+                      browser (.launch (.chromium playwright))]
+
+            (testing "signed-in Learner gets calendar-day Study Stream across reload and second device, persistent caught-up milestones with section titles, daily pacing guidance, and Learner settings with collapsed Advanced FSRS-6 section"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (http-post-form origin "/auth/magic-link" "email-address=calendar%40example.org")
+                  (let [message (.poll mail 30 TimeUnit/SECONDS)
+                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                    (.navigate page (str origin verify-path))
+                    (.waitFor (.locator page "a[href='/study']"))
+                    (.click (.locator page "a[href='/study']"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!window.__lemmaStudyStream && !!customElements.get('sb-details')"))
+
+                  (is (= "Learner settings" (.textContent (.locator page "#open-settings-btn"))))
+                  (is (= 0 (.count (.locator page "#study-stream-history [data-caught-up-milestone]"))))
+
+                  (.click (.locator page "#open-settings-btn"))
+                  (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                  (is (= "Learner settings" (.getAttribute (.locator page "#fsrs-settings-modal") "heading")))
+                  (is (.isVisible (.locator page "#settings-daily-new-limit")))
+                  (is (.isVisible (.locator page "#settings-timezone")))
+                  (is (.isVisible (.locator page "#settings-recall-direction")))
+                  (is (false? (.evaluate page "() => Boolean(document.querySelector('#settings-advanced-details')?.open)")))
+                  (is (= 0 (.count (.locator page "#settings-advanced-customized-badge"))))
+
+                  (.click (.locator page "#settings-advanced-details summary"))
+                  (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.open === true")
+                  (is (str/includes? (.textContent (.locator page "#settings-advanced-warning")) "FSRS-6"))
+                  (.fill (.locator page "#settings-retention") "0.5")
+                  (.click (.locator page "#settings-advanced-details summary"))
+                  (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.open === false")
+                  (.click (.locator page "#save-settings-btn"))
+                  (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.open === true && !document.querySelector('#settings-advanced-error')?.hidden")
+                  (is (true? (.evaluate page "() => document.getElementById('fsrs-settings-modal')?.isOpen === true")))
+
+                  (.fill (.locator page "#settings-retention") "0.9")
+                  (.fill (.locator page "#settings-weights") (str/join ", " (repeat 21 "-1")))
+                  (.click (.locator page "#save-settings-btn"))
+                  (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.open === true && !document.querySelector('#settings-advanced-error')?.hidden")
+                  (is (true? (.evaluate page "() => document.getElementById('fsrs-settings-modal')?.isOpen === true")))
+
+                  (.fill (.locator page "#settings-weights") "")
+                  (.fill (.locator page "#settings-daily-new-limit") "2")
+                  (.fill (.locator page "#settings-retention") "0.85")
+                  (.click (.locator page "#save-settings-btn"))
+                  (.waitForFunction page "() => document.getElementById('fsrs-settings-modal')?.isOpen === false")
+                  (.waitForFunction page "() => document.querySelector('#settings-advanced-details')?.dataset.advancedCustomized === 'true'")
+
+                  (.click (.locator page "#open-settings-btn"))
+                  (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                  (is (false? (.evaluate page "() => Boolean(document.querySelector('#settings-advanced-details')?.open)")))
+                  (is (= 1 (.count (.locator page "#settings-advanced-customized-badge"))))
+                  (is (= "Customized" (.textContent (.locator page "#settings-advanced-customized-badge"))))
+                  (.click (.locator page "#fsrs-settings-modal button[data-sb-close='cancel']"))
+                  (.waitForFunction page "() => document.getElementById('fsrs-settings-modal')?.isOpen === false")
+
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#rate-good"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w'")
+                  (.click (.locator page "#mark-known-btn"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie'")
+
+                  (.click (.locator page "a[data-nav-link='reference']"))
+                  (.waitFor (.locator page "#lemma-results"))
+                  (.click (.locator page "li[data-lemma-slug='okno'] button[data-toggle-known-lemma='okno']"))
+                  (.waitForFunction page "() => document.querySelector('li[data-lemma-slug=\"okno\"] [data-lemma-study-status]')?.textContent === 'Already known'")
+                  (.click (.locator page "a[data-nav-link='study']"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!window.__lemmaStudyStream && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+
+                  (is (= ["być" "w"]
+                         (vec (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-study-history-card]')).map(el => el.dataset.lemmaSlug)"))))
+                  (.waitForFunction page "() => window.scrollY > 100 && document.querySelector('#study-jump-popover')?.hidden === true")
+
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#rate-good"))
+                  (.waitForFunction page "() => document.querySelector('#study-empty')?.dataset.caughtUp === 'true'")
+                  (is (str/includes? (.textContent (.locator page "#study-caught-up-guidance")) "daily new-card limit"))
+                  (.click (.locator page "#study-caught-up-settings-btn"))
+                  (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                  (is (false? (.evaluate page "() => Boolean(document.querySelector('#settings-advanced-details')?.open)")))
+                  (.click (.locator page "#fsrs-settings-modal button[data-sb-close='cancel']"))
+                  (.waitForFunction page "() => document.getElementById('fsrs-settings-modal')?.isOpen === false")
+
+                  (.click (.locator page "#study-extra-new-btn"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => document.querySelectorAll('#study-stream-history [data-caught-up-archived=\"true\"]').length === 1")
+                  (is (= 1 (.count (.locator page "#study-stream-history [data-stream-section='extra-new']"))))
+                  (is (str/includes? (.textContent (.locator page "#study-stream-history [data-stream-section-header='extra-new']")) "Extra new cards"))
+                  (is (true? (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-caught-up-archived=\"true\"] button')).every(b => b.disabled)")))
+
+                  (.reload page)
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!window.__lemmaStudyStream && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 3")
+                  (is (= 1 (.count (.locator page "#study-stream-history [data-caught-up-archived='true']"))))
+                  (is (= 1 (.count (.locator page "#study-stream-history [data-stream-section='extra-new']"))))
+                  (.waitForFunction page "() => window.scrollY > 100 && document.querySelector('#study-jump-popover')?.hidden === true")
+
+                  (with-open [device2-ctx (.newContext browser)
+                              device2-page (.newPage device2-ctx)]
+                    (.setDefaultTimeout device2-page 15000)
+                    (.addInitScript device2-ctx stub-audio-js)
+                    (.addCookies device2-ctx (.cookies context))
+                    (.navigate device2-page (str origin "/study"))
+                    (.waitFor (.locator device2-page "#study-card"))
+                    (.waitForFunction device2-page "() => document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 3")
+                    (is (= 1 (.count (.locator device2-page "#study-stream-history [data-caught-up-archived='true']"))))
+                    (is (= 1 (.count (.locator device2-page "#study-stream-history [data-stream-section='extra-new']"))))
+                    (.waitForFunction device2-page "() => window.scrollY > 100"))
+                  (is (empty? @errors)))))
+
+            (testing "signed-out Study Preview persists calendar-day Study Stream across reload, shows Learner settings sign-in prompt, and migrates today's reviews into signed-in Study Stream"
+              (with-open [context (.newContext browser)
+                          page (.newPage context)]
+                (let [errors (atom [])]
+                  (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                  (.setDefaultTimeout page 15000)
+                  (.addInitScript context stub-audio-js)
+
+                  (.navigate page (str origin "/study"))
+                  (.waitFor (.locator page "#study-preview-notice"))
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => !!window.__lemmaStudyPreview && !!window.__lemmaStudyStream && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+
+                  (is (= "Learner settings" (.textContent (.locator page "#open-settings-btn"))))
+                  (.click (.locator page "#open-settings-btn"))
+                  (.waitFor (.locator page "#preview-settings-modal dialog:modal"))
+                  (is (= "Learner settings" (.getAttribute (.locator page "#preview-settings-modal") "heading")))
+                  (is (.isVisible (.locator page "#preview-settings-sign-in-link")))
+                  (.click (.locator page "#preview-settings-modal button[data-sb-close='close']"))
+                  (.waitForFunction page "() => document.getElementById('preview-settings-modal')?.isOpen === false")
+
+                  (.click (.locator page "#reveal-answer-btn"))
+                  (.waitFor (.locator page "#study-card-back"))
+                  (.click (.locator page "#rate-good"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+                  (.click (.locator page "#mark-known-btn"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+
+                  (.reload page)
+                  (.waitFor (.locator page "#study-card"))
+                  (.waitForFunction page "() => document.querySelector('#study-card-headword')?.textContent === 'nie' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+                  (.waitForFunction page "() => window.scrollY > 100 && document.querySelector('#study-jump-popover')?.hidden === true")
+
+                  (http-post-form origin "/auth/magic-link" "email-address=preview-cal%40example.org")
+                  (let [msg (.poll mail 30 TimeUnit/SECONDS)
+                        verify-path (re-find #"/auth/verify\?jwt=\S+" (:text msg))]
+                    (.navigate page (str origin verify-path))
+                    (.waitFor (.locator page "a[href='/study']"))
+                    (.click (.locator page "a[href='/study']"))
+                    (.waitFor (.locator page "#study-migration-summary"))
+                    (.waitForFunction page "() => document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+                    (is (= ["być" "w"]
+                           (vec (.evaluate page "() => Array.from(document.querySelectorAll('#study-stream-history [data-study-history-card]')).map(el => el.dataset.lemmaSlug)")))))
+                  (is (empty? @errors))))))
           (finally (app/stop system))))
       (finally
         (doseq [file (reverse (file-seq dir))]

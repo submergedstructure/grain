@@ -271,11 +271,17 @@
    [:rating :lemma/study-rating]
    [:direction {:optional true} :lemma/study-direction]])
 
+(def known-lemma-source
+  "UI or command origin for marking or restoring a Known Lemma."
+  [:enum :study :reference :profile :known-lemmas-modal])
+
 (def set-known-lemma-command
   "Input schema for marking or restoring a Known Lemma for the signed-in account."
   [:map
    [:slug :lemma/slug]
-   [:known :boolean]])
+   [:known :boolean]
+   [:source {:optional true} :lemma/known-lemma-source]
+   [:direction {:optional true} :lemma/study-direction]])
 
 (def set-personal-note-command
   "Input schema for creating, editing, or clearing a private Personal Note for a Lemma."
@@ -320,11 +326,25 @@
    [:rating :lemma/study-rating]
    [:reviewed-at-ms :int]])
 
+(def preview-known-event
+  "One locally recorded Study-view Already know action from a signed-out Study preview."
+  [:map
+   [:slug :lemma/slug]
+   [:direction :lemma/study-direction]
+   [:at-ms :int]])
+
+(def preview-extra-new-request
+  "One locally recorded Study extra new cards request from a signed-out Study preview."
+  [:map
+   [:at-ms :int]
+   [:batch-size [:int {:min 1 :max 100}]]])
+
 (def migrate-study-preview-command
   "Input schema for conservatively migrating signed-out Study preview activity into the signed-in account."
   [:map
    [:reviews {:optional true} [:vector {:max 200} :lemma/preview-review]]
    [:known-slugs {:optional true} [:vector {:max 200} :lemma/slug]]
+   [:known-events {:optional true} [:vector {:max 200} :lemma/preview-known-event]]
    [:recall-direction {:optional true} :lemma/recall-direction-mode]
    [:recall-direction-chosen {:optional true} :boolean]
    [:expand-card-back-details {:optional true} :boolean]
@@ -344,6 +364,8 @@
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]
    [:preview-reviews {:optional true} [:vector {:max 200} :lemma/preview-review]]
    [:preview-known-slugs {:optional true} [:vector {:max 200} :lemma/slug]]
+   [:preview-known-events {:optional true} [:vector {:max 200} :lemma/preview-known-event]]
+   [:preview-extra-new-requests {:optional true} [:vector {:max 50} :lemma/preview-extra-new-request]]
    [:preview-recall-direction {:optional true} :lemma/recall-direction-mode]
    [:preview-expand-card-back-details {:optional true} :boolean]
    [:preview-extra-new {:optional true} [:int {:min 0 :max 200}]]
@@ -376,6 +398,8 @@
    [:user-id :uuid]
    [:slug :lemma/slug]
    [:known :boolean]
+   [:source {:optional true} :lemma/known-lemma-source]
+   [:direction {:optional true} :lemma/study-direction]
    [:updated-at-ms :int]])
 
 (def personal-note-updated-event
@@ -415,6 +439,23 @@
    [:started-at-ms :int]
    [:until-ms :int]
    [:batch-size [:int {:min 1 :max 100}]]])
+
+(def study-caught-up-reached-event
+  "Stored event payload when a learner reaches an 'All caught up for today' milestone."
+  [:map
+   [:user-id :uuid]
+   [:local-day :lemma/local-day]
+   [:reached-at-ms :int]
+   [:effective-daily-new-limit [:int {:min 0}]]
+   [:new-introduced-today [:int {:min 0}]]
+   [:buried-count [:int {:min 0}]]
+   [:next-due-ms [:maybe :int]]
+   [:can-study-extra-new :boolean]
+   [:review-ahead-available [:int {:min 0}]]
+   [:extra-new-batch-size [:int {:min 1}]]
+   [:review-ahead-batch-size [:int {:min 1}]]
+   [:review-ahead-window-hours [:int {:min 1}]]
+   [:summary :lemma/non-empty-string]])
 
 (def study-schedule-state
   "Projected per-account FSRS-6 scheduling state for one directional Study Card."
@@ -481,6 +522,41 @@
    [:request-revision [:maybe :uuid]]
    [:revision :uuid]])
 
+(def study-stream-entry-kind
+  "Chronological entry kind stored inside a learner's UTC-day Study Stream bucket."
+  [:enum :review :known :caught-up :extra-new :review-ahead])
+
+(def study-stream-entry
+  "One chronological Study Stream event entry stored per account and UTC day."
+  [:map
+   [:id :uuid]
+   [:kind :lemma/study-stream-entry-kind]
+   [:at-ms :int]
+   [:slug {:optional true} :lemma/slug]
+   [:direction {:optional true} :lemma/study-direction]
+   [:rating {:optional true} :lemma/study-rating]
+   [:review-ahead {:optional true} :boolean]
+   [:batch-size {:optional true} [:int {:min 1}]]
+   [:window-hours {:optional true} [:int {:min 1}]]
+   [:effective-daily-new-limit {:optional true} [:int {:min 0}]]
+   [:new-introduced-today {:optional true} [:int {:min 0}]]
+   [:buried-count {:optional true} [:int {:min 0}]]
+   [:next-due-ms {:optional true} [:maybe :int]]
+   [:can-study-extra-new {:optional true} :boolean]
+   [:review-ahead-available {:optional true} [:int {:min 0}]]
+   [:extra-new-batch-size {:optional true} [:int {:min 1}]]
+   [:review-ahead-batch-size {:optional true} [:int {:min 1}]]
+   [:review-ahead-window-hours {:optional true} [:int {:min 1}]]
+   [:summary {:optional true} :lemma/non-empty-string]])
+
+(def study-stream-state
+  "Projected chronological Study Stream entries for one account and UTC day."
+  [:map
+   [:user-id :uuid]
+   [:utc-day :lemma/local-day]
+   [:entries [:vector :lemma/study-stream-entry]]
+   [:revision :uuid]])
+
 (defschemas schemas
   {:lemma/non-empty-string non-empty-string
    :lemma/slug slug
@@ -518,6 +594,9 @@
    :lemma/study-rating study-rating
    :lemma/fsrs-state fsrs-state
    :lemma/fsrs-weights fsrs-weights
+   :lemma/known-lemma-source known-lemma-source
+   :lemma/study-stream-entry-kind study-stream-entry-kind
+   :lemma/study-stream-entry study-stream-entry
    :lemma/review-study-card review-study-card-command
    :lemma/set-known-lemma set-known-lemma-command
    :lemma/set-personal-note set-personal-note-command
@@ -526,6 +605,8 @@
    :lemma/request-extra-new-cards request-extra-new-cards-command
    :lemma/request-review-ahead request-review-ahead-command
    :lemma/preview-review preview-review
+   :lemma/preview-known-event preview-known-event
+   :lemma/preview-extra-new-request preview-extra-new-request
    :lemma/migrate-study-preview migrate-study-preview-command
    :lemma/study-queue study-queue-query
    :lemma/study-page study-page-query})

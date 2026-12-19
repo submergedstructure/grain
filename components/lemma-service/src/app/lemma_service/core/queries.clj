@@ -116,8 +116,8 @@
 
 (defquery :lemma study-queue
   {:authorized? logic/authenticated?
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
-  "Return the signed-in account's prioritized FSRS-6 Study Queue, daily pacing, progress breakdown, rolling forecast, Known Lemmas, Personal Notes, and settings."
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing :lemma/study-stream}}
+  "Return the signed-in account's prioritized FSRS-6 Study Queue, calendar-day Study Stream, daily pacing, progress breakdown, rolling forecast, Known Lemmas, Personal Notes, and settings."
   [ctx]
   (if-not (logic/authenticated? ctx)
     {:cognitect.anomalies/category :cognitect.anomalies/forbidden
@@ -128,8 +128,8 @@
   {:authorized? (constantly true)
    :datastar/path "/study"
    :datastar/title "Polish Lemma Study"
-   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1 :lemma/study-pacing 1}
-   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing}}
+   :grain/read-models {:lemma/profiles 1 :lemma/study-schedules 1 :lemma/known-lemmas 1 :lemma/personal-notes 1 :lemma/study-settings 1 :lemma/study-pacing 1 :lemma/study-stream 1}
+   :grain.event-model/reads #{:lemma/profiles :lemma/study-schedules :lemma/known-lemmas :lemma/personal-notes :lemma/study-settings :lemma/study-pacing :lemma/study-stream}}
   "Render the live Datastar Polish Lemma FSRS-6 Study page for signed-in learners or interactive local preview when signed out."
   [{:keys [query query-registry] :as ctx}]
   (let [opts (cond-> {} query-registry (assoc :query-registry query-registry))]

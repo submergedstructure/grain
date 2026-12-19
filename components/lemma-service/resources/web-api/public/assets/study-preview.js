@@ -1,6 +1,7 @@
 const PREVIEW_STORAGE_KEY = "lemma.study.preview.v1";
 const PREVIEW_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_REVIEWS = 200;
+const MAX_EXTRA_REQUESTS = 50;
 const VALID_DIRECTIONS = new Set(["pl-to-en", "en-to-pl"]);
 const VALID_RECALL_MODES = new Set(["pl-to-en", "en-to-pl", "both"]);
 const VALID_RATINGS = new Set(["again", "hard", "good", "easy"]);
@@ -21,9 +22,11 @@ if (!window.__lemmaStudyPreviewInitialized) {
     expandCardBackDetails: false,
     expandCardBackDetailsChosen: false,
     knownSlugs: [],
+    knownEvents: [],
     reviews: [],
     extraNewDay: null,
     extraNewAllowance: 0,
+    extraNewRequests: [],
   });
 
   const getTimezone = () => {
@@ -34,14 +37,14 @@ if (!window.__lemmaStudyPreviewInitialized) {
     }
   };
 
-  const todayLocalKey = () => {
+  const localDayKeyFor = (ms) => {
     try {
       const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: getTimezone(),
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-      }).formatToParts(new Date());
+      }).formatToParts(new Date(ms));
       const y = parts.find((p) => p.type === "year")?.value;
       const m = parts.find((p) => p.type === "month")?.value;
       const d = parts.find((p) => p.type === "day")?.value;
@@ -49,8 +52,10 @@ if (!window.__lemmaStudyPreviewInitialized) {
     } catch {
       // Fallback to UTC date below.
     }
-    return new Date().toISOString().slice(0, 10);
+    return new Date(ms).toISOString().slice(0, 10);
   };
+
+  const todayLocalKey = () => localDayKeyFor(Date.now());
 
   const sanitizeState = (raw) => {
     if (!raw || typeof raw !== "object") return defaultState();
@@ -76,6 +81,26 @@ if (!window.__lemmaStudyPreviewInitialized) {
           ),
         ).slice(0, MAX_REVIEWS)
       : [];
+    const knownEvents = Array.isArray(raw.knownEvents)
+      ? raw.knownEvents
+          .filter(
+            (k) =>
+              k &&
+              typeof k === "object" &&
+              typeof k.slug === "string" &&
+              k.slug.length > 0 &&
+              k.slug.length <= 120 &&
+              VALID_DIRECTIONS.has(k.direction) &&
+              typeof k["at-ms"] === "number" &&
+              Number.isFinite(k["at-ms"]),
+          )
+          .slice(-MAX_REVIEWS)
+          .map((k) => ({
+            slug: k.slug,
+            direction: k.direction,
+            "at-ms": Math.trunc(k["at-ms"]),
+          }))
+      : [];
     const reviews = Array.isArray(raw.reviews)
       ? raw.reviews
           .filter(
@@ -99,17 +124,39 @@ if (!window.__lemmaStudyPreviewInitialized) {
           }))
       : [];
     const today = todayLocalKey();
+    const extraNewRequests = Array.isArray(raw.extraNewRequests)
+      ? raw.extraNewRequests
+          .filter(
+            (x) =>
+              x &&
+              typeof x === "object" &&
+              typeof x["at-ms"] === "number" &&
+              Number.isFinite(x["at-ms"]) &&
+              localDayKeyFor(x["at-ms"]) === today &&
+              typeof x["batch-size"] === "number" &&
+              Number.isFinite(x["batch-size"]) &&
+              x["batch-size"] >= 1,
+          )
+          .slice(-MAX_EXTRA_REQUESTS)
+          .map((x) => ({
+            "at-ms": Math.trunc(x["at-ms"]),
+            "batch-size": Math.min(100, Math.trunc(x["batch-size"])),
+          }))
+      : [];
+    const reqSum = extraNewRequests.reduce((acc, x) => acc + x["batch-size"], 0);
     const extraNewDay =
-      typeof raw.extraNewDay === "string" && raw.extraNewDay === today
-        ? raw.extraNewDay
+      (typeof raw.extraNewDay === "string" && raw.extraNewDay === today) ||
+      extraNewRequests.length > 0
+        ? today
         : null;
-    const extraNewAllowance =
+    const rawAllowance =
       extraNewDay &&
       typeof raw.extraNewAllowance === "number" &&
       Number.isFinite(raw.extraNewAllowance) &&
       raw.extraNewAllowance > 0
         ? Math.min(MAX_REVIEWS, Math.trunc(raw.extraNewAllowance))
         : 0;
+    const extraNewAllowance = Math.min(MAX_REVIEWS, Math.max(rawAllowance, reqSum));
     return {
       version: 1,
       updatedAtMs,
@@ -118,9 +165,11 @@ if (!window.__lemmaStudyPreviewInitialized) {
       expandCardBackDetails,
       expandCardBackDetailsChosen,
       knownSlugs,
+      knownEvents,
       reviews,
       extraNewDay,
       extraNewAllowance,
+      extraNewRequests,
     };
   };
 
@@ -162,7 +211,10 @@ if (!window.__lemmaStudyPreviewInitialized) {
     state.expandCardBackDetailsChosen === true;
 
   const hasAnyActivity = (state) =>
-    hasMigratableState(state) || state.extraNewAllowance > 0;
+    hasMigratableState(state) ||
+    state.knownEvents.length > 0 ||
+    state.extraNewAllowance > 0 ||
+    state.extraNewRequests.length > 0;
 
   const writeState = (next) => {
     const clean = sanitizeState({
@@ -198,6 +250,8 @@ if (!window.__lemmaStudyPreviewInitialized) {
     hasMigratableActivity: () => hasMigratableState(readState()),
     getReviews: () => readState().reviews,
     getKnownSlugs: () => readState().knownSlugs,
+    getKnownEvents: () => readState().knownEvents,
+    getExtraNewRequests: () => readState().extraNewRequests,
     getRecallDirection: () => readState().recallDirection,
     isRecallDirectionChosen: () => Boolean(readState().recallDirectionChosen),
     getExpandCardBackDetails: () => Boolean(readState().expandCardBackDetails),
@@ -230,15 +284,28 @@ if (!window.__lemmaStudyPreviewInitialized) {
       lastRequestedSyncSignature = syncedStorageSignature;
       return saved;
     },
-    setKnown: (slug, known) => {
+    setKnown: (slug, known, direction = null) => {
       if (typeof slug !== "string" || !slug) return readState();
       const state = readState();
       const set = new Set(state.knownSlugs);
       if (known) set.add(slug);
       else set.delete(slug);
+      const nextKnownEvents =
+        known && VALID_DIRECTIONS.has(direction)
+          ? state.knownEvents
+              .concat([
+                {
+                  slug,
+                  direction,
+                  "at-ms": Date.now(),
+                },
+              ])
+              .slice(-MAX_REVIEWS)
+          : state.knownEvents;
       const saved = writeState({
         ...state,
         knownSlugs: Array.from(set),
+        knownEvents: nextKnownEvents,
       });
       syncedStorageSignature = getRawSignature();
       lastRequestedSyncSignature = syncedStorageSignature;
@@ -268,12 +335,17 @@ if (!window.__lemmaStudyPreviewInitialized) {
       return saved;
     },
     addExtraNew: (batchSize) => {
-      const amount = Math.max(1, Math.trunc(Number(batchSize) || 5));
+      const amount = Math.min(100, Math.max(1, Math.trunc(Number(batchSize) || 5)));
       const state = readState();
+      const nowMs = Date.now();
+      const nextRequests = state.extraNewRequests
+        .concat([{ "at-ms": nowMs, "batch-size": amount }])
+        .slice(-MAX_EXTRA_REQUESTS);
       const saved = writeState({
         ...state,
         extraNewDay: todayLocalKey(),
         extraNewAllowance: Math.min(MAX_REVIEWS, state.extraNewAllowance + amount),
+        extraNewRequests: nextRequests,
       });
       syncedStorageSignature = getRawSignature();
       lastRequestedSyncSignature = syncedStorageSignature;

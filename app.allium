@@ -717,12 +717,32 @@ contract LemmaSpacedRepetition {
         -- only on its first review (first_reviewed_at), so repeated same-day
         -- learning steps do not consume additional new-card quota. Once due cards
         -- and today's new-card quota are finished, the Study view presents a clear
-        -- "All caught up for today" state with an explicit "Study extra new cards"
-        -- batch action (defaulting to config.extra_new_cards_batch_size) whenever
+        -- "All caught up for today" state with calm daily-pacing guidance noting
+        -- that setting a realistic daily new-card limit and practising consistently
+        -- each day is more time-efficient than cramming, a direct shortcut opening
+        -- Learner settings (for signed-in Learners, or plain text / sign-in
+        -- invitation while signed out), an explicit "Study extra new cards" batch
+        -- action (defaulting to config.extra_new_cards_batch_size) whenever
         -- unstarted Study Cards remain, and an optional "Review ahead" batch
         -- action (up to config.review_ahead_batch_size cards due within the next
         -- config.review_ahead_window_hours hours) whenever eligible cards are due
         -- soon.
+
+    @invariant LearnerSettingsAndAdvancedFsrs
+        -- The Study settings trigger and dialog are labelled "Learner settings"
+        -- and remain signed-in-only (opening Learner settings while signed out
+        -- displays a sign-in prompt). Signed-in Learner settings place everyday
+        -- preferences (daily new-card limit, local day timezone, and recall
+        -- direction) immediately at the top, and tuck specialist FSRS-6 tuning
+        -- controls (desired retention 0.70-0.99 with presets, maximum interval in
+        -- days, and optional 21-number custom FSRS-6 weights) inside a
+        -- default-closed "Advanced" collapsible section containing a clear warning
+        -- that changing those parameters is only for people who understand how
+        -- they affect the FSRS-6 algorithm. "Advanced" always opens collapsed by
+        -- default, displays a subtle "Customized" indicator whenever any FSRS-6
+        -- parameter differs from official defaults, and expands or stays open
+        -- automatically only when saving triggers a validation error inside
+        -- "Advanced".
 
     @invariant RollingPaceForecastAndBreakdown
         -- The Study view displays a compact per-Lemma progress breakdown (New,
@@ -855,62 +875,89 @@ contract LemmaSpacedRepetition {
         -- Pronunciation Clips, opening full Lemma Profiles, switching recall
         -- direction (pl_to_en default, en_to_pl, or both), and toggling the sticky
         -- collapsible card-back extra-details section (collapsed by default, synced
-        -- across the Study Stream). Attempting to author Personal Notes or customize
-        -- advanced FSRS-6 scheduler settings while signed out displays clear
-        -- sign-in prompts; Personal Notes are never authored or migrated while
-        -- signed out. Local preview state persists per browser for up to
-        -- config.preview_storage_ttl_days days (bounded to
-        -- config.preview_max_reviews reviews); signing in on a different browser
-        -- or device leaves preview state local to the original browser until
-        -- signed in there. Signing in via magic link and opening Study in the
-        -- browser with local preview activity automatically runs a conservative
-        -- non-destructive migration, displaying a concise confirmation summary
-        -- and clearing migrated local preview state: brand-new Accounts import
-        -- preview reviews, Known Lemma marks, chosen recall direction, and chosen
-        -- card-back extra-details preference, while
+        -- across the Study Stream), with the same browser-local calendar-day Study
+        -- Stream history, persistent "All caught up for today" milestones,
+        -- continuation/return section titles, and daily-pacing guidance across
+        -- reloads. Attempting to author Personal Notes or open Learner settings
+        -- while signed out displays clear sign-in prompts; Personal Notes are
+        -- never authored or migrated while signed out. Local preview state
+        -- persists per browser for up to config.preview_storage_ttl_days days
+        -- (bounded to config.preview_max_reviews reviews); signing in on a
+        -- different browser or device leaves preview state local to the original
+        -- browser until signed in there. Signing in via magic link and opening
+        -- Study in the browser with local preview activity automatically runs a
+        -- conservative non-destructive migration, displaying a concise
+        -- confirmation summary and clearing migrated local preview state:
+        -- brand-new Accounts import preview reviews, Known Lemma marks, chosen
+        -- recall direction, and chosen card-back extra-details preference, while
         -- Returning Accounts import preview activity only for active Lemmas that
         -- are still New on the Account (no existing StudyCardSchedule in any
         -- direction and not currently marked as a KnownLemma), leaving any Lemma
         -- with existing Account schedules or Known Lemma state untouched and
-        -- preserving any previously saved Account StudySettings.
+        -- preserving any previously saved Account StudySettings. Same-day
+        -- migrated preview reviews (and Study-marked Known Lemmas) appear in
+        -- chronological order inside today's signed-in Study Stream.
 
     @invariant ScrollableStudyStream
-        -- Both signed-in Study and signed-out Study Preview present a session-scoped
-        -- downward Study Stream that starts cleanly at the active Study Card (or
-        -- "All caught up for today" summary) on each visit without persisting
-        -- scroll-back history across page reloads. Completing the active Study Card
-        -- by choosing a recall rating (again, hard, good, easy) or marking the Lemma
-        -- as Already know locks that card into the session's chronological
-        -- scroll-back trail (including repeat entries when an again card returns
-        -- later in the same visit), stops any still-playing Pronunciation Clip from
-        -- the completed card, smoothly scrolls downward to the next active Study
-        -- Card or caught-up summary, and animates its entrance using lively, varied
-        -- transitions that automatically fall back to a gentle no-motion fade when
-        -- reduced motion is preferred. Every completed card in the scroll-back trail
-        -- displays its revealed back (auto-revealing cards marked Already know from
-        -- the front), highlights the exact chosen button, disables all card-completion
-        -- buttons so past answers cannot be re-submitted, and keeps study and
-        -- reference aids active: manual Pronunciation Clip replay (without scroll-back
-        -- autoplay), linked Inflection Class overlay lookup, in-context Learner
-        -- Glossary overlay lookup, full Lemma Profile and
+        -- Both signed-in Study and signed-out Study Preview present a downward
+        -- calendar-day Study Stream spanning the Learner's current local calendar
+        -- day (in the Account's configured IANA timezone when signed in, or the
+        -- browser's local calendar day in signed-out Study Preview). Returning to
+        -- Study later the same local calendar day—across page reloads, Lemma
+        -- Profile navigation, or (when signed in) devices—preserves in
+        -- chronological order all Study Cards rated today (again, hard, good,
+        -- easy, including repeat ratings) and Lemmas marked Already know from the
+        -- Study view today (excluding Already know toggles made outside Study on
+        -- Lemma Reference or Lemma Profiles, and omitting Lemmas retired later
+        -- while preserving event history), while landing the viewport directly on
+        -- the active Study Card or latest "All caught up for today" box so today's
+        -- history sits cleanly above on scroll-up. Changing timezone mid-day
+        -- re-evaluates the current local calendar day boundary cleanly, and the
+        -- Study Stream resets cleanly at the start of the next local calendar day.
+        -- Once a Learner reaches "All caught up for today" after studying at least
+        -- one card earlier that day (or explicitly choosing a continuation action
+        -- from "All caught up"), that caught-up milestone stays anchored
+        -- chronologically in the stream. Choosing "Study extra new cards" or
+        -- "Review ahead"—or returning later the same day when newly due cards
+        -- arrive—leaves that earlier "All caught up for today" box visible above
+        -- the follow-up cards with its pacing summary and guidance intact and its
+        -- continuation buttons archived/deactivated once superseded, followed
+        -- immediately by a distinct mode-specific section title (one for extra new
+        -- cards, one for reviewing ahead, and one for newly due cards on a later
+        -- same-day return). Finishing everything again later appends a fresh
+        -- active "All caught up for today" box at the bottom. Opening Study for
+        -- the first time on a day with due cards never displays a phantom earlier
+        -- caught-up box. Completing the active Study Card by choosing a recall
+        -- rating or marking the Lemma as Already know locks that card into today's
+        -- chronological scroll-back trail, stops any still-playing Pronunciation
+        -- Clip from the completed card, smoothly scrolls downward to the next
+        -- active Study Card or caught-up summary, and animates its entrance using
+        -- lively, varied transitions that automatically fall back to a gentle
+        -- no-motion fade when reduced motion is preferred. Every completed card in
+        -- the scroll-back trail displays its revealed back (auto-revealing cards
+        -- marked Already know from the front), shows the direction in which it was
+        -- studied, highlights the exact chosen button, disables all
+        -- card-completion buttons so past answers cannot be re-submitted, and
+        -- keeps study and reference aids active: manual Pronunciation Clip replay
+        -- (without scroll-back autoplay), linked Inflection Class overlay lookup,
+        -- in-context Learner Glossary overlay lookup, full Lemma Profile and
         -- related Lemma Profile links, toggling the collapsible card-back
         -- extra-details section (synchronizing expanded/collapsed state across all
         -- revealed cards in the current stream while preserving focus and scroll
-        -- position), and for signed-in Learners viewing or editing
-        -- Personal Notes (synchronizing changes across matching Lemma entries in the
-        -- current stream). Whenever the active Study Card or "All caught up for today" summary scrolls out of view, a
-        -- bottom-of-screen popover appears with a concise, non-spoiling action label
-        -- that smoothly scrolls back and hands off focus on click. Reaching "All
-        -- caught up for today" pops the caught-up summary into view below completed
-        -- cards, and clicking "Study extra new cards" or "Review ahead" seamlessly
-        -- appends newly unlocked cards below. Mid-session changes (switching recall
-        -- direction, updating study settings, or restoring a Known Lemma) preserve
-        -- completed cards above and update only the active unanswered card or
-        -- caught-up summary at the bottom. Top-level navigation, recall direction,
-        -- Known Lemmas, settings triggers, and the persistent signed-out notice (when
-        -- signed out) remain reachable during long sessions without scrolling back to
-        -- the top, while the detailed progress breakdown and milestone forecast sit
-        -- above the stream and scroll away naturally during active review.
+        -- position), and for signed-in Learners viewing or editing Personal Notes
+        -- (synchronizing changes across matching Lemma entries in the current
+        -- stream). Whenever the active Study Card or active "All caught up for
+        -- today" summary scrolls out of view, a bottom-of-screen popover appears
+        -- with a concise, non-spoiling action label that smoothly scrolls back and
+        -- hands off focus on click. Mid-day changes (switching recall direction,
+        -- updating Learner settings, or restoring a Known Lemma) preserve earlier
+        -- completed cards above with each card's direction intact and update only
+        -- the active unanswered card or caught-up summary at the bottom. Top-level
+        -- navigation, recall direction, Known Lemmas, Learner settings triggers,
+        -- and the persistent signed-out notice (when signed out) remain reachable
+        -- during long sessions without scrolling back to the top, while the
+        -- detailed progress breakdown and milestone forecast sit above the stream
+        -- and scroll away naturally during active review.
 }
 
 rule ReviewStudyCard {
@@ -1166,22 +1213,27 @@ surface LearnerLemmaStudy {
         -- Example Sentences on both card fronts (bolded Polish on PL -> EN,
         -- uniformly blanked Polish with full English translations on EN -> PL),
         -- bolded Example Sentences on revealed backs, and sticky collapsible
-        -- card-back extra details within a continuous downward Study Stream with
-        -- varied entrance transitions (and reduced-motion fade fallback),
-        -- chronological locked scroll-back history with active reference and
-        -- Personal Note aids, a non-spoiling bottom jump-to-current popover,
-        -- reachable top-level controls, same-day sibling burying in both mode,
-        -- configurable daily new-card limits resetting on their local calendar
-        -- day, an "All caught up for today" completion state with explicit
-        -- extra-new and review-ahead batches, an above-stream progress breakdown
-        -- and rolling-pace milestone forecast, Known Lemma controls, private
-        -- PersonalNotes on revealed card backs, Pronunciation Clips, and direct
-        -- Lemma Profile links. Signed-out Learners get the same scrollable Study
-        -- Stream in an interactive local Study preview with a persistent
-        -- reachable sign-in notice, local persistence for card-back extra-details
-        -- preference, sign-in prompts for Personal Notes and advanced FSRS-6
+        -- card-back extra details within a continuous downward calendar-day Study
+        -- Stream persisting across reloads, Lemma Profile navigation, and devices
+        -- (landing directly on the active end of the stream) with varied entrance
+        -- transitions (and reduced-motion fade fallback), chronological locked
+        -- scroll-back history with active reference and Personal Note aids,
+        -- persistent archived "All caught up for today" milestones with distinct
+        -- continuation and later-return section titles and calm daily-pacing
+        -- guidance linked to Learner settings (tucking specialist FSRS-6 controls
+        -- behind a default-closed Advanced section), a non-spoiling bottom
+        -- jump-to-current popover, reachable top-level controls, same-day sibling
+        -- burying in both mode, configurable daily new-card limits resetting on
+        -- their local calendar day, explicit extra-new and review-ahead batches,
+        -- an above-stream progress breakdown and rolling-pace milestone forecast,
+        -- Known Lemma controls, private PersonalNotes on revealed card backs,
+        -- Pronunciation Clips, and direct Lemma Profile links. Signed-out Learners
+        -- get the same calendar-day scrollable Study Stream and persistent
+        -- caught-up milestones in an interactive local Study preview with a
+        -- persistent reachable sign-in notice, local persistence for card-back
+        -- extra-details preference, sign-in prompts for Personal Notes and Learner
         -- settings, and conservative non-destructive migration into their Account
-        -- upon magic-link sign-in.
+        -- (including today's signed-in Study Stream) upon magic-link sign-in.
 }
 
 -- Repository conventions

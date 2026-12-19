@@ -375,6 +375,31 @@
    ".study-history-card button[data-chosen-action=true][data-completion-action=easy]:disabled { border-color: #1d4f8c; background: #eef4fb; color: #163d6b; }"
    ".study-history-card button[data-chosen-action=true][data-completion-action=known]:disabled { border-color: #2b4c7e; background: #e8eef5; color: #1f3b64; }"
    ".study-chosen-mark { margin-right: 0.25rem; }"
+   ".study-caught-up-archived { background: #f8f7f3; border-color: #d8d4ca; opacity: 0.94; }"
+   ".study-caught-up-archived .study-ahead-actions button:disabled { opacity: 0.55; cursor: default; pointer-events: none; }"
+   ".study-milestone-badge { margin-bottom: 0.5rem; display: inline-flex; }"
+   ".study-caught-up-guidance { margin: 0.75rem auto 0; max-width: 38rem; font-size: 0.9rem; color: var(--muted); line-height: 1.5; }"
+   ".lemma-link-btn { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--accent); "
+   "text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }"
+   ".lemma-link-btn:hover { color: #7f1b1e; }"
+   ".lemma-link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 0.2rem; }"
+   ".study-stream-section-divider { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.2rem; "
+   "padding: 0.65rem 1rem; border-radius: 0.65rem; background: #f3f1ea; border: 1px solid var(--border); }"
+   ".study-stream-section-title { font-size: 0.92rem; font-weight: 700; color: var(--ink); letter-spacing: 0.01em; }"
+   ".study-stream-section-subtitle { font-size: 0.84rem; color: var(--muted); }"
+   "sb-details.study-settings-advanced { "
+   "--sb-surface-card: #faf9f6; --sb-surface-hover: #f3f1ea; --sb-border: #e4e1d8; "
+   "--sb-text-1: #1d1f23; --sb-text-2: #5a606c; --sb-text-muted: #5a606c; "
+   "--sb-brand-light: #9b2226; --sb-radius: 0.55rem; --sb-notch: 0; }"
+   "sb-details.study-settings-advanced::part(summary) { font-size: 0.92rem; padding: 0.7rem 0.9rem; }"
+   "sb-details.study-settings-advanced::part(content) { padding: 0.85rem 0.95rem; background: #ffffff; color: #1d1f23; }"
+   ".settings-advanced-summary { display: inline-flex; align-items: center; gap: 0.5rem; }"
+   ".study-advanced-body { display: flex; flex-direction: column; gap: 0.85rem; }"
+   ".study-advanced-warning { margin: 0; padding: 0.65rem 0.8rem; border-radius: 0.45rem; "
+   "background: #fff8eb; border: 1px solid #e6b85c; color: #1d1f23; font-size: 0.86rem; line-height: 1.45; }"
+   ".study-settings-error { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.45rem; "
+   "background: #fef3f2; border: 1px solid #f0b4b0; color: #8c1d18; font-size: 0.86rem; font-weight: 500; }"
+   ".study-settings-error[hidden] { display: none; }"
    ".study-stream-enter { will-change: transform, opacity; }"
    ".study-enter-rise-pop { animation: study-enter-rise-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
    ".study-enter-tilt-left { animation: study-enter-tilt-left 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }"
@@ -1818,7 +1843,7 @@
          :data-toggle-known-lemma slug
          :data-known-action (if known? "restore" "mark-known")
          :on/click {:effect (ui/dispatch :lemma/set-known-lemma
-                                         {:slug slug :known (not known?)})}}
+                                         {:slug slug :known (not known?) :source :profile})}}
         (if known? "Restore to study queue" "Already know")]])))
 
 (defn- profile-personal-note-section [slug personal-note editing-note note-draft]
@@ -2014,7 +2039,7 @@
          :data-toggle-known-lemma slug
          :data-known-action (if known? "restore" "mark-known")
          :on/click {:effect (ui/dispatch :lemma/set-known-lemma
-                                         {:slug slug :known (not known?)})}}
+                                         {:slug slug :known (not known?) :source :reference})}}
         (if known? "Restore" "Already know")]])]
    [:p.lemma-summary summary]
    (when (seq top-forms)
@@ -2237,6 +2262,8 @@
   (ui/refresh :lemma/study-page
               {:preview-reviews (ui/js "window.__lemmaStudyPreview?.getReviews() || []")
                :preview-known-slugs (ui/js "window.__lemmaStudyPreview?.getKnownSlugs() || []")
+               :preview-known-events (ui/js "window.__lemmaStudyPreview?.getKnownEvents?.() || []")
+               :preview-extra-new-requests (ui/js "window.__lemmaStudyPreview?.getExtraNewRequests?.() || []")
                :preview-recall-direction (ui/js "window.__lemmaStudyPreview?.getRecallDirection() || 'pl-to-en'")
                :preview-expand-card-back-details (ui/js "Boolean(window.__lemmaStudyPreview?.getExpandCardBackDetails?.())")
                :preview-extra-new (ui/js "window.__lemmaStudyPreview?.getExtraNew() || 0")
@@ -2306,21 +2333,26 @@
        {:data-out-of-catalogue-connection target-lemma}
        chip-label])))
 
-(defn- recognition-prompt-body [{:keys [senses]}]
-  (when (seq senses)
-    [:div#study-card-recognition-examples.study-recognition-examples
-     {:data-recognition-examples "true"}
-     [:ol.study-prompt-sense-list
-      (for [{:keys [number pos register examples]} senses]
-        [:li {:data-sense-number (str number)}
-         [:div.study-example-sense-meta
-          (pos-pill pos)
-          (when (seq register)
-            (register-pill register {:class "lemma-pill-muted"}))]
-         [:ul.study-example-list
-          (for [{:keys [segments]} examples]
-            [:li.study-example-item
-             [:span.lemma-pattern-pl (render-bolded-segments segments)]])]])]]))
+(defn- recognition-prompt-body
+  ([prompt] (recognition-prompt-body prompt false))
+  ([{:keys [senses]} history?]
+   (when (seq senses)
+     [(if history?
+        :div.study-recognition-examples
+        :div#study-card-recognition-examples.study-recognition-examples)
+      (cond-> {:data-recognition-examples "true"}
+        history? (assoc :data-history-recognition-examples "true"))
+      [:ol.study-prompt-sense-list
+       (for [{:keys [number pos register examples]} senses]
+         [:li {:data-sense-number (str number)}
+          [:div.study-example-sense-meta
+           (pos-pill pos)
+           (when (seq register)
+             (register-pill register {:class "lemma-pill-muted"}))]
+          [:ul.study-example-list
+           (for [{:keys [segments]} examples]
+             [:li.study-example-item
+              [:span.lemma-pattern-pl (render-bolded-segments segments)]])]])]])))
 
 (defn- production-prompt-senses [senses start-num]
   [:ol.study-prompt-sense-list
@@ -2342,15 +2374,22 @@
             " — "
             [:span.study-example-en english]])])])])
 
-(defn- production-prompt-body [{:keys [sense-groups]}]
-  [:div#study-card-production-prompt.study-production-prompt
-   (if (= 1 (count sense-groups))
-     (production-prompt-senses (:senses (first sense-groups)) (:start (first sense-groups)))
-     (for [{:keys [pos start senses]} sense-groups]
-       [:div.lemma-pos-group
-        [:h3.lemma-pos-heading
-         (glossary-term (get logic/pos->glossary-slug pos) (pos-label pos))]
-        (production-prompt-senses senses start)]))])
+(defn- production-prompt-body
+  ([prompt] (production-prompt-body prompt false))
+  ([{:keys [sense-groups]} history?]
+   [(if history?
+      :div.study-production-prompt
+      :div#study-card-production-prompt.study-production-prompt)
+    (if history?
+      {:data-history-production-prompt "true"}
+      {})
+    (if (= 1 (count sense-groups))
+      (production-prompt-senses (:senses (first sense-groups)) (:start (first sense-groups)))
+      (for [{:keys [pos start senses]} sense-groups]
+        [:div.lemma-pos-group
+         [:h3.lemma-pos-heading
+          (glossary-term (get logic/pos->glossary-slug pos) (pos-label pos))]
+         (production-prompt-senses senses start)]))]))
 
 (defn- personal-note-section [slug personal-note editing-note note-draft]
   (let [has-note? (boolean (seq personal-note))
@@ -2422,16 +2461,271 @@
          :on/click {:effect (ui/set-signal editing-note false)}}
         "Cancel"]]]]))
 
-(defn- preview-personal-note-section []
-  [:section#study-personal-note-section.study-personal-note-box
-   {:aria-label "Private personal note"}
-   [:h3.study-back-heading (glossary-term "personal-note" "Personal note")]
-   [:p#preview-personal-note-prompt.lemma-cue
-    "Personal notes are private to your account and aren't authored or saved in preview. Sign in to attach private mnemonics to Study Cards and Lemma Profiles."]
-   [:div.study-note-actions
-    [:a#preview-personal-note-sign-in-link.lemma-btn.lemma-btn-sm
-     {:href "/auth/sign-in"}
-     "Sign in to add personal notes"]]])
+(defn- preview-personal-note-section
+  ([] (preview-personal-note-section false))
+  ([history?]
+   [(if history?
+      :section.study-personal-note-box
+      :section#study-personal-note-section.study-personal-note-box)
+    {:aria-label "Private personal note"}
+    [:h3.study-back-heading (glossary-term "personal-note" "Personal note")]
+    [(if history? :p.lemma-cue :p#preview-personal-note-prompt.lemma-cue)
+     "Personal notes are private to your account and aren't authored or saved in preview. Sign in to attach private mnemonics to Study Cards and Lemma Profiles."]
+    [:div.study-note-actions
+     [(if history? :a.lemma-btn.lemma-btn-sm :a#preview-personal-note-sign-in-link.lemma-btn.lemma-btn-sm)
+      {:href "/auth/sign-in"}
+      "Sign in to add personal notes"]]]))
+
+(def ^:private completed-action-labels
+  {:again "Again"
+   :hard "Hard"
+   :good "Good"
+   :easy "Easy"
+   :known "Already know"})
+
+(defn- caught-up-pacing-guidance [preview? archived?]
+  (let [base-copy "Setting a realistic daily new-card limit and practising consistently each day is usually more time-efficient than cramming extra batches. "]
+    (cond
+      archived?
+      [:p.study-caught-up-guidance
+       {:data-caught-up-guidance "true"}
+       (str base-copy
+            (if preview?
+              "Sign in to customize your daily limit in Learner settings."
+              "You can adjust your daily limit anytime in Learner settings."))]
+
+      preview?
+      [:p#study-caught-up-guidance.study-caught-up-guidance
+       {:data-caught-up-guidance "true"}
+       base-copy
+       [:a#study-caught-up-guidance-sign-in.lemma-connection-link
+        {:href "/auth/sign-in"}
+        "Sign in to customize your daily limit."]]
+
+      :else
+      [:p#study-caught-up-guidance.study-caught-up-guidance
+       {:data-caught-up-guidance "true"}
+       base-copy
+       [:button#study-caught-up-settings-btn.lemma-link-btn
+        {:type "button"
+         :data-open-learner-settings "true"
+         :on/click {:effect (ui/action "(window.__lemmaStudyStream ? window.__lemmaStudyStream.openLearnerSettings() : document.getElementById('fsrs-settings-modal')?.show())")}}
+        "Adjust in Learner settings"]])))
+
+(defn- history-personal-note-section [slug personal-note]
+  (let [current-text (or personal-note "")
+        has-note? (boolean (seq current-text))]
+    [:section.study-personal-note-box
+     {:aria-label "Private personal note"
+      :data-study-note-box "true"
+      :data-note-slug slug
+      :data-note-value current-text
+      :data-history-note-editing "false"}
+     [:h3.study-back-heading (glossary-term "personal-note" "Personal note")]
+     [:div {:data-history-note-display "true"}
+      (if has-note?
+        (list
+         [:p.study-personal-note-text {:data-history-note-text "true"} current-text]
+         [:div.study-note-actions
+          [:button.lemma-btn.lemma-btn-sm
+           {:type "button" :data-history-note-action "edit"}
+           "Edit note"]
+          [:button.lemma-btn.lemma-btn-sm
+           {:type "button" :data-history-note-action "clear"}
+           "Clear note"]])
+        (list
+         [:p.lemma-cue "Add a private mnemonic or reminder for this lemma."]
+         [:div.study-note-actions
+          [:button.lemma-btn.lemma-btn-sm
+           {:type "button" :data-history-note-action "edit"}
+           "Add personal note"]]))]]))
+
+(defn- completed-stream-card-item
+  [{:keys [history-index slug direction action profile personal-note
+           recognition-prompt production-prompt review-ahead?]}
+   expand-extra-details?
+   preview?]
+  (let [production? (= :en-to-pl direction)
+        resolved-recognition (when-not production?
+                               (or recognition-prompt (logic/recognition-prompt profile)))
+        core-sense-count (count (:senses profile))
+        focus-prompt (logic/study-card-focus-prompt direction core-sense-count)
+        sense-groups (logic/group-senses-by-pos (:senses profile))
+        g-rows (study-grammar-rows (:grammar profile) (:connections profile) slug)
+        connections (:connections profile)
+        has-extra-details? (boolean (or (seq g-rows) (seq (:pitfall profile)) (seq connections)))
+        action-name (name action)]
+    [:li.study-stream-item
+     {:id (str "study-history-item-" history-index)
+      :data-history-item (str history-index)
+      :data-stream-item-kind "completed-card"}
+     [:section.study-card.study-history-card
+      {:data-study-history-card "true"
+       :data-history-index (str history-index)
+       :data-completed-action action-name
+       :data-lemma-slug slug
+       :data-study-direction (name direction)
+       :data-review-ahead (str (boolean review-ahead?))}
+      [:div.study-card-header-row
+       [:div.study-card-meta
+        (glossary-term "frequency-rank" (str "Rank #" (:rank profile))
+                       {:class "lemma-rank" :data-history-rank "true"})
+        (glossary-pill "study-card" (get study-direction-labels direction (name direction))
+                       {:data-history-direction "true"})
+        (when review-ahead?
+          (glossary-pill "review-ahead" "Review ahead"
+                         {:class "study-review-ahead-pill"}))
+        (when production?
+          (list
+           (for [pos (:pos-list production-prompt)]
+             (pos-pill pos {:class "study-prompt-pos" :data-prompt-pos (name pos)}))
+           (when-let [aspect (:verb-aspect production-prompt)]
+             (glossary-pill (get logic/aspect->glossary-slug aspect)
+                            (get short-aspect-labels aspect (name aspect))
+                            {:class "study-aspect-pill"}))))
+        [:span {:class (str "lemma-pill study-completed-badge study-completed-badge-" action-name)
+                :data-completed-badge action-name}
+         (str "Completed · " (get completed-action-labels action action-name))]]]
+      [:p.study-focus-prompt
+       {:data-history-focus-prompt "true"
+        :data-core-sense-count (str core-sense-count)}
+       (glossary-prose focus-prompt)]
+      (if production?
+        (production-prompt-body production-prompt true)
+        (list
+         [:div.lemma-headword-row
+          [:h2.study-card-headword {:data-history-headword "true"} (:lemma profile)]
+          [:div.lemma-audio-controls
+           (play-clip-button profile)]]
+         (lemma-morphology-strip profile {:surface-role :study-front})
+         (recognition-prompt-body resolved-recognition true)))
+      [:div.study-card-back {:data-history-card-back "true"}
+       (when production?
+         [:div.study-answer-reveal
+          [:div.lemma-headword-row
+           [:h2.study-card-headword {:data-history-headword "true"} (:lemma profile)]
+           [:div.lemma-audio-controls
+            (play-clip-button profile)]]
+          (lemma-morphology-strip profile {:surface-role :study-back})])
+       [:div.study-back-block
+        [:h3.study-back-heading "Everyday " (glossary-term "core-sense" "core senses")]
+        (sense-groups-content sense-groups)]
+       (when has-extra-details?
+         [:div.study-extra-details-section {:data-history-extra-details-section "true"}
+          [:sb-details.study-extra-details
+           (cond-> {:name "study-extra-details"
+                    :summary (if expand-extra-details?
+                               "Hide extra details"
+                               "Show more about this lemma")
+                    :data-study-extra-details "true"
+                    :data-history-extra-details "true"
+                    :data-summary-closed "Show more about this lemma"
+                    :data-summary-open "Hide extra details"}
+             expand-extra-details? (assoc :open true))
+           [:div.study-extra-details-body
+            (when (seq g-rows)
+              [:div.study-back-block {:data-history-grammar "true"}
+               [:h3.study-back-heading "Key grammar cues"]
+               [:dl.lemma-dl
+                (mapcat (fn [[label value]] [[:dt label] [:dd value]]) g-rows)]])
+            (when (seq (:pitfall profile))
+              [:aside.lemma-pitfall {:data-history-pitfall "true"}
+               [:h2 "Watch out (English-speaker note)"]
+               [:p (glossary-prose (:pitfall profile))]])
+            (when (seq connections)
+              [:div.study-back-block {:data-history-connections "true"}
+               [:h3.study-back-heading "Related " (glossary-term "lemma" "lemmas")]
+               [:div.study-lookup-row
+                (for [conn connections]
+                  (study-connection-chip conn slug))]])]]])
+       (if preview?
+         (preview-personal-note-section true)
+         (history-personal-note-section slug personal-note))
+       [:div.study-lookup-strip
+        [:div.study-lookup-row
+         [:a.lemma-btn.lemma-btn-sm
+          {:href (profile-href slug "/study")
+           :data-history-open-profile "true"}
+          "Full Lemma Profile →"]]]
+       [:div.study-rating-panel
+        [:div.study-rating-grid
+         (for [[rating label _key-hint btn-class] study-rating-specs
+               :let [chosen? (= rating action)]]
+           [:button
+            (cond-> {:class btn-class
+                     :type "button"
+                     :disabled true
+                     :aria-disabled "true"
+                     :aria-pressed (if chosen? "true" "false")
+                     :data-completion-action (name rating)}
+              chosen? (assoc :data-chosen-action "true"))
+            [:span
+             (when chosen? [:span.study-chosen-mark {:aria-hidden "true"} "✓"])
+             label]])]
+        [:div.study-back-footer
+         [:button.lemma-btn.lemma-btn-sm
+          (cond-> {:type "button"
+                   :disabled true
+                   :aria-disabled "true"
+                   :aria-pressed (if (= :known action) "true" "false")
+                   :data-completion-action "known"}
+            (= :known action) (assoc :data-chosen-action "true"))
+          (when (= :known action) [:span.study-chosen-mark {:aria-hidden "true"} "✓"])
+          "Already know (exclude from queue)"]]]]]]))
+
+(defn- caught-up-milestone-item
+  [{:keys [id summary next-due-ms can-study-extra-new review-ahead-available
+           extra-new-batch-size review-ahead-batch-size review-ahead-window-hours]}
+   preview?]
+  (let [extra-batch (long (or extra-new-batch-size logic/extra-new-cards-batch-size))
+        ahead-avail (long (or review-ahead-available 0))
+        ahead-batch (long (or review-ahead-batch-size logic/review-ahead-batch-size))
+        ahead-hours (long (or review-ahead-window-hours logic/review-ahead-window-hours))]
+    [:li.study-stream-item.study-stream-milestone-item
+     {:data-stream-item-kind "caught-up-milestone"
+      :data-caught-up-milestone-id id}
+     [:section.lemma-empty.study-caught-up-archived
+      {:data-caught-up-milestone "true"
+       :data-caught-up-archived "true"
+       :aria-label "Earlier all caught up milestone"}
+      [:span.lemma-pill.lemma-pill-muted.study-milestone-badge "Earlier milestone"]
+      [:h2 "All caught up for today"]
+      [:p.study-caught-up-summary summary]
+      (when next-due-ms
+        [:p.study-caught-up-next-due
+         (str "Next scheduled review or daily reset at " (format-instant next-due-ms))])
+      (caught-up-pacing-guidance preview? true)
+      (when (or can-study-extra-new (and (not preview?) (pos? ahead-avail)))
+        [:div.study-ahead-actions
+         (when can-study-extra-new
+           [:button.lemma-btn
+            {:type "button"
+             :disabled true
+             :aria-disabled "true"
+             :data-archived-action "extra-new"}
+            (str "Study extra new cards (+" extra-batch ")")])
+         (when (and (not preview?) (pos? ahead-avail))
+           [:button.lemma-btn
+            {:type "button"
+             :disabled true
+             :aria-disabled "true"
+             :data-archived-action "review-ahead"}
+            (str "Review ahead ("
+                 (min ahead-batch ahead-avail)
+                 " due in next " ahead-hours "h)")])])]]))
+
+(defn- stream-section-header-item
+  [{:keys [section-kind title subtitle]}]
+  [:li.study-stream-item.study-stream-section-item
+   {:data-stream-item-kind "section-header"
+    :data-stream-section (name section-kind)}
+   [:div.study-stream-section-divider
+    {:role "heading"
+     :aria-level "3"
+     :data-stream-section-header (name section-kind)}
+    [:span.study-stream-section-title title]
+    (when (seq subtitle)
+      [:span.study-stream-section-subtitle subtitle])]])
 
 (defn- study-card-panel [{:keys [current-card preview-intervals counts pacing settings next-due-ms preview? preview-synced?]}
                          {:keys [revealed editing-note note-draft]}]
@@ -2456,13 +2750,14 @@
             mark-known-effect (if preview?
                                 (ui/effects
                                  (ui/action (str "window.__lemmaStudyPreview?.setKnown("
-                                                 (js-string-literal slug) ", true)"))
+                                                 (js-string-literal slug) ", true, "
+                                                 (js-string-literal (name direction)) ")"))
                                  reset-card-signals
                                  (preview-refresh-effect))
                                 (ui/effects
                                  reset-card-signals
                                  (ui/dispatch :lemma/set-known-lemma
-                                              {:slug slug :known true})))]
+                                              {:slug slug :known true :source :study :direction direction})))]
         [:section#study-card.study-card
          (cond-> {:tabindex "-1"
                   :data-study-card-active "true"
@@ -2617,28 +2912,16 @@
          [:h2 (if (pos? active-lemmas)
                 "All caught up for today"
                 "No active lemmas in the catalogue yet")]
-         [:p (cond
-               (zero? active-lemmas)
-               "Publish Polish Lemma Profiles to begin studying."
-
-               (and (zero? eff-limit) can-extra-new?)
-               "No reviews are due right now, and your daily new-card limit is set to 0 for a review-only day."
-
-               (and (pos? intro-today) can-extra-new?)
-               (str "You've finished all due reviews and today's " eff-limit
-                    " new-card allowance. Your daily new-card limit resets on your next local calendar day.")
-
-               (pos? (or (:buried counts) 0))
-               (str "No Polish Study Cards are due right now. "
-                    (:buried counts)
-                    (if (= 1 (:buried counts))
-                      " sibling direction card is buried until tomorrow so seeing the answer today does not distort recall."
-                      " sibling direction cards are buried until tomorrow so seeing the answers today does not distort recall."))
-
-               :else
-               "No Polish Study Cards are due right now.")]
+         [:p (logic/caught-up-summary-text
+              {:active-lemmas active-lemmas
+               :effective-daily-new-limit eff-limit
+               :new-introduced-today intro-today
+               :can-study-extra-new? can-extra-new?
+               :buried-count (or (:buried counts) 0)})]
          (when next-due-ms
            [:p#next-due-info (str "Next scheduled review or daily reset at " (format-instant next-due-ms))])
+         (when (pos? active-lemmas)
+           (caught-up-pacing-guidance preview? false))
          (when (pos? active-lemmas)
            [:div#study-ahead-actions.study-ahead-actions
             (when preview?
@@ -2766,50 +3049,65 @@
                                                     (js-string-literal slug) ", false)"))
                                     (preview-refresh-effect))
                                    (ui/dispatch :lemma/set-known-lemma
-                                                {:slug slug :known false}))}}
+                                                {:slug slug :known false :source :known-lemmas-modal}))}}
              "Restore"]]])]])]
    [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
 
 (defn- preview-settings-dialog []
   [:sb-modal#preview-settings-modal.study-modal
-   {:heading "FSRS-6 Study Settings"
-    :close-label "Close FSRS-6 settings"}
+   {:heading "Learner settings"
+    :close-label "Close learner settings"}
    [:div#preview-settings-prompt
     [:p.lemma-summary
-     (glossary-prose "Advanced FSRS-6 scheduler settings are saved per account and require signing in.")]
+     (glossary-prose "Learner settings are saved per account and require signing in.")]
     [:p.lemma-cue
-     (glossary-prose "Sign in to customize desired retention, maximum review interval, custom 21-weight FSRS-6 parameters, daily new-card limit, and local day timezone. You can switch recall direction right here in preview using the direction selector in the Study toolbar.")]
+     (glossary-prose "Sign in to customize your daily new-card limit, local day timezone, recall direction, and advanced FSRS-6 scheduler parameters (desired retention, maximum review interval, and custom 21-weight vectors). You can switch recall direction right here in preview using the direction selector in the Study toolbar.")]
     [:div.study-card-front-actions
      [:a#preview-settings-sign-in-link.lemma-btn.lemma-btn-primary
       {:href "/auth/sign-in"}
-      "Sign in to customize FSRS-6 settings"]]]
+      "Sign in to customize learner settings"]]]
    [:button.lemma-btn {:type "button" :slot "footer" :data-sb-close "close"} "Close"]])
 
-(defn- study-settings-dialog [{:keys [settings custom-weights?]} {:keys [revealed editing-note note-draft]}]
+(defn- study-settings-dialog [{:keys [settings custom-weights? advanced-customized?]}
+                              {:keys [revealed editing-note note-draft server-error]}]
   (let [current-direction (or (:recall-direction settings) logic/default-recall-direction)
         current-timezone (or (:timezone settings) logic/default-timezone)
         current-daily-limit (if (some? (:daily-new-limit settings))
                               (:daily-new-limit settings)
                               logic/default-daily-new-limit)
+        current-retention (str (:request-retention settings))
+        current-max-interval (str (:maximum-interval settings))
+        current-weights (if custom-weights?
+                          (str/join ", " (map str (:weights settings)))
+                          "")
+        advanced-custom? (boolean (if (some? advanced-customized?)
+                                    advanced-customized?
+                                    (logic/advanced-fsrs-customized? settings)))
         validate-weights-js
         (str "(() => { const v = el.value.trim(); if (!v) { el.setCustomValidity(''); return; } "
              "const parts = v.split(/[\\s,]+/).map(Number); "
              "el.setCustomValidity(parts.length === 21 && parts.every(Number.isFinite) ? '' : "
              "'Enter exactly 21 numbers separated by commas or spaces, or leave blank for official FSRS-6 defaults.'); })()")]
-    (ui/with-signals [retention {:init (str (:request-retention settings))}
-                      max-interval {:init (str (:maximum-interval settings))}
+    (ui/with-signals [retention {:init current-retention}
+                      max-interval {:init current-max-interval}
                       daily-new-limit {:init (str current-daily-limit)}
                       recall-direction {:init (name current-direction)}
                       timezone-text {:init current-timezone}
-                      weights-text {:init (if custom-weights?
-                                            (str/join ", " (map str (:weights settings)))
-                                            "")}]
+                      weights-text {:init current-weights}]
       [:sb-modal#fsrs-settings-modal.study-modal
-       {:heading "FSRS-6 Study Settings"
-        :close-label "Close FSRS-6 settings"}
+       {:heading "Learner settings"
+        :close-label "Close learner settings"}
        [:form#fsrs-settings-form.study-modal-form
-        {:on/submit
+        {:novalidate true
+         :data-current-daily-new-limit (str current-daily-limit)
+         :data-current-timezone current-timezone
+         :data-current-recall-direction (name current-direction)
+         :data-current-retention current-retention
+         :data-current-max-interval current-max-interval
+         :data-current-weights current-weights
+         :on/submit
          {:effect (ui/effects
+                   (ui/set-signal server-error "")
                    (ui/set-signal revealed false)
                    (ui/set-signal editing-note false)
                    (ui/set-signal note-draft "")
@@ -2819,18 +3117,16 @@
                                  :daily-new-limit (ui/num daily-new-limit)
                                  :recall-direction recall-direction
                                  :timezone (ui/js "((" timezone-text ").trim() || 'UTC')")
-                                 :weights (ui/js "((" weights-text ").trim() === '' ? null : (" weights-text ").trim().split(/[\\s,]+/).map(Number))")})
-                   (ui/action "document.getElementById('fsrs-settings-modal').close('submit')"))
+                                 :weights (ui/js "((" weights-text ").trim() === '' ? null : (" weights-text ").trim().split(/[\\s,]+/).map(Number))")}))
           :modifiers {:prevent true}}}
         [:p.study-field-help
          (glossary-prose
-          (str "Choose daily new-card pacing, recall direction, local day timezone, target retention, maximum review interval, and optional 21-weight FSRS-6 parameters for your account. "
+          (str "Set your daily pacing, local day timezone, and recall direction for your account. "
                "Current: " current-daily-limit " new/day · "
-               (get recall-direction-mode-labels current-direction (name current-direction))
-               " · " current-timezone
-               " · " (Math/round (* 100.0 (double (:request-retention settings)))) "% · max "
-               (:maximum-interval settings) " days · "
-               (if custom-weights? "custom weights active." "official FSRS-6 default weights.")))]
+               current-timezone " · "
+               (get recall-direction-mode-labels current-direction (name current-direction)) "."))]
+        [:div#settings-general-error.study-settings-error
+         {:role "alert" :hidden true :data-ignore-morph "true"}]
         [:div.study-field
          [:div.study-field-label
           (glossary-term "daily-new-limit" "Daily new-card limit")
@@ -2842,18 +3138,6 @@
            :bind/value daily-new-limit}]
          [:p.study-field-help
           (glossary-prose "Resets at midnight in your local day timezone. Due reviews are never capped.")]]
-        [:div.study-field
-         [:div.study-field-label
-          (glossary-term "study-card" "Recall direction")
-          [:label.sr-only {:for "settings-recall-direction"} "Recall direction"]]
-         [:select#settings-recall-direction
-          {:aria-label "Recall direction"
-           :bind/value recall-direction}
-          [:option {:value "pl-to-en" :selected (= :pl-to-en current-direction)} "Polish → English (Recognition)"]
-          [:option {:value "en-to-pl" :selected (= :en-to-pl current-direction)} "English → Polish (Production)"]
-          [:option {:value "both" :selected (= :both current-direction)} "Both directions (PL → EN & EN → PL)"]]
-         [:p.study-field-help
-          (glossary-prose "Switching directions never deletes FSRS-6 review history. In Both mode, reviewing one direction buries its sibling until the next local calendar day.")]]
         [:div.study-field
          [:div.study-field-label
           (glossary-term "daily-new-limit" "Local day timezone")
@@ -2873,51 +3157,79 @@
                                 (ui/js "(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')"))}}
            "Use browser timezone"]]
          [:p.study-field-help
-          (glossary-prose "Determines local calendar day boundaries for daily new-card resets and same-day sibling burying.")]]
-        [:div.study-preset-row
-         [:button.lemma-btn.lemma-btn-sm
-          {:type "button"
-           :on/click {:effect (ui/set-signal retention "0.85")}}
-          "Relaxed (85%)"]
-         [:button.lemma-btn.lemma-btn-sm
-          {:type "button"
-           :on/click {:effect (ui/set-signal retention "0.9")}}
-          "Balanced (90%)"]
-         [:button.lemma-btn.lemma-btn-sm
-          {:type "button"
-           :on/click {:effect (ui/set-signal retention "0.95")}}
-          "High (95%)"]]
+          (glossary-prose "Determines local calendar day boundaries for your Study Stream, daily new-card resets, and same-day sibling burying.")]]
         [:div.study-field
          [:div.study-field-label
-          (glossary-term "desired-retention" "Desired retention")
-          " "
-          [:label {:for "settings-retention"} "(0.70–0.99)"]]
-         [:input#settings-retention
-          {:type "number" :step "0.01" :min "0.70" :max "0.99" :required true
-           :aria-label "Desired retention"
-           :bind/value retention}]]
-        [:div.study-field
-         [:div.study-field-label
-          (glossary-term "maximum-interval" "Maximum interval")
-          " "
-          [:label {:for "settings-max-interval"} "(days)"]]
-         [:input#settings-max-interval
-          {:type "number" :step "1" :min "1" :required true
-           :aria-label "Maximum interval (days)"
-           :bind/value max-interval}]]
-        [:div.study-field
-         [:div.study-field-label
-          (glossary-term "fsrs-6" "Custom FSRS-6 weights")
-          " "
-          [:label {:for "settings-weights"} "(optional, 21 comma-separated numbers)"]]
-         [:textarea#settings-weights
-          {:rows 3
-           :aria-label "Custom FSRS-6 weights"
-           :placeholder "Leave blank to use official FSRS-6 defaults"
-           :bind/value weights-text
-           :on/input {:effect (ui/action validate-weights-js)}}]
+          (glossary-term "study-card" "Recall direction")
+          [:label.sr-only {:for "settings-recall-direction"} "Recall direction"]]
+         [:select#settings-recall-direction
+          {:aria-label "Recall direction"
+           :bind/value recall-direction}
+          [:option {:value "pl-to-en" :selected (= :pl-to-en current-direction)} "Polish → English (Recognition)"]
+          [:option {:value "en-to-pl" :selected (= :en-to-pl current-direction)} "English → Polish (Production)"]
+          [:option {:value "both" :selected (= :both current-direction)} "Both directions (PL → EN & EN → PL)"]]
          [:p.study-field-help
-          (glossary-prose "Leave blank or reset below to use the official FSRS-6 default weights.")]]
+          (glossary-prose "Switching directions never deletes FSRS-6 review history. In Both mode, reviewing one direction buries its sibling until the next local calendar day.")]]
+        [:sb-details#settings-advanced-details.study-settings-advanced
+         {:name "learner-settings-advanced"
+          :summary "Advanced"
+          :data-advanced-customized (str advanced-custom?)}
+         [:span.settings-advanced-summary {:slot "summary"}
+          "Advanced"
+          (when advanced-custom?
+            [:span#settings-advanced-customized-badge.lemma-pill.lemma-pill-muted
+             {:data-advanced-customized-badge "true"}
+             "Customized"])]
+         [:div.study-advanced-body
+          [:p#settings-advanced-warning.study-advanced-warning
+           (glossary-prose
+            "Only change these settings if you understand how they affect the FSRS-6 scheduling algorithm. The official defaults work well for almost every learner.")]
+          [:div#settings-advanced-error.study-settings-error
+           {:role "alert" :hidden true :data-ignore-morph "true"}]
+          [:div.study-preset-row
+           [:button.lemma-btn.lemma-btn-sm
+            {:type "button"
+             :on/click {:effect (ui/set-signal retention "0.85")}}
+            "Relaxed (85%)"]
+           [:button.lemma-btn.lemma-btn-sm
+            {:type "button"
+             :on/click {:effect (ui/set-signal retention "0.9")}}
+            "Balanced (90%)"]
+           [:button.lemma-btn.lemma-btn-sm
+            {:type "button"
+             :on/click {:effect (ui/set-signal retention "0.95")}}
+            "High (95%)"]]
+          [:div.study-field
+           [:div.study-field-label
+            (glossary-term "desired-retention" "Desired retention")
+            " "
+            [:label {:for "settings-retention"} "(0.70–0.99)"]]
+           [:input#settings-retention
+            {:type "number" :step "0.01" :min "0.70" :max "0.99" :required true
+             :aria-label "Desired retention"
+             :bind/value retention}]]
+          [:div.study-field
+           [:div.study-field-label
+            (glossary-term "maximum-interval" "Maximum interval")
+            " "
+            [:label {:for "settings-max-interval"} "(days)"]]
+           [:input#settings-max-interval
+            {:type "number" :step "1" :min "1" :required true
+             :aria-label "Maximum interval (days)"
+             :bind/value max-interval}]]
+          [:div.study-field
+           [:div.study-field-label
+            (glossary-term "fsrs-6" "Custom FSRS-6 weights")
+            " "
+            [:label {:for "settings-weights"} "(optional, 21 comma-separated numbers)"]]
+           [:textarea#settings-weights
+            {:rows 3
+             :aria-label "Custom FSRS-6 weights"
+             :placeholder "Leave blank to use official FSRS-6 defaults"
+             :bind/value weights-text
+             :on/input {:effect (ui/action validate-weights-js)}}]
+           [:p.study-field-help
+            (glossary-prose "Leave blank or reset below to use the official FSRS-6 default weights.")]]]]
         [:div.study-toolbar
          [:button#save-settings-btn.lemma-btn.lemma-btn-primary {:type "submit"} "Save settings"]
          [:button#reset-weights-btn.lemma-btn.lemma-btn-sm
@@ -2952,19 +3264,32 @@
                                     {:expand-card-back-details (ui/js "Boolean(window.__lemmaStudyStream?.pendingExpandCardBackDetails)")})}}
    "Save card-back details preference"])
 
-(defn- study-stream-region [data card-signals]
-  [:section#study-stream.study-stream {:aria-label "Study Stream"}
-   [:ol#study-stream-history.study-stream-history
-    {:hidden true
-     :data-ignore-morph "true"
-     :aria-label "Completed cards in this session"}]
-   [:div#study-stream-active.study-stream-active
-    (study-card-panel data card-signals)]
-   [:div#study-stream-announcer.sr-only
-    {:role "status"
-     :aria-live "polite"
-     :aria-atomic "true"
-     :data-ignore-morph "true"}]])
+(defn- study-stream-region [{:keys [study-stream settings preview?] :as data} card-signals]
+  (let [expand-extra-details? (boolean (:expand-card-back-details settings))
+        has-history? (boolean (seq study-stream))]
+    [:section#study-stream.study-stream {:aria-label "Study Stream"}
+     [:ol#study-stream-history.study-stream-history
+      (cond-> {:aria-label "Today's Study Stream history"}
+        (not has-history?) (assoc :hidden true))
+      (for [item study-stream]
+        (case (:kind item)
+          :completed-card
+          (completed-stream-card-item item expand-extra-details? preview?)
+
+          :caught-up-milestone
+          (caught-up-milestone-item item preview?)
+
+          :section-header
+          (stream-section-header-item item)
+
+          nil))]
+     [:div#study-stream-active.study-stream-active
+      (study-card-panel data card-signals)]
+     [:div#study-stream-announcer.sr-only
+      {:role "status"
+       :aria-live "polite"
+       :aria-atomic "true"
+       :data-ignore-morph "true"}]]))
 
 (defn- study-jump-popover []
   [:div#study-jump-popover.study-jump-popover
@@ -2978,17 +3303,18 @@
     [:span {:aria-hidden "true"} "↓"]]])
 
 (defn- study-preview-page
-  [{:keys [counts pacing settings known-lemmas recall-direction preview-synced?] :as data}]
+  [{:keys [counts pacing settings known-lemmas recall-direction preview-synced? study-stream] :as data}]
   (let [active-mode (or recall-direction (:recall-direction settings) logic/default-recall-direction)
         intro-today (long (or (:new-introduced-today pacing) 0))
         eff-limit (long (or (:effective-daily-new-limit pacing) (:daily-new-limit settings) logic/default-daily-new-limit))
-        extra-allowance (long (or (:extra-new-allowance pacing) 0))]
+        extra-allowance (long (or (:extra-new-allowance pacing) 0))
+        has-history? (boolean (seq study-stream))]
     (ui/with-signals [revealed {:init false}]
       [:main#app.lemma-shell
        {:data-study-mode "preview"
         :data-preview-synced (str (boolean preview-synced?))
         :data-expand-card-back-details (str (boolean (:expand-card-back-details settings)))
-        :data-preserve-attr "data-stream-has-history"}
+        :data-stream-has-history (str has-history?)}
        [:style page-css]
        (audio-loader)
        (study-shortcuts-loader)
@@ -3023,7 +3349,7 @@
           [:button#open-settings-btn.lemma-btn.lemma-btn-sm
            {:type "button"
             :on/click {:effect (ui/action "document.getElementById('preview-settings-modal').show()")}}
-           "FSRS-6 settings"]]]
+           "Learner settings"]]]
         [:aside#study-preview-notice.study-preview-notice
          {:role "status" :aria-label "Signed-out preview notice"}
          [:p.study-preview-notice-copy
@@ -3067,25 +3393,29 @@
 
 (defn study-page
   "Render the live Datastar Polish Lemma Study page for signed-in learners or interactive local preview when signed out."
-  [{:keys [authenticated? email counts pacing settings known-lemmas recall-direction] :as data}]
+  [{:keys [authenticated? email counts pacing settings known-lemmas recall-direction study-stream] :as data}]
   (if-not authenticated?
     (study-preview-page data)
     (let [active-mode (or recall-direction (:recall-direction settings) logic/default-recall-direction)
           intro-today (long (or (:new-introduced-today pacing) 0))
           eff-limit (long (or (:effective-daily-new-limit pacing) (:daily-new-limit settings) logic/default-daily-new-limit))
-          extra-allowance (long (or (:extra-new-allowance pacing) 0))]
+          extra-allowance (long (or (:extra-new-allowance pacing) 0))
+          has-history? (boolean (seq study-stream))]
       (ui/with-signals [revealed {:init false}
                         editing-note {:init false}
                         note-draft {:init ""}
                         migration-summary {:name "migrationSummary" :init "" :stable? true}
                         migration-done {:name "migrationDone" :init false :stable? true}
-                        migration-dismissed {:name "migrationDismissed" :init false :stable? true}]
+                        migration-dismissed {:name "migrationDismissed" :init false :stable? true}
+                        server-error {:name "error" :init "" :stable? true}
+                        settings-save-seq {:name "settingsSaveSeq" :init "" :stable? true}]
         (let [card-signals {:revealed revealed
                             :editing-note editing-note
-                            :note-draft note-draft}]
+                            :note-draft note-draft
+                            :server-error server-error}]
           [:main#app.lemma-shell {:data-study-mode "authenticated"
                                   :data-expand-card-back-details (str (boolean (:expand-card-back-details settings)))
-                                  :data-preserve-attr "data-stream-has-history"}
+                                  :data-stream-has-history (str has-history?)}
            [:style page-css]
            (audio-loader)
            (study-shortcuts-loader)
@@ -3107,8 +3437,9 @@
                (str "Known lemmas (" (:known counts) ")")]
               [:button#open-settings-btn.lemma-btn.lemma-btn-sm
                {:type "button"
-                :on/click {:effect (ui/action "document.getElementById('fsrs-settings-modal').show()")}}
-               (str "FSRS-6 (" (Math/round (* 100.0 (double (:request-retention settings)))) "%)")]]]]
+                :data-open-learner-settings "true"
+                :on/click {:effect (ui/action "(window.__lemmaStudyStream ? window.__lemmaStudyStream.openLearnerSettings() : document.getElementById('fsrs-settings-modal')?.show())")}}
+               "Learner settings"]]]]
            [:aside#study-migration-summary.study-migration-banner
             {:role "status"
              :aria-label "Preview migration summary"
@@ -3122,6 +3453,14 @@
             {:hidden true
              :aria-hidden "true"
              :bind/text migration-done}]
+           [:span#study-settings-save-seq
+            {:hidden true
+             :aria-hidden "true"
+             :bind/text settings-save-seq}]
+           [:span#study-settings-server-error
+            {:hidden true
+             :aria-hidden "true"
+             :bind/text server-error}]
            [:button#preview-migrate-btn
             {:type "button"
              :hidden true
@@ -3129,6 +3468,7 @@
              :on/click {:effect (ui/dispatch :lemma/migrate-study-preview
                                              {:reviews (ui/js "window.__lemmaStudyPreview?.getReviews() || []")
                                               :known-slugs (ui/js "window.__lemmaStudyPreview?.getKnownSlugs() || []")
+                                              :known-events (ui/js "window.__lemmaStudyPreview?.getKnownEvents?.() || []")
                                               :recall-direction (ui/js "window.__lemmaStudyPreview?.getRecallDirection() || 'pl-to-en'")
                                               :recall-direction-chosen (ui/js "Boolean(window.__lemmaStudyPreview?.isRecallDirectionChosen?.())")
                                               :expand-card-back-details (ui/js "Boolean(window.__lemmaStudyPreview?.getExpandCardBackDetails?.())")
