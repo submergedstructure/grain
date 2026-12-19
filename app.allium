@@ -30,6 +30,29 @@ contract GrainApplication {
         -- credentials. Production strictly requires Stytch Consumer Auth and
         -- never permits the local development provider.
 
+    @invariant EdgeCachingAndLiveStreaming
+        -- Static UI assets and active Pronunciation Clips are served publicly
+        -- with cacheable HTTP headers (long-lived immutable caching for
+        -- versioned or content-hashed UI scripts, and edge/browser caching
+        -- with ETag validation for unversioned UI scripts and active
+        -- Pronunciation Clips) without emitting session cookies so shared
+        -- edge caches can serve them safely across Learners. Live browser
+        -- update streams disable proxy buffering and transformation so
+        -- interactive card updates stay responsive behind reverse proxies and
+        -- CDNs. Dynamic HTML pages, redirects, health probes, and not-found
+        -- responses disable edge caching.
+
+    @invariant DurableBackupAndSeedReadiness
+        -- When configured to auto-seed an empty store on startup, the
+        -- application idempotently populates the live Lemma catalogue before
+        -- serving traffic without duplicating profiles across restarts.
+        -- Online backups of the persistent event store can be captured safely
+        -- while running, verified for integrity, and restored into a fresh
+        -- storage directory so restarting against the restored store preserves
+        -- committed Accounts, StudyCardSchedules, KnownLemmas, PersonalNotes,
+        -- StudySettings, and LemmaProfiles while rebuilding disposable
+        -- projection state.
+
     @invariant Stop
         -- Stopping releases the HTTP listener, scheduled work, cache and
         -- event store. A failed start releases resources already acquired.
@@ -408,9 +431,11 @@ contract LemmaLookupAndRanking {
 contract LemmaPronunciationPlayback {
     @invariant PublicClipAvailability
         -- Each active Lemma Profile with an available Pronunciation Clip exposes it
-        -- for public playback without signing in, including partial byte-range
-        -- requests for cross-device browser playback. Unknown slugs, retired Lemma
-        -- Profiles and Lemmas without a Pronunciation Clip return not-found.
+        -- for public playback without signing in, with edge- and browser-cacheable
+        -- headers, strong ETag validation, and partial byte-range requests for
+        -- cross-device browser playback while never emitting session cookies.
+        -- Unknown slugs, retired Lemma Profiles and Lemmas without a Pronunciation
+        -- Clip return non-cacheable not-found responses.
 
     @invariant ManualHeadwordPlayback
         -- Whenever an active Lemma has an available Pronunciation Clip, an icon-only

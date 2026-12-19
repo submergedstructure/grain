@@ -758,7 +758,8 @@
           (is (= 200 (:status full-resp)))
           (is (= "audio/wav" (get-in full-resp [:headers "Content-Type"])))
           (is (= "bytes" (get-in full-resp [:headers "Accept-Ranges"])))
-          (is (= "no-cache" (get-in full-resp [:headers "Cache-Control"])))
+          (is (= "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+                 (get-in full-resp [:headers "Cache-Control"])))
           (is (= (str total) (get-in full-resp [:headers "Content-Length"])))
           (is (= "RIFF" (String. full-bytes 0 4 "US-ASCII")))
           (is (= "WAVE" (String. full-bytes 8 4 "US-ASCII")))
@@ -766,6 +767,8 @@
           (is (= 200 (:status head-resp)))
           (is (= "" (:body head-resp)))
           (is (= 206 (:status range-resp)))
+          (is (= "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+                 (get-in range-resp [:headers "Cache-Control"])))
           (is (= (str "bytes 0-15/" total) (get-in range-resp [:headers "Content-Range"])))
           (is (= "16" (get-in range-resp [:headers "Content-Length"])))
           (is (= 16 (alength range-bytes)))
@@ -773,12 +776,17 @@
           (is (= 206 (:status suffix-resp)))
           (is (= 32 (alength suffix-bytes)))
           (is (= 416 (:status bad-range-resp)))
+          (is (= "no-store" (get-in bad-range-resp [:headers "Cache-Control"])))
           (is (= (str "bytes */" total) (get-in bad-range-resp [:headers "Content-Range"])))
-          (is (= 304 (:status not-mod-resp)))))
+          (is (= 304 (:status not-mod-resp)))
+          (is (= "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+                 (get-in not-mod-resp [:headers "Cache-Control"])))))
 
       (testing "missing clips, unknown slugs, unsafe paths and retired profiles return 404"
-        (is (= 404 (:status (lemmas/pronunciation-clip-response
-                             ctx {:request-method :get :path-params {:slug "żółty"} :headers {}}))))
+        (let [missing-resp (lemmas/pronunciation-clip-response
+                            ctx {:request-method :get :path-params {:slug "żółty"} :headers {}})]
+          (is (= 404 (:status missing-resp)))
+          (is (= "no-store" (get-in missing-resp [:headers "Cache-Control"]))))
         (is (= 404 (:status (lemmas/pronunciation-clip-response
                              ctx {:request-method :get :path-params {:slug "no-such-slug"} :headers {}}))))
         (is (= 404 (:status (lemmas/pronunciation-clip-response

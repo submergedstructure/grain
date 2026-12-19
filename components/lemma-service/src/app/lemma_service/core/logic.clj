@@ -207,8 +207,11 @@
     (let [tokens (map str/trim (str/split if-none-match #","))]
       (boolean (some #(or (= "*" %) (= etag %) (= (str "W/" etag) %)) tokens)))))
 
+(def ^:private audio-cache-control
+  "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400")
+
 (defn audio-clip-response
-  "Build a cross-device HTTP audio/wav response with byte-range, HEAD and ETag support."
+  "Build a cross-device HTTP audio/wav response with edge/browser caching, byte-range, HEAD and ETag support."
   [{:keys [request-method headers]} clip-bytes]
   (let [head? (= :head request-method)]
     (if-not clip-bytes
@@ -224,14 +227,14 @@
             parsed-range (parse-byte-range range-header total)
             base-headers {"Content-Type" "audio/wav"
                           "Accept-Ranges" "bytes"
-                          "Cache-Control" "no-cache"
+                          "Cache-Control" audio-cache-control
                           "ETag" etag}]
         (cond
           (:unsatisfiable parsed-range)
           {:status 416
            :headers {"Content-Range" (str "bytes */" total)
                      "Accept-Ranges" "bytes"
-                     "Cache-Control" "no-cache"
+                     "Cache-Control" "no-store"
                      "Content-Length" "0"}
            :body ""}
 
@@ -249,7 +252,7 @@
           (etag-matches? if-none-match etag)
           {:status 304
            :headers {"ETag" etag
-                     "Cache-Control" "no-cache"
+                     "Cache-Control" audio-cache-control
                      "Accept-Ranges" "bytes"}
            :body ""}
 

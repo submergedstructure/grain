@@ -8,6 +8,7 @@ Grain Starter includes an extensible WebMCP adapter. It supports opening and clo
 
 - [Run locally and try self-serve sign-in](docs/local-development.md)
 - [Configure the application and Stytch production sign-in](docs/configuration.md)
+- [Deploy to Fly.io (EU) behind Cloudflare Free](docs/deployment.md)
 - [Set up and run the tests](docs/testing.md)
 - [Curate and publish the Polish lemma catalogue](docs/lemma-catalogue-curation.md)
 

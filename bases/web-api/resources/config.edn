@@ -11,6 +11,7 @@
  :webserver/http-port 8080
  :nrepl-port nil
  :cache-map-size-mb 64
+ :catalogue/auto-seed false
  :tenant-id #uuid "00000000-0000-0000-0000-000000000000"
  :event-store-conn/type :sqlite
  :event-store-conn/database-file "storage/events.sqlite"}
