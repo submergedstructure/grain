@@ -330,12 +330,21 @@
    ".study-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; "
    "padding: 1.5rem 1.5rem 1.4rem; box-shadow: 0 1px 2px rgb(29 31 35 / 0.04); }"
    ".study-card-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }"
+   ".study-focus-prompt { margin: 0 0 0.7rem; font-size: 0.96rem; font-weight: 600; color: var(--muted); line-height: 1.4; }"
    ".study-card-headword { margin: 0; font-size: clamp(1.9rem, 4vw, 2.6rem); letter-spacing: -0.02em; color: var(--ink); }"
    ".study-card-front-actions { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-top: 1.35rem; }"
    ".study-card-back { margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid var(--border); }"
    ".study-back-block { margin-top: 1rem; }"
    ".study-back-block:first-child { margin-top: 0; }"
    ".study-back-heading { margin: 0 0 0.5rem; font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }"
+   ".study-extra-details-section { margin-top: 1rem; }"
+   "sb-details.study-extra-details { "
+   "--sb-surface-card: #faf9f6; --sb-surface-hover: #f3f1ea; --sb-border: #e4e1d8; "
+   "--sb-text-1: #1d1f23; --sb-text-2: #5a606c; --sb-text-muted: #5a606c; "
+   "--sb-brand-light: #9b2226; --sb-radius: 0.6rem; --sb-notch: 0; }"
+   "sb-details.study-extra-details::part(summary) { font-size: 0.92rem; padding: 0.72rem 0.95rem; }"
+   "sb-details.study-extra-details::part(content) { padding: 0.9rem 1rem; background: #ffffff; color: #1d1f23; }"
+   ".study-extra-details-body .study-back-block:first-child, .study-extra-details-body .lemma-pitfall:first-child { margin-top: 0; }"
    ".study-lookup-strip { margin-top: 1.15rem; padding: 0.85rem 1rem; border-radius: 0.6rem; background: #faf9f6; "
    "border: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.6rem; }"
    ".study-lookup-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }"
@@ -1768,6 +1777,7 @@
               {:preview-reviews (ui/js "window.__lemmaStudyPreview?.getReviews() || []")
                :preview-known-slugs (ui/js "window.__lemmaStudyPreview?.getKnownSlugs() || []")
                :preview-recall-direction (ui/js "window.__lemmaStudyPreview?.getRecallDirection() || 'pl-to-en'")
+               :preview-expand-card-back-details (ui/js "Boolean(window.__lemmaStudyPreview?.getExpandCardBackDetails?.())")
                :preview-extra-new (ui/js "window.__lemmaStudyPreview?.getExtraNew() || 0")
                :preview-synced true
                :timezone (ui/js "window.__lemmaStudyPreview?.getTimezone() || 'UTC'")}))
@@ -1928,9 +1938,10 @@
      {:href "/auth/sign-in"}
      "Sign in to add personal notes"]]])
 
-(defn- study-card-panel [{:keys [current-card preview-intervals counts pacing next-due-ms preview? preview-synced?]}
+(defn- study-card-panel [{:keys [current-card preview-intervals counts pacing settings next-due-ms preview? preview-synced?]}
                          {:keys [revealed editing-note note-draft]}]
-  (let [reset-card-signals (if preview?
+  (let [expand-extra-details? (boolean (:expand-card-back-details settings))
+        reset-card-signals (if preview?
                              (ui/set-signal revealed false)
                              (ui/effects
                               (ui/set-signal revealed false)
@@ -1939,9 +1950,12 @@
     (if current-card
       (let [{:keys [slug direction profile state card-key personal-note production-prompt review-ahead?]} current-card
             production? (= :en-to-pl direction)
+            core-sense-count (count (:senses profile))
+            focus-prompt (logic/study-card-focus-prompt direction core-sense-count)
             sense-groups (logic/group-senses-by-pos (:senses profile))
             g-rows (study-grammar-rows (:grammar profile) (:connections profile) slug)
             connections (:connections profile)
+            has-extra-details? (boolean (or (seq g-rows) (seq (:pitfall profile)) (seq connections)))
             mark-known-effect (if preview?
                                 (ui/effects
                                  (ui/action (str "window.__lemmaStudyPreview?.setKnown("
@@ -1983,6 +1997,9 @@
           (when production?
             [:div.lemma-audio-controls
              (autoplay-toggle)])]
+         [:p#study-card-focus-prompt.study-focus-prompt
+          {:data-core-sense-count (str core-sense-count)}
+          focus-prompt]
          (if production?
            (production-prompt-body production-prompt)
            (list
@@ -2013,15 +2030,33 @@
           [:div.study-back-block
            [:h3.study-back-heading "Everyday core senses"]
            (sense-groups-content sense-groups)]
-          (when (seq g-rows)
-            [:div#study-card-grammar.study-back-block
-             [:h3.study-back-heading "Key grammar cues"]
-             [:dl.lemma-dl
-              (mapcat (fn [[label value]] [[:dt label] [:dd value]]) g-rows)]])
-          (when (seq (:pitfall profile))
-            [:aside#study-card-pitfall.lemma-pitfall
-             [:h2 "Watch out (English-speaker note)"]
-             [:p (:pitfall profile)]])
+          (when has-extra-details?
+            [:div#study-card-extra-details-section.study-extra-details-section
+             [:sb-details#study-card-extra-details.study-extra-details
+              (cond-> {:name "study-extra-details"
+                       :summary (if expand-extra-details?
+                                  "Hide extra details"
+                                  "Show more about this lemma")
+                       :data-study-extra-details "true"
+                       :data-summary-closed "Show more about this lemma"
+                       :data-summary-open "Hide extra details"}
+                expand-extra-details? (assoc :open true))
+              [:div.study-extra-details-body
+               (when (seq g-rows)
+                 [:div#study-card-grammar.study-back-block
+                  [:h3.study-back-heading "Key grammar cues"]
+                  [:dl.lemma-dl
+                   (mapcat (fn [[label value]] [[:dt label] [:dd value]]) g-rows)]])
+               (when (seq (:pitfall profile))
+                 [:aside#study-card-pitfall.lemma-pitfall
+                  [:h2 "Watch out (English-speaker note)"]
+                  [:p (:pitfall profile)]])
+               (when (seq connections)
+                 [:div#study-card-connections.study-back-block
+                  [:h3.study-back-heading "Related lemmas"]
+                  [:div.study-lookup-row
+                   (for [conn connections]
+                     (study-connection-chip conn slug))]])]]])
           (if preview?
             (preview-personal-note-section)
             (personal-note-section slug personal-note editing-note note-draft))
@@ -2029,12 +2064,7 @@
            [:div.study-lookup-row
             [:a#study-open-profile-link.lemma-btn.lemma-btn-sm
              {:href (profile-href slug "/study")}
-             "Full Lemma Profile →"]]
-           (when (seq connections)
-             [:div#study-card-connections.study-lookup-row
-              [:span.lemma-rank "Related lemmas:"]
-              (for [conn connections]
-                (study-connection-chip conn slug))])]
+             "Full Lemma Profile →"]]]
           [:div.study-rating-panel
            [:div.study-rating-grid
             (for [[rating label key-hint btn-class] study-rating-specs
@@ -2381,6 +2411,15 @@
                                      :note (ui/js "window.__lemmaStudyStream?.pendingNoteText || ''")})}}
    "Save history personal note"])
 
+(defn- study-extra-details-bridge []
+  [:button#study-extra-details-dispatch-btn
+   {:type "button"
+    :hidden true
+    :aria-hidden "true"
+    :on/click {:effect (ui/dispatch :lemma/set-card-back-details-preference
+                                    {:expand-card-back-details (ui/js "Boolean(window.__lemmaStudyStream?.pendingExpandCardBackDetails)")})}}
+   "Save card-back details preference"])
+
 (defn- study-stream-region [data card-signals]
   [:section#study-stream.study-stream {:aria-label "Study Stream"}
    [:ol#study-stream-history.study-stream-history
@@ -2416,6 +2455,7 @@
       [:main#app.lemma-shell
        {:data-study-mode "preview"
         :data-preview-synced (str (boolean preview-synced?))
+        :data-expand-card-back-details (str (boolean (:expand-card-back-details settings)))
         :data-preserve-attr "data-stream-has-history"}
        [:style page-css]
        (audio-loader)
@@ -2507,6 +2547,7 @@
                             :editing-note editing-note
                             :note-draft note-draft}]
           [:main#app.lemma-shell {:data-study-mode "authenticated"
+                                  :data-expand-card-back-details (str (boolean (:expand-card-back-details settings)))
                                   :data-preserve-attr "data-stream-has-history"}
            [:style page-css]
            (audio-loader)
@@ -2550,9 +2591,12 @@
                                               :known-slugs (ui/js "window.__lemmaStudyPreview?.getKnownSlugs() || []")
                                               :recall-direction (ui/js "window.__lemmaStudyPreview?.getRecallDirection() || 'pl-to-en'")
                                               :recall-direction-chosen (ui/js "Boolean(window.__lemmaStudyPreview?.isRecallDirectionChosen?.())")
+                                              :expand-card-back-details (ui/js "Boolean(window.__lemmaStudyPreview?.getExpandCardBackDetails?.())")
+                                              :expand-card-back-details-chosen (ui/js "Boolean(window.__lemmaStudyPreview?.isExpandCardBackDetailsChosen?.())")
                                               :timezone (ui/js "window.__lemmaStudyPreview?.getTimezone() || 'UTC'")})}}
             "Migrate preview"]
            (study-history-note-bridge)
+           (study-extra-details-bridge)
            [:section.study-overview {:aria-label "Study session overview"}
             [:header.study-header
              [:div

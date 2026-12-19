@@ -788,6 +788,8 @@
                     (is (contains? #{"rise-pop" "tilt-left" "scale-snap" "tilt-right" "glide-up"}
                                    (.getAttribute (.locator page "#study-card") "data-stream-transition")))
 
+                    (.click (.locator page "#study-stream-history [data-history-index='1'] sb-details[data-study-extra-details] summary"))
+                    (.waitForFunction page "() => document.querySelector('#study-stream-history [data-history-index=\"1\"] sb-details[data-study-extra-details]')?.open === true")
                     (.click (.locator page "#study-stream-history [data-history-index='1'] [data-history-connections='true'] a[data-connection-link-target='mieć']"))
                     (.waitFor (.locator page "#lemma-profile[data-lemma-slug='mieć']"))
                     (is (= "/study" (.getAttribute (.locator page "#lemma-return-link") "href")))
@@ -954,6 +956,260 @@
 
                     (is (.isVisible (.locator page "#personal-note-form")))
                     (is (= "Unsaved draft note about być" (.inputValue (.locator page "#personal-note-input"))))
+                    (is (empty? @errors)))))))
+          (finally (app/stop system))))
+      (finally
+        (doseq [file (reverse (file-seq dir))]
+          (io/delete-file file))))))
+
+(deftest study-card-focus-prompts-and-collapsible-card-back-details-browser-journey
+  (let [dir (.toFile (Files/createTempDirectory "lemma-study-focus-details-" (make-array FileAttribute 0)))
+        sent (LinkedBlockingQueue.)
+        opts (config/load-env {:webserver/http-port 0
+                               :webserver/http-host "127.0.0.1"
+                               :env "dev"
+                               :nrepl-port nil
+                               :email/sender (recording-sender sent)
+                               :event-store-conn/type :sqlite
+                               :event-store-conn/database-file (str (io/file dir "events.sqlite"))})]
+    (try
+      (let [system (app/start opts)
+            ctx (::app/context system)
+            jetty (get-in system [::app/http :ai.obney.grain.webserver.core/server :io.pedestal.http/server])
+            port (.getLocalPort (first (.getConnectors jetty)))
+            origin (str "http://127.0.0.1:" port)]
+        (try
+          (lemmas/load-representative-catalogue! ctx)
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/publish-profile!
+                      ctx
+                      {:slug "kino"
+                       :lemma "kino"
+                       :rank 1
+                       :summary "Cinema or movie theater."
+                       :senses [{:pos :noun
+                                 :gloss "cinema; movie theater"
+                                 :when-to-use "Going out to watch a film."
+                                 :patterns [{:polish "Idę do kina." :english "I am going to the cinema."}]}]
+                       :extended-senses []
+                       :grammar {:inflection-classes [{:class :noun-neut-o-e}]
+                                 :inflection-note "Regular neuter -o noun."}
+                       :pitfall nil
+                       :surface-forms [{:form "kina" :frequency 50 :label "genitive sg"}]
+                       :connections []}))))
+          (let [signed-in-prov (users/provision! ctx "focus-signed-in@example.org")
+                signed-in-id (-> signed-in-prov :command-result/events first :user-id)
+                brand-new-prov (users/provision! ctx "focus-brand-new@example.org")
+                brand-new-id (-> brand-new-prov :command-result/events first :user-id)
+                returning-prov (users/provision! ctx "focus-returning@example.org")
+                returning-id (-> returning-prov :command-result/events first :user-id)]
+            (is (some? signed-in-id))
+            (is (some? brand-new-id))
+            (is (some? returning-id))
+
+            (is (nil? (:cognitect.anomalies/category
+                       (lemmas/set-card-back-details-preference!
+                        (assoc ctx :auth-claims {:user-id returning-id :email "focus-returning@example.org"})
+                        false))))
+
+            (with-open [playwright (Playwright/create)
+                        browser (.launch (.chromium playwright))]
+
+              (testing "signed-in Learner sees adaptive focus prompts, omission when no extra details, default-collapsed sync across Study Stream with scroll/focus preservation, and cross-session Account persistence"
+                (let [session-cookies (atom nil)]
+                  (with-open [context (.newContext browser)
+                              page (.newPage context)]
+                    (let [errors (atom [])]
+                      (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                      (.setDefaultTimeout page 15000)
+                      (.addInitScript context stub-audio-js)
+
+                      (http-post-form origin "/auth/magic-link" "email-address=focus-signed-in%40example.org")
+                      (let [message (.poll sent 30 TimeUnit/SECONDS)
+                            verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                        (is (some? verify-path))
+                        (.navigate page (str origin verify-path))
+                        (.waitFor (.locator page "a[href='/study']"))
+                        (reset! session-cookies (.cookies context))
+                        (.click (.locator page "a[href='/study']"))
+                        (.waitFor (.locator page "#study-card"))
+                        (.waitForFunction page "() => !!customElements.get('sb-details') && !!window.__lemmaStudyStream"))
+
+                    (is (= "być" (.textContent (.locator page "#study-card-headword"))))
+                    (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
+                           (.textContent (.locator page "#study-card-focus-prompt"))))
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (false? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+                    (is (.isVisible (.locator page "#study-personal-note-section")))
+                    (is (.isVisible (.locator page "#study-open-profile-link")))
+                    (.click (.locator page "#rate-good"))
+
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'kino' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 1")
+                    (is (= "What is the meaning of this lemma?"
+                           (.textContent (.locator page "#study-card-focus-prompt"))))
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (= 0 (.count (.locator page "#study-card-extra-details"))))
+                    (is (.isVisible (.locator page "#study-personal-note-section")))
+                    (is (.isVisible (.locator page "#study-open-profile-link")))
+                    (.click (.locator page "#rate-good"))
+
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'w' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 2")
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (false? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+                    (is (false? (.evaluate page "() => document.querySelector('#study-stream-history [data-history-index=\"1\"] sb-details[data-study-extra-details]')?.open")))
+
+                    (.scrollIntoViewIfNeeded (.locator page "#study-card-extra-details summary"))
+                    (let [top-before (.evaluate page "() => document.querySelector('#study-card-extra-details').getBoundingClientRect().top")]
+                      (.click (.locator page "#study-card-extra-details summary"))
+                      (.waitForFunction page "() => document.querySelector('#study-card-extra-details')?.open === true && document.querySelector('#study-stream-history [data-history-index=\"1\"] sb-details[data-study-extra-details]')?.open === true")
+                      (.waitForFunction page "() => document.querySelector('main#app')?.dataset.expandCardBackDetails === 'true'")
+                      (let [top-after (.evaluate page "() => document.querySelector('#study-card-extra-details').getBoundingClientRect().top")]
+                        (is (< (Math/abs (- (double top-after) (double top-before))) 15.0)
+                            "Expanding extra details must anchor scroll to the clicked card so sibling history cards above do not jump it out of view"))
+                      (is (= "study-card-extra-details" (.evaluate page "() => document.activeElement?.id")))
+                      (is (= "Hide extra details" (.getAttribute (.locator page "#study-card-extra-details") "summary")))
+                      (is (true? (:expand-card-back-details (lemmas/learner-study-settings ctx signed-in-id)))))
+
+                    (.click (.locator page "#rate-good"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'nie' && document.querySelectorAll('#study-stream-history [data-study-history-card]').length === 3")
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (true? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+
+                    (.click (.locator page "#open-settings-btn"))
+                    (.waitFor (.locator page "#fsrs-settings-modal dialog:modal"))
+                    (.selectOption (.locator page "#settings-recall-direction") "en-to-pl")
+                    (.click (.locator page "#save-settings-btn"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl' && document.querySelector('#study-card')?.dataset.lemmaSlug === 'być'")
+                    (is (= "What lemma has these meanings?"
+                           (.textContent (.locator page "#study-card-focus-prompt"))))
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (true? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+                    (is (.isVisible (.locator page "#study-card-answer")))
+
+                    (.click (.locator page "#study-stream-history [data-history-index='1'] sb-details[data-study-extra-details] summary"))
+                    (.waitForFunction page "() => document.querySelector('#study-card-extra-details')?.open === false && document.querySelector('#study-stream-history [data-history-index=\"1\"] sb-details[data-study-extra-details]')?.open === false")
+                    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.expandCardBackDetails === 'false'")
+                    (is (.isVisible (.locator page "#study-card-answer")))
+                    (is (.isVisible (.locator page "#study-card-answer [data-morphology-role='study-back']")))
+                    (is (.isVisible (.locator page "#study-personal-note-section")))
+                    (is (.isVisible (.locator page "#study-open-profile-link")))
+                    (is (false? (:expand-card-back-details (lemmas/learner-study-settings ctx signed-in-id))))
+
+                    (.click (.locator page "#rate-good"))
+                    (.waitForFunction page "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'kino' && document.querySelector('#study-card')?.dataset.studyDirection === 'en-to-pl'")
+                    (is (= "What lemma has this meaning?"
+                           (.textContent (.locator page "#study-card-focus-prompt"))))
+
+                    (is (nil? (:cognitect.anomalies/category
+                               (lemmas/set-card-back-details-preference!
+                                (assoc ctx :auth-claims {:user-id signed-in-id :email "focus-signed-in@example.org"})
+                                true))))
+                    (is (empty? @errors))))
+
+                  (with-open [other-device (.newContext browser)
+                              page2 (.newPage other-device)]
+                    (let [errors (atom [])]
+                      (.onPageError page2 (reify Consumer (accept [_ err] (swap! errors conj err))))
+                      (.setDefaultTimeout page2 15000)
+                      (.addInitScript other-device stub-audio-js)
+                      (.addCookies other-device @session-cookies)
+
+                      (.navigate page2 (str origin "/study"))
+                      (.waitFor (.locator page2 "#study-card"))
+                      (.waitForFunction page2 "() => !!customElements.get('sb-details') && !!window.__lemmaStudyStream")
+
+                      (.click (.locator page2 "#reveal-answer-btn"))
+                      (.waitFor (.locator page2 "#study-card-back"))
+                      (.click (.locator page2 "#rate-good"))
+                      (.waitForFunction page2 "() => document.querySelector('#study-card')?.dataset.lemmaSlug === 'w'")
+                      (.click (.locator page2 "#reveal-answer-btn"))
+                      (.waitFor (.locator page2 "#study-card-back"))
+                      (is (true? (.evaluate page2 "() => document.querySelector('#study-card-extra-details')?.open")))
+                      (is (empty? @errors))))))
+
+              (testing "signed-out Study Preview persists card-back preference locally across reloads and migrates into a brand-new Account"
+                (with-open [context (.newContext browser)
+                            page (.newPage context)]
+                  (let [errors (atom [])]
+                    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                    (.setDefaultTimeout page 15000)
+                    (.addInitScript context stub-audio-js)
+
+                    (.navigate page (str origin "/study"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!customElements.get('sb-details') && !!window.__lemmaStudyPreview && !!window.__lemmaStudyStream && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+
+                    (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
+                           (.textContent (.locator page "#study-card-focus-prompt"))))
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (false? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+                    (.click (.locator page "#study-card-extra-details summary"))
+                    (.waitForFunction page "() => document.querySelector('#study-card-extra-details')?.open === true")
+                    (is (true? (.evaluate page "() => window.__lemmaStudyPreview.getExpandCardBackDetails()")))
+
+                    (.reload page)
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => document.querySelector('main#app')?.dataset.previewSynced === 'true' && document.querySelector('main#app')?.dataset.expandCardBackDetails === 'true'")
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (true? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+
+                    (http-post-form origin "/auth/magic-link" "email-address=focus-brand-new%40example.org")
+                    (let [message (.poll sent 30 TimeUnit/SECONDS)
+                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                      (is (some? verify-path))
+                      (.navigate page (str origin verify-path))
+                      (.waitFor (.locator page "a[href='/study']"))
+                      (.click (.locator page "a[href='/study']"))
+                      (.waitFor (.locator page "#study-migration-summary"))
+                      (.waitForFunction page "() => document.querySelector('main#app')?.dataset.expandCardBackDetails === 'true'")
+                      (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null"))
+                    (is (str/includes? (.textContent (.locator page "#study-migration-summary-text"))
+                                       "expanded card-back details preference"))
+                    (is (true? (:expand-card-back-details (lemmas/learner-study-settings ctx brand-new-id))))
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (true? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
+                    (is (empty? @errors)))))
+
+              (testing "returning Account preserves its existing saved card-back preference during Study Preview sign-in migration"
+                (with-open [context (.newContext browser)
+                            page (.newPage context)]
+                  (let [errors (atom [])]
+                    (.onPageError page (reify Consumer (accept [_ err] (swap! errors conj err))))
+                    (.setDefaultTimeout page 15000)
+                    (.addInitScript context stub-audio-js)
+
+                    (.navigate page (str origin "/study"))
+                    (.waitFor (.locator page "#study-card"))
+                    (.waitForFunction page "() => !!customElements.get('sb-details') && !!window.__lemmaStudyPreview && !!window.__lemmaStudyStream && !document.querySelector('#study-card')?.hasAttribute('data-preview-pending')")
+
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (.click (.locator page "#study-card-extra-details summary"))
+                    (.waitForFunction page "() => document.querySelector('#study-card-extra-details')?.open === true")
+
+                    (http-post-form origin "/auth/magic-link" "email-address=focus-returning%40example.org")
+                    (let [message (.poll sent 30 TimeUnit/SECONDS)
+                          verify-path (re-find #"/auth/verify\?jwt=\S+" (:text message))]
+                      (is (some? verify-path))
+                      (.navigate page (str origin verify-path))
+                      (.waitFor (.locator page "a[href='/study']"))
+                      (.click (.locator page "a[href='/study']"))
+                      (.waitFor (.locator page "#study-migration-summary"))
+                      (.waitForFunction page "() => window.localStorage.getItem('lemma.study.preview.v1') === null"))
+                    (is (str/includes? (.textContent (.locator page "#study-migration-summary-text"))
+                                       "card-back details preference"))
+                    (is (false? (:expand-card-back-details (lemmas/learner-study-settings ctx returning-id))))
+                    (.click (.locator page "#reveal-answer-btn"))
+                    (.waitFor (.locator page "#study-card-back"))
+                    (is (false? (.evaluate page "() => document.querySelector('#study-card-extra-details')?.open")))
                     (is (empty? @errors)))))))
           (finally (app/stop system))))
       (finally

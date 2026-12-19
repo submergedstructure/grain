@@ -33,6 +33,10 @@ if (!window.__lemmaStudyStreamInitialized) {
   let observedStickyEl = null;
   let stickyResizeObserver = null;
   let transitionCleanupTimer = null;
+  let syncingExtraDetails = false;
+  let lastAppliedServerExtraDetails = null;
+  let localExtraDetailsPref = null;
+  let pendingExtraDetailsSync = null;
 
   const notesBySlug = new Map();
   const pendingNoteSync = new Map();
@@ -395,10 +399,161 @@ if (!window.__lemmaStudyStreamInitialized) {
     }
   };
 
+  const summaryLabelForExtraDetails = (detailsEl, isOpen) =>
+    isOpen
+      ? detailsEl?.dataset?.summaryOpen || "Hide extra details"
+      : detailsEl?.dataset?.summaryClosed || "Show more about this lemma";
+
+  const getEffectiveExtraDetailsOpen = (app) => {
+    if (
+      pendingExtraDetailsSync &&
+      Date.now() - pendingExtraDetailsSync.atMs <= NOTE_SYNC_TTL_MS
+    ) {
+      return pendingExtraDetailsSync.expected;
+    }
+    if (localExtraDetailsPref !== null) {
+      return localExtraDetailsPref;
+    }
+    if (
+      app &&
+      !isAuthenticatedStudy(app) &&
+      window.__lemmaStudyPreview?.isExpandCardBackDetailsChosen?.()
+    ) {
+      return Boolean(window.__lemmaStudyPreview.getExpandCardBackDetails());
+    }
+    return app?.dataset?.expandCardBackDetails === "true";
+  };
+
+  const syncAllExtraDetails = (
+    nextOpen,
+    { excludeEl = null, anchorEl = null } = {},
+  ) => {
+    const anchorTopBefore = anchorEl
+      ? anchorEl.getBoundingClientRect().top
+      : null;
+    const snapped = [];
+
+    syncingExtraDetails = true;
+    try {
+      document
+        .querySelectorAll("sb-details[data-study-extra-details]")
+        .forEach((el) => {
+          const nextSummary = summaryLabelForExtraDetails(el, nextOpen);
+          if (el.getAttribute("summary") !== nextSummary) {
+            el.setAttribute("summary", nextSummary);
+          }
+          if (el === excludeEl) return;
+
+          const currentOpen =
+            typeof el.open === "boolean"
+              ? el.open
+              : el.hasAttribute("open");
+          if (currentOpen !== nextOpen) {
+            el.style.setProperty("--sb-details-duration", "0ms");
+            snapped.push(el);
+            if ("open" in el) {
+              el.open = nextOpen;
+            }
+            const innerDetails = el.shadowRoot?.querySelector?.("details");
+            if (innerDetails && innerDetails.open !== nextOpen) {
+              innerDetails.open = nextOpen;
+            }
+            if (el.closest("#study-stream-history")) {
+              if (nextOpen) {
+                el.setAttribute("open", "");
+              } else {
+                el.removeAttribute("open");
+              }
+            }
+          }
+        });
+    } finally {
+      syncingExtraDetails = false;
+    }
+
+    if (anchorEl && anchorTopBefore !== null) {
+      const delta = anchorEl.getBoundingClientRect().top - anchorTopBefore;
+      if (Math.abs(delta) > 0.5) {
+        window.scrollBy({ top: delta, behavior: "instant" });
+      }
+    }
+
+    if (snapped.length > 0) {
+      window.requestAnimationFrame(() => {
+        for (const el of snapped) {
+          el.style.removeProperty("--sb-details-duration");
+        }
+      });
+    }
+  };
+
+  const syncServerExtraDetails = (app) => {
+    if (!app) return;
+    const serverOpen = app.dataset.expandCardBackDetails === "true";
+
+    if (pendingExtraDetailsSync) {
+      if (
+        serverOpen === pendingExtraDetailsSync.expected ||
+        Date.now() - pendingExtraDetailsSync.atMs > NOTE_SYNC_TTL_MS
+      ) {
+        pendingExtraDetailsSync = null;
+        lastAppliedServerExtraDetails = serverOpen;
+        localExtraDetailsPref = serverOpen;
+      } else {
+        syncAllExtraDetails(pendingExtraDetailsSync.expected);
+        return;
+      }
+    }
+
+    if (lastAppliedServerExtraDetails === null) {
+      const initialOpen =
+        !isAuthenticatedStudy(app) &&
+        window.__lemmaStudyPreview?.isExpandCardBackDetailsChosen?.()
+          ? Boolean(window.__lemmaStudyPreview.getExpandCardBackDetails())
+          : serverOpen;
+      lastAppliedServerExtraDetails = serverOpen;
+      localExtraDetailsPref = initialOpen;
+      if (initialOpen !== serverOpen) {
+        syncAllExtraDetails(initialOpen);
+      }
+      return;
+    }
+
+    if (serverOpen !== lastAppliedServerExtraDetails) {
+      lastAppliedServerExtraDetails = serverOpen;
+      localExtraDetailsPref = serverOpen;
+      syncAllExtraDetails(serverOpen);
+    }
+  };
+
+  const persistExtraDetailsPreference = (app, nextOpen) => {
+    if (isAuthenticatedStudy(app)) {
+      pendingExtraDetailsSync = { expected: nextOpen, atMs: Date.now() };
+      const bridge = document.getElementById("study-extra-details-dispatch-btn");
+      if (bridge) {
+        api.pendingExpandCardBackDetails = nextOpen;
+        bridge.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true }),
+        );
+      }
+      return;
+    }
+    window.__lemmaStudyPreview?.setExpandCardBackDetails?.(nextOpen);
+    lastAppliedServerExtraDetails = nextOpen;
+    if (app) {
+      app.dataset.expandCardBackDetails = nextOpen ? "true" : "false";
+    }
+  };
+
   const stripDatastarAndIds = (root) => {
     const idTagMap = {
       "study-card-headword": ["data-history-headword", "true"],
+      "study-card-focus-prompt": ["data-history-focus-prompt", "true"],
       "study-card-back": ["data-history-card-back", "true"],
+      "study-card-extra-details-section": ["data-history-extra-details-section", "true"],
+      "study-card-extra-details": ["data-history-extra-details", "true"],
+      "study-card-grammar": ["data-history-grammar", "true"],
+      "study-card-pitfall": ["data-history-pitfall", "true"],
       "study-card-connections": ["data-history-connections", "true"],
       "study-open-profile-link": ["data-history-open-profile", "true"],
       "study-card-production-prompt": ["data-history-production-prompt", "true"],
@@ -476,6 +631,20 @@ if (!window.__lemmaStudyStreamInitialized) {
     if (backEl) {
       backEl.style.display = "";
       backEl.hidden = false;
+    }
+
+    const cloneDetails = clone.querySelector("sb-details[data-study-extra-details]");
+    if (cloneDetails) {
+      const openNow = getEffectiveExtraDetailsOpen(getApp());
+      if (openNow) {
+        cloneDetails.setAttribute("open", "");
+      } else {
+        cloneDetails.removeAttribute("open");
+      }
+      cloneDetails.setAttribute(
+        "summary",
+        summaryLabelForExtraDetails(cloneDetails, openNow),
+      );
     }
 
     const metaRow = clone.querySelector(".study-card-meta");
@@ -579,6 +748,7 @@ if (!window.__lemmaStudyStreamInitialized) {
         : null;
 
     syncActiveCardNoteIntoHistory(app, activeCard);
+    syncServerExtraDetails(app);
 
     if (pendingCompleted) {
       if (Date.now() - pendingCompleted.createdAtMs > PENDING_TTL_MS) {
@@ -626,6 +796,7 @@ if (!window.__lemmaStudyStreamInitialized) {
   const api = {
     pendingNoteSlug: "",
     pendingNoteText: "",
+    pendingExpandCardBackDetails: false,
     getHistoryCount: () =>
       document.querySelectorAll("#study-stream-history [data-study-history-card]")
         .length,
@@ -719,6 +890,20 @@ if (!window.__lemmaStudyStreamInitialized) {
     }
   });
 
+  document.addEventListener("sb-toggle", (evt) => {
+    if (syncingExtraDetails) return;
+    const detailsEl = evt.target?.closest?.("sb-details[data-study-extra-details]");
+    if (!detailsEl) return;
+    const app = getApp();
+    if (!app) return;
+
+    const nextOpen = Boolean(evt.detail?.open ?? detailsEl.open);
+    localExtraDetailsPref = nextOpen;
+    detailsEl.setAttribute("summary", summaryLabelForExtraDetails(detailsEl, nextOpen));
+    syncAllExtraDetails(nextOpen, { excludeEl: detailsEl, anchorEl: detailsEl });
+    persistExtraDetailsPreference(app, nextOpen);
+  });
+
   document.addEventListener("submit", (evt) => {
     const form = evt.target?.closest?.(
       "[data-study-history-card] form[data-history-note-form]",
@@ -765,9 +950,18 @@ if (!window.__lemmaStudyStreamInitialized) {
         "data-preview-pending",
         "data-caught-up",
         "data-note-value",
+        "data-expand-card-back-details",
       ],
     });
     reconcile();
+    if (window.customElements?.whenDefined) {
+      window.customElements.whenDefined("sb-details").then(() => {
+        const app = getApp();
+        if (app && localExtraDetailsPref !== null) {
+          syncAllExtraDetails(localExtraDetailsPref);
+        }
+      });
+    }
   };
 
   if (document.readyState === "loading") {

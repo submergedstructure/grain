@@ -35,7 +35,7 @@ if (!window.__lemmaStudyShortcutsInitialized) {
     const back = card.querySelector("#study-card-back");
 
     if ((evt.code === "Space" || evt.key === "Enter") && isVisible(revealBtn)) {
-      if (evt.target?.closest?.("button, a, sb-toggle")) return;
+      if (evt.target?.closest?.("button, a, sb-toggle, sb-details")) return;
       evt.preventDefault();
       revealBtn.click();
       return;

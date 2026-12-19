@@ -279,6 +279,11 @@
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]
    [:daily-new-limit {:optional true} [:int {:min 0}]]])
 
+(def set-card-back-details-preference-command
+  "Input schema for persisting a signed-in learner's sticky inline card-back extra-details preference."
+  [:map
+   [:expand-card-back-details :boolean]])
+
 (def request-extra-new-cards-command
   "Input schema for granting an explicit same-day batch of extra new Study Cards."
   [:map
@@ -307,6 +312,8 @@
    [:known-slugs {:optional true} [:vector {:max 200} :lemma/slug]]
    [:recall-direction {:optional true} :lemma/recall-direction-mode]
    [:recall-direction-chosen {:optional true} :boolean]
+   [:expand-card-back-details {:optional true} :boolean]
+   [:expand-card-back-details-chosen {:optional true} :boolean]
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]])
 
 (def study-queue-query
@@ -323,6 +330,7 @@
    [:preview-reviews {:optional true} [:vector {:max 200} :lemma/preview-review]]
    [:preview-known-slugs {:optional true} [:vector {:max 200} :lemma/slug]]
    [:preview-recall-direction {:optional true} :lemma/recall-direction-mode]
+   [:preview-expand-card-back-details {:optional true} :boolean]
    [:preview-extra-new {:optional true} [:int {:min 0 :max 200}]]
    [:preview-synced {:optional true} :boolean]])
 
@@ -364,7 +372,7 @@
    [:updated-at-ms :int]])
 
 (def study-settings-updated-event
-  "Stored event payload when a learner updates FSRS-6 scheduler parameters, recall direction, timezone, or daily new-card limit."
+  "Stored event payload when a learner updates FSRS-6 scheduler parameters, recall direction, timezone, daily new-card limit, or card-back extra-details preference."
   [:map
    [:user-id :uuid]
    [:request-retention [:or :double :int]]
@@ -373,6 +381,7 @@
    [:recall-direction {:optional true} :lemma/recall-direction-mode]
    [:timezone {:optional true} [:maybe :lemma/timezone-id]]
    [:daily-new-limit {:optional true} [:int {:min 0}]]
+   [:expand-card-back-details {:optional true} :boolean]
    [:updated-at-ms :int]])
 
 (def extra-new-cards-requested-event
@@ -431,7 +440,7 @@
    [:revision :uuid]])
 
 (def study-settings-state
-  "Projected per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit."
+  "Projected per-account FSRS-6 scheduler parameters, recall direction, timezone, daily new-card limit, and card-back extra-details preference."
   [:map
    [:user-id :uuid]
    [:request-retention [:or :double :int]]
@@ -440,6 +449,7 @@
    [:recall-direction :lemma/recall-direction-mode]
    [:timezone :lemma/timezone-id]
    [:daily-new-limit [:int {:min 0}]]
+   [:expand-card-back-details :boolean]
    [:updated-at-ms :int]
    [:revision :uuid]])
 
@@ -494,6 +504,7 @@
    :lemma/set-known-lemma set-known-lemma-command
    :lemma/set-personal-note set-personal-note-command
    :lemma/update-study-settings update-study-settings-command
+   :lemma/set-card-back-details-preference set-card-back-details-preference-command
    :lemma/request-extra-new-cards request-extra-new-cards-command
    :lemma/request-review-ahead request-review-ahead-command
    :lemma/preview-review preview-review

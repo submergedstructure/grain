@@ -983,6 +983,23 @@
   "Default per-account daily limit for newly introduced Study Cards."
   10)
 
+(def default-expand-card-back-details
+  "Default collapsed state for secondary details below Everyday core senses on revealed Study Card backs."
+  false)
+
+(defn study-card-focus-prompt
+  "Return the adaptive top-of-card recall focus question based on StudyDirection and Core Sense count."
+  [direction core-sense-count]
+  (let [multi? (> (long (or core-sense-count 0)) 1)]
+    (case direction
+      :en-to-pl
+      (if multi?
+        "What lemma has these meanings?"
+        "What lemma has this meaning?")
+      (if multi?
+        "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
+        "What is the meaning of this lemma?"))))
+
 (def extra-new-cards-batch-size
   "Default batch size when a learner explicitly requests extra new Study Cards."
   5)
@@ -1127,14 +1144,17 @@
     default-study-settings))
 
 (defn effective-study-settings
-  "Return effective FSRS-6 parameters together with recall direction, local timezone, and daily new-card limit defaults."
+  "Return effective FSRS-6 parameters together with recall direction, local timezone, daily new-card limit, and card-back extra-details preference."
   [stored-settings]
   (assoc (effective-study-params stored-settings)
          :recall-direction (or (:recall-direction stored-settings) default-recall-direction)
          :timezone (or (:timezone stored-settings) default-timezone)
          :daily-new-limit (if (some? (:daily-new-limit stored-settings))
                             (long (:daily-new-limit stored-settings))
-                            default-daily-new-limit)))
+                            default-daily-new-limit)
+         :expand-card-back-details (if (some? (:expand-card-back-details stored-settings))
+                                     (boolean (:expand-card-back-details stored-settings))
+                                     default-expand-card-back-details)))
 
 (defn resolve-settings-weights
   "Determine the candidate 21-weight vector for an FSRS-6 settings update."
@@ -1165,6 +1185,19 @@
 
     :else
     default-daily-new-limit))
+
+(defn resolve-settings-expand-card-back-details
+  "Determine the effective card-back extra-details preference for a study settings update."
+  [command existing-settings]
+  (cond
+    (contains? command :expand-card-back-details)
+    (boolean (:expand-card-back-details command))
+
+    (some? (:expand-card-back-details existing-settings))
+    (boolean (:expand-card-back-details existing-settings))
+
+    :else
+    default-expand-card-back-details))
 
 (defn resolve-settings-timezone
   "Validate and resolve the IANA timezone identifier for a study settings update."
@@ -1321,6 +1354,9 @@
              :daily-new-limit (if (some? (:daily-new-limit event))
                                 (long (:daily-new-limit event))
                                 default-daily-new-limit)
+             :expand-card-back-details (if (some? (:expand-card-back-details event))
+                                         (boolean (:expand-card-back-details event))
+                                         default-expand-card-back-details)
              :revision (:event/id event))))
 
 (defn study-pacing-state
@@ -2072,13 +2108,14 @@
 (defn build-study-preview-queue
   "Assemble a signed-out visitor's interactive FSRS-6 Study Preview queue from local browser preview state."
   [active-profiles {:keys [preview-reviews preview-known-slugs preview-recall-direction
-                           preview-extra-new timezone preview-synced]}
+                           preview-expand-card-back-details preview-extra-new timezone preview-synced]}
    at-ms lookup-active-profile]
   (let [active-slug-set (into #{} (map :slug) active-profiles)
         valid-reviews (ordered-valid-preview-reviews active-slug-set preview-reviews at-ms)
         schedules-by-key (replay-preview-schedules active-slug-set valid-reviews default-study-settings)
         known-set (into #{} (filter active-slug-set) (or preview-known-slugs []))
         recall-dir (or preview-recall-direction default-recall-direction)
+        expand-details? (boolean preview-expand-card-back-details)
         tz-str (or (when-let [z (parse-zone-id timezone)] (.getId z))
                    default-timezone)
         zone (resolve-zone-id tz-str)
@@ -2087,7 +2124,8 @@
         settings (assoc default-study-settings
                         :recall-direction recall-dir
                         :timezone tz-str
-                        :daily-new-limit default-daily-new-limit)
+                        :daily-new-limit default-daily-new-limit
+                        :expand-card-back-details expand-details?)
         pacing (when (pos? extra-new)
                  {:local-day today-key
                   :extra-new-allowance extra-new
@@ -2119,7 +2157,8 @@
 (defn format-preview-migration-summary
   "Build a concise learner-facing summary describing what preview activity was imported versus preserved."
   [{:keys [imported-reviews imported-known-lemmas preserved-lemmas
-           recall-direction-status recall-direction]}]
+           recall-direction-status recall-direction
+           expand-card-back-details-status expand-card-back-details]}]
   (let [imported-parts
         (cond-> []
           (pos? imported-reviews)
@@ -2130,7 +2169,12 @@
 
           (= :imported recall-direction-status)
           (conj (str (get migration-direction-labels recall-direction (name recall-direction))
-                     " recall direction")))
+                     " recall direction"))
+
+          (= :imported expand-card-back-details-status)
+          (conj (if expand-card-back-details
+                  "expanded card-back details preference"
+                  "collapsed card-back details preference")))
         preserved-parts
         (cond-> []
           (pos? preserved-lemmas)
@@ -2139,7 +2183,10 @@
                      (if (= 1 preserved-lemmas) "lemma" "lemmas")))
 
           (= :preserved recall-direction-status)
-          (conj "kept your saved recall direction"))]
+          (conj "kept your saved recall direction")
+
+          (= :preserved expand-card-back-details-status)
+          (conj "kept your saved card-back details preference"))]
     (cond
       (and (seq imported-parts) (seq preserved-parts))
       (str "Imported " (join-english-list imported-parts)
@@ -2158,7 +2205,8 @@
 (defn plan-study-preview-migration
   "Compute the conservative non-destructive migration events and summary for merging preview activity into a signed-in account."
   [user-id active-profiles-by-slug existing-schedules-by-key existing-known-slugs
-   existing-settings {:keys [reviews known-slugs recall-direction recall-direction-chosen timezone]} now]
+   existing-settings {:keys [reviews known-slugs recall-direction recall-direction-chosen
+                             expand-card-back-details expand-card-back-details-chosen timezone]} now]
   (let [active-slug-set (set (keys active-profiles-by-slug))
         existing-known-set (set existing-known-slugs)
         valid-reviews (ordered-valid-preview-reviews active-slug-set reviews now)
@@ -2221,17 +2269,41 @@
 
           :else
           :unchanged)
+        preview-expand? (boolean expand-card-back-details)
+        expand-explicitly-chosen? (boolean (or expand-card-back-details-chosen
+                                               (and (some? expand-card-back-details)
+                                                    (not= preview-expand? default-expand-card-back-details))))
+        account-expand? (boolean (if (some? existing-settings)
+                                   (:expand-card-back-details existing-settings)
+                                   default-expand-card-back-details))
+        expand-details-status
+        (cond
+          (and (nil? existing-settings) expand-explicitly-chosen?)
+          :imported
+
+          (and (some? existing-settings) expand-explicitly-chosen? (not= preview-expand? account-expand?))
+          :preserved
+
+          :else
+          :unchanged)
+        import-settings? (or (= :imported recall-direction-status)
+                             (= :imported expand-details-status))
         resolved-tz (or (when-let [z (parse-zone-id timezone)] (.getId z))
                         default-timezone)
         settings-events
-        (if (= :imported recall-direction-status)
+        (if import-settings?
           [(es/->event {:type :lemma/study-settings-updated
                         :tags #{[:user user-id] (study-settings-tag user-id)}
                         :body (assoc default-study-settings
                                      :user-id user-id
-                                     :recall-direction preview-dir
+                                     :recall-direction (if (= :imported recall-direction-status)
+                                                         preview-dir
+                                                         default-recall-direction)
                                      :timezone resolved-tz
                                      :daily-new-limit default-daily-new-limit
+                                     :expand-card-back-details (if (= :imported expand-details-status)
+                                                                preview-expand?
+                                                                default-expand-card-back-details)
                                      :updated-at-ms now)})]
           [])
         all-events (vec (concat (:events review-replay) known-events settings-events))
@@ -2242,11 +2314,13 @@
                       :preserved-lemmas (count preserved-slugs)
                       :preserved-slugs preserved-slugs
                       :recall-direction-status recall-direction-status
-                      :recall-direction (if (= :imported recall-direction-status) preview-dir account-dir)}
+                      :recall-direction (if (= :imported recall-direction-status) preview-dir account-dir)
+                      :expand-card-back-details-status expand-details-status
+                      :expand-card-back-details (if (= :imported expand-details-status) preview-expand? account-expand?)}
         summary-text (format-preview-migration-summary summary-data)]
     {:events all-events
      :imported-slugs imported-slugs
-     :import-settings? (= :imported recall-direction-status)
+     :import-settings? import-settings?
      :result (assoc summary-data :summary summary-text)}))
 
 (defn study-preview-migration-transition

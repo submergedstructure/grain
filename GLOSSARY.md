@@ -22,7 +22,7 @@ _Avoid_: Token, inflection, variant
 
 **Lemma Profile**:
 The learner-facing structured explanation of a **Lemma**'s meanings, Polish
-grammar cues, everyday usage patterns, top **Surface Forms**, and related
+grammar cues, **Example Sentences**, top **Surface Forms**, and related
 **Lemmas**.
 _Avoid_: Dictionary entry, word card, lexicon record
 
@@ -41,6 +41,12 @@ A less common, formal, literary, specialized, or secondary-part-of-speech
 **Sense** of a **Lemma** hidden behind an optional learner reveal on its
 **Lemma Profile**.
 _Avoid_: Rare definition, extra note, obscure sense
+
+**Example Sentence**:
+A natural, self-contained Polish sentence paired with its full English
+translation that illustrates a **Sense** of a **Lemma** and explicitly marks
+the inflected **Lemma** occurrence(s) for bolding or blanking.
+_Avoid_: Usage pattern, sample phrase, cloze sentence
 
 **Pronunciation Clip**:
 A short spoken Polish audio recording demonstrating how a **Lemma** or

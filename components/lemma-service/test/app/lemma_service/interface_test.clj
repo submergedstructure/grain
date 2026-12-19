@@ -2058,3 +2058,233 @@
           (let [study-en-html (pr-str (:datastar/hiccup (run-query signed-in-ctx :lemma/study-page {:now-ms 1765972800000})))]
             (is (not (str/includes? study-en-html ":data-morphology-role \"study-front\"")))
             (is (str/includes? study-en-html ":data-morphology-role \"study-back\""))))))))
+
+;; --- Study Card Focus Prompts & Collapsible Card-Back Details ---
+
+(deftest study-card-focus-prompts-and-collapsible-card-back-details
+  (testing "adaptive top-of-card recall focus prompt selects exact wording by direction and Core Sense count"
+    (is (= "What is the meaning of this lemma?"
+           (lemmas/study-card-focus-prompt :pl-to-en 1)))
+    (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
+           (lemmas/study-card-focus-prompt :pl-to-en 2)))
+    (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
+           (lemmas/study-card-focus-prompt :pl-to-en 4)))
+    (is (= "What lemma has this meaning?"
+           (lemmas/study-card-focus-prompt :en-to-pl 1)))
+    (is (= "What lemma has these meanings?"
+           (lemmas/study-card-focus-prompt :en-to-pl 2))))
+
+  (with-context
+    (fn [ctx]
+      (let [t0 1766000000000
+            multi-with-extra
+            (sample-profile
+             {:slug "miec"
+              :lemma "mieć"
+              :rank 1
+              :summary "To have, own, or be supposed to do something."
+              :senses [{:pos :verb
+                        :gloss "to have; to own"
+                        :when-to-use "Everyday possession or state."
+                        :patterns [{:polish "Mam czas." :english "I have time."}]}
+                       {:pos :verb
+                        :gloss "to be supposed to"
+                        :when-to-use "Obligation or plan before an infinitive."
+                        :patterns [{:polish "Mam iść." :english "I am supposed to go."}]}]
+              :grammar {:verb-aspect :imperfective
+                        :government "Takes accusative for the object."
+                        :inflection-classes [{:class :verb-conj-3-am}]
+                        :principal-parts {:non-past-1sg "mam" :non-past-2sg "masz"}
+                        :inflection-note "Regular -am/-asz conjugation."}
+              :pitfall "Do not confuse mieć with być in age expressions."
+              :surface-forms [{:form "mam" :frequency 100 :label "1st sg present"}]
+              :connections [{:kind :confusable-contrast
+                             :display "być"
+                             :target-lemma "być"
+                             :in-catalogue true
+                             :target-slug "byc"
+                             :note "State of being vs. possession."}]})
+            single-no-extra
+            (sample-profile
+             {:slug "kino"
+              :lemma "kino"
+              :rank 2
+              :summary "Cinema or movie theater."
+              :senses [{:pos :noun
+                        :gloss "cinema; movie theater"
+                        :when-to-use "Going out to watch a film."
+                        :patterns [{:polish "Idę do kina." :english "I am going to the cinema."}]}]
+              :grammar {:inflection-classes [{:class :noun-neut-o-e}]
+                        :inflection-note "Regular neuter -o noun."}
+              :pitfall nil
+              :surface-forms [{:form "kina" :frequency 50 :label "genitive sg"}]
+              :connections []})
+            target-byc
+            (sample-profile
+             {:slug "byc"
+              :lemma "być"
+              :rank 3
+              :summary "To be."
+              :senses [{:pos :verb
+                        :gloss "to be"
+                        :when-to-use "Core copula."
+                        :patterns [{:polish "Jestem tu." :english "I am here."}]}]
+              :grammar {:verb-aspect :imperfective}
+              :surface-forms [{:form "jest" :frequency 200 :label "3rd sg present"}]
+              :connections []})
+            user-id (random-uuid)
+            signed-in (learner-ctx ctx user-id "focus-cards@example.org" t0)
+            returning-id (random-uuid)
+            returning (learner-ctx ctx returning-id "returning-focus@example.org" t0)
+            brand-new-id (random-uuid)
+            brand-new (learner-ctx ctx brand-new-id "brand-new-focus@example.org" t0)
+            find-by-id (fn [hiccup target-id]
+                         (let [id-re (re-pattern (str "#" (java.util.regex.Pattern/quote target-id) "(?:\\.|\\z)"))]
+                           (first
+                            (filter #(and (vector? %)
+                                          (keyword? (first %))
+                                          (or (re-find id-re (name (first %)))
+                                              (and (map? (second %))
+                                                   (= target-id (:id (second %))))))
+                                    (tree-seq coll? seq hiccup)))))]
+        (is (nil? (:cognitect.anomalies/category (lemmas/publish-profile! ctx multi-with-extra))))
+        (is (nil? (:cognitect.anomalies/category (lemmas/publish-profile! ctx single-no-extra))))
+        (is (nil? (:cognitect.anomalies/category (lemmas/publish-profile! ctx target-byc))))
+
+        (testing "unauthenticated set-card-back-details-preference is rejected"
+          (is (= :cognitect.anomalies/forbidden
+                 (:cognitect.anomalies/category
+                  (lemmas/set-card-back-details-preference! ctx true)))))
+
+        (testing "multi-sense PL -> EN card renders plural focus prompt and defaults collapsible extra details closed while keeping core senses, note, and full profile link outside"
+          (let [res (run-query signed-in :lemma/study-page {:now-ms t0})
+                hiccup (:datastar/hiccup res)
+                prompt-node (find-by-id hiccup "study-card-focus-prompt")
+                back-node (find-by-id hiccup "study-card-back")
+                details-node (find-by-id back-node "study-card-extra-details")
+                details-str (pr-str details-node)
+                settings-form-str (pr-str (find-by-id hiccup "fsrs-settings-form"))]
+            (is (= "What are the meanings of this lemma? Focus first on primary meaning (numbered 1)."
+                   (last prompt-node)))
+            (is (some? details-node))
+            (is (not (:open (second details-node))))
+            (is (= "Show more about this lemma" (:summary (second details-node))))
+            (is (str/includes? details-str "study-card-grammar"))
+            (is (str/includes? details-str "study-card-pitfall"))
+            (is (str/includes? details-str "study-card-connections"))
+            (is (not (str/includes? details-str "study-personal-note-section")))
+            (is (not (str/includes? details-str "study-open-profile-link")))
+            (is (some? (find-by-id back-node "study-personal-note-section")))
+            (is (some? (find-by-id back-node "study-open-profile-link")))
+            (is (not (str/includes? settings-form-str "expand-card-back-details"))
+                "Study Settings dialog must not add a duplicate toggle for card-back details")))
+
+        (testing "inline card-back preference persists on Account, survives UpdateStudySettings, and renders EN -> PL revealed header outside collapsible details"
+          (let [pref-res (lemmas/set-card-back-details-preference! signed-in true)]
+            (is (nil? (:cognitect.anomalies/category pref-res)))
+            (is (true? (:expand-card-back-details (lemmas/learner-study-settings signed-in user-id)))))
+
+          (let [upd-res (lemmas/update-study-settings! signed-in {:request-retention 0.88
+                                                                  :maximum-interval 200
+                                                                  :recall-direction :en-to-pl
+                                                                  :daily-new-limit 15})]
+            (is (nil? (:cognitect.anomalies/category upd-res)))
+            (is (true? (:expand-card-back-details (lemmas/learner-study-settings signed-in user-id)))
+                "Saving Study Settings preserves the learner's sticky card-back extra-details preference"))
+
+          (let [res (run-query signed-in :lemma/study-page {:now-ms t0})
+                hiccup (:datastar/hiccup res)
+                prompt-node (find-by-id hiccup "study-card-focus-prompt")
+                back-node (find-by-id hiccup "study-card-back")
+                answer-node (find-by-id back-node "study-card-answer")
+                details-node (find-by-id back-node "study-card-extra-details")]
+            (is (= "What lemma has these meanings?" (last prompt-node)))
+            (is (true? (:open (second details-node))))
+            (is (= "Hide extra details" (:summary (second details-node))))
+            (is (some? answer-node))
+            (is (str/includes? (pr-str answer-node) "mieć"))
+            (is (str/includes? (pr-str answer-node) "verb-conj-3-am"))
+            (is (str/includes? (pr-str answer-node) "mam, masz"))
+            (is (not (str/includes? (pr-str details-node) "study-card-answer"))))
+
+          (is (nil? (:cognitect.anomalies/category
+                     (lemmas/set-card-back-details-preference! signed-in false))))
+          (let [settings-after (lemmas/learner-study-settings signed-in user-id)]
+            (is (false? (:expand-card-back-details settings-after)))
+            (is (= :en-to-pl (:recall-direction settings-after)))
+            (is (= 15 (:daily-new-limit settings-after)))))
+
+        (testing "single-sense Lemma without lower secondary details shows singular prompt and omits collapsible extra-details section cleanly"
+          (is (nil? (:cognitect.anomalies/category (lemmas/set-known-lemma! signed-in "miec" true))))
+          (let [en-hiccup (:datastar/hiccup (run-query signed-in :lemma/study-page {:now-ms t0}))
+                en-prompt (find-by-id en-hiccup "study-card-focus-prompt")]
+            (is (= "What lemma has this meaning?" (last en-prompt)))
+            (is (nil? (find-by-id en-hiccup "study-card-extra-details-section")))
+            (is (nil? (find-by-id en-hiccup "study-card-extra-details")))
+            (is (some? (find-by-id en-hiccup "study-personal-note-section")))
+            (is (some? (find-by-id en-hiccup "study-open-profile-link"))))
+
+          (lemmas/update-study-settings! signed-in {:request-retention 0.88
+                                                    :maximum-interval 200
+                                                    :recall-direction :pl-to-en
+                                                    :daily-new-limit 15})
+          (let [pl-hiccup (:datastar/hiccup (run-query signed-in :lemma/study-page {:now-ms t0}))
+                pl-prompt (find-by-id pl-hiccup "study-card-focus-prompt")]
+            (is (= "What is the meaning of this lemma?" (last pl-prompt)))
+            (is (nil? (find-by-id pl-hiccup "study-card-extra-details-section")))
+            (is (str/includes? (pr-str pl-hiccup) "noun-neut-o-e"))))
+
+        (testing "signed-out Study Preview honors preview-expand-card-back-details and migrates conservatively for brand-new vs returning Accounts"
+          (let [default-prev (:datastar/hiccup (run-query ctx :lemma/study-page {:now-ms t0}))
+                expanded-prev (:datastar/hiccup (run-query ctx :lemma/study-page
+                                                           {:now-ms t0
+                                                            :preview-expand-card-back-details true
+                                                            :preview-synced true}))]
+            (is (not (:open (second (find-by-id default-prev "study-card-extra-details")))))
+            (is (true? (:open (second (find-by-id expanded-prev "study-card-extra-details"))))))
+
+          (let [mig (lemmas/migrate-study-preview!
+                     brand-new
+                     {:reviews []
+                      :known-slugs []
+                      :expand-card-back-details true
+                      :expand-card-back-details-chosen true
+                      :timezone "Europe/Warsaw"})
+                summary (:command/result mig)]
+            (is (nil? (:cognitect.anomalies/category mig)))
+            (is (= :imported (:expand-card-back-details-status summary)))
+            (is (true? (:expand-card-back-details summary)))
+            (is (str/includes? (:summary summary) "expanded card-back details preference"))
+            (is (true? (:expand-card-back-details (lemmas/learner-study-settings brand-new brand-new-id)))))
+
+          (lemmas/set-card-back-details-preference! returning false)
+          (let [mig (lemmas/migrate-study-preview!
+                     returning
+                     {:reviews []
+                      :known-slugs []
+                      :expand-card-back-details true
+                      :expand-card-back-details-chosen true})
+                summary (:command/result mig)]
+            (is (nil? (:cognitect.anomalies/category mig)))
+            (is (= :preserved (:expand-card-back-details-status summary)))
+            (is (false? (:expand-card-back-details summary)))
+            (is (str/includes? (:summary summary) "Kept your saved card-back details preference"))
+            (is (false? (:expand-card-back-details (lemmas/learner-study-settings returning returning-id))))))
+
+        (testing "legacy study-settings-updated events without :expand-card-back-details replay cleanly as collapsed (false)"
+          (let [legacy-user-id (random-uuid)
+                legacy-event (es/->event
+                              {:type :lemma/study-settings-updated
+                               :tags #{[:user legacy-user-id] [:study-settings legacy-user-id]}
+                               :body {:user-id legacy-user-id
+                                      :request-retention 0.9
+                                      :maximum-interval 36500
+                                      :weights (:weights (lemmas/learner-study-settings signed-in user-id))
+                                      :recall-direction :pl-to-en
+                                      :timezone "UTC"
+                                      :daily-new-limit 10
+                                      :updated-at-ms t0}})]
+            (es/append (:event-store ctx) {:tenant-id (:tenant-id ctx) :events [legacy-event]})
+            (let [replayed (lemmas/learner-study-settings ctx legacy-user-id)]
+              (is (some? replayed))
+              (is (false? (:expand-card-back-details replayed))))))))))

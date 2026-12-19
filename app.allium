@@ -128,6 +128,8 @@ rule DeactivateAccount {
 config {
     lemma_catalogue_batch_size: Integer = 50
     personal_note_max_length: Integer = 1000
+    default_request_retention: Decimal = 0.9
+    default_maximum_interval: Integer = 36500
     default_daily_new_limit: Integer = 10
     extra_new_cards_batch_size: Integer = 5
     review_ahead_window_hours: Integer = 24
@@ -553,6 +555,7 @@ entity StudySettings {
     recall_direction: RecallDirectionMode
     timezone: String
     daily_new_limit: Integer
+    expand_card_back_details: Boolean
 }
 
 entity DailyStudyPacing {
@@ -655,34 +658,60 @@ contract LemmaSpacedRepetition {
         -- cleanly without signed-in status badges or personal study controls.
 
     @invariant RecognitionCardAndReferenceLinks
-        -- Recognition (PL -> EN) Study Cards show the Polish Lemma headword
-        -- (displaying '<verb> się' for inherently reflexive verbs), a subtle
-        -- frequency rank badge, a Pronunciation Clip play control, and any linked
-        -- Inflection Class (or unlinked Invariable badge for indeclinable
-        -- nouns/adjectives), verb Principal Parts, and concise spoiler-free
-        -- Inflection Note on the front, reveal everyday Core Senses (gloss, usage
-        -- cues and usage patterns), non-duplicated key grammar cues, any
-        -- English-speaker pitfall and any private PersonalNote on the back while
-        -- keeping manual Pronunciation Clip replay and linked Inflection Class
-        -- lookup available, and provide direct links to the full Lemma Profile and
-        -- in-catalogue related Lemma Profiles after reveal (with a safe return link
-        -- back to Study).
+        -- Recognition (PL -> EN) Study Cards show an adaptive top-of-card recall
+        -- focus question based on Core Sense count ("What is the meaning of this
+        -- lemma?" for 1 Core Sense, or "What are the meanings of this lemma? Focus
+        -- first on primary meaning (numbered 1)." for 2+ Core Senses), the Polish
+        -- Lemma headword (displaying '<verb> się' for inherently reflexive verbs),
+        -- a subtle frequency rank badge, a Pronunciation Clip play control, and
+        -- any linked Inflection Class (or unlinked Invariable badge for
+        -- indeclinable nouns/adjectives), verb Principal Parts, and concise
+        -- spoiler-free Inflection Note on the front. Revealing the card back
+        -- displays "Everyday core senses" (gloss, usage cues and usage patterns)
+        -- prominently, folds lower secondary details (non-duplicated key grammar
+        -- cues, any English-speaker pitfall, and related Lemma Profile links) into
+        -- a collapsible extra-details section below "Everyday core senses"
+        -- (omitted cleanly when a Lemma has no lower secondary details), and keeps
+        -- any private PersonalNote, manual Pronunciation Clip replay, linked
+        -- Inflection Class lookup, and the direct link to the full Lemma Profile
+        -- (with a safe return link back to Study) always visible even when the
+        -- extra-details section is collapsed.
 
     @invariant ProductionCardAndLeakPrevention
-        -- Production (EN -> PL) Study Card fronts display everyday Core Senses'
-        -- English glosses, part-of-speech tag(s) (grouped by part of speech when
-        -- Core Senses span multiple parts of speech), concise Polish-free
-        -- disambiguation cues derived from when_to_use, and verb aspect tag for
-        -- verbs, with zero Polish text, zero Inflection Class, Principal Parts, or
-        -- Inflection Note, no PersonalNote and no front audio leak.
-        -- Revealing a production Study Card displays the Polish Lemma headword
-        -- (displaying '<verb> się' for inherently reflexive verbs), its linked
+        -- Production (EN -> PL) Study Card fronts display an adaptive top-of-card
+        -- recall focus question based on Core Sense count ("What lemma has this
+        -- meaning?" for 1 Core Sense, or "What lemma has these meanings?" for 2+
+        -- Core Senses), everyday Core Senses' English glosses, part-of-speech
+        -- tag(s) (grouped by part of speech when Core Senses span multiple parts
+        -- of speech), concise Polish-free disambiguation cues derived from
+        -- when_to_use, and verb aspect tag for verbs, with zero Polish text, zero
+        -- Inflection Class, Principal Parts, or Inflection Note, no PersonalNote
+        -- and no front audio leak. Revealing a production Study Card keeps the
+        -- revealed Polish Lemma headword (displaying '<verb> się' for inherently
+        -- reflexive verbs), its Pronunciation Clip replay control, linked
         -- Inflection Class (or unlinked Invariable badge), verb Principal Parts,
-        -- concise Inflection Note, full Core-Sense back, non-duplicated grammar
-        -- cues, pitfall, PersonalNote and direct links to the full Lemma Profile
-        -- and in-catalogue related Lemma Profiles, and triggers Pronunciation Clip
-        -- autoplay (respecting the shared per-device toggle) with manual replay
-        -- available.
+        -- concise Inflection Note, and "Everyday core senses" always visible,
+        -- folds lower secondary details (non-duplicated grammar cues, pitfall, and
+        -- related Lemma Profile links) into the same collapsible extra-details
+        -- section below "Everyday core senses" (omitted cleanly when a Lemma has
+        -- no lower secondary details), keeps PersonalNote and the direct link to
+        -- the full Lemma Profile always visible even when closed, and triggers
+        -- Pronunciation Clip autoplay (respecting the shared per-device toggle).
+
+    @invariant StickyCardBackDetailsPreference
+        -- The collapsible card-back extra-details section defaults to collapsed on
+        -- both signed-in Study and signed-out Study Preview, without affecting
+        -- full Lemma Profiles or PL -> EN Study Card fronts and without adding a
+        -- duplicate toggle inside Study Settings. Clicking the inline open/close
+        -- control on any revealed Study Card (active or completed in the Study
+        -- Stream) immediately expands or collapses the section across every
+        -- revealed card in the current Study Stream while preserving focus and
+        -- scroll position. Signed-in Learners persist this preference on their
+        -- Account StudySettings for subsequent cards, future sessions, and other
+        -- devices; signed-out Learners persist it locally in the browser across
+        -- visits with conservative brand-new-Account migration on magic-link
+        -- sign-in. When a Lemma has no lower secondary details below "Everyday
+        -- core senses", both the collapsible section and its toggle are omitted.
 
     @invariant ReversibleKnownLemmaControl
         -- A signed-in Learner can mark any active Lemma as a Known Lemma
@@ -711,8 +740,10 @@ contract LemmaSpacedRepetition {
         -- Inflection Class, Principal Parts, and Inflection Note metadata with
         -- context-preserving overlay lookup): flipping and rating cards with FSRS-6,
         -- marking and restoring Known Lemmas, playing Pronunciation Clips, opening
-        -- full Lemma Profiles, and switching recall direction (pl_to_en default,
-        -- en_to_pl, or both). Attempting to author Personal Notes or customize
+        -- full Lemma Profiles, switching recall direction (pl_to_en default,
+        -- en_to_pl, or both), and toggling the sticky collapsible card-back
+        -- extra-details section (collapsed by default, synced across the Study
+        -- Stream). Attempting to author Personal Notes or customize
         -- advanced FSRS-6 scheduler settings while signed out displays clear
         -- sign-in prompts; Personal Notes are never authored or migrated while
         -- signed out. Local preview state persists per browser for up to
@@ -723,7 +754,8 @@ contract LemmaSpacedRepetition {
         -- browser with local preview activity automatically runs a conservative
         -- non-destructive migration, displaying a concise confirmation summary
         -- and clearing migrated local preview state: brand-new Accounts import
-        -- preview reviews, Known Lemma marks and chosen recall direction, while
+        -- preview reviews, Known Lemma marks, chosen recall direction, and chosen
+        -- card-back extra-details preference, while
         -- Returning Accounts import preview activity only for active Lemmas that
         -- are still New on the Account (no existing StudyCardSchedule in any
         -- direction and not currently marked as a KnownLemma), leaving any Lemma
@@ -748,7 +780,10 @@ contract LemmaSpacedRepetition {
         -- buttons so past answers cannot be re-submitted, and keeps study and
         -- reference aids active: manual Pronunciation Clip replay (without scroll-back
         -- autoplay), linked Inflection Class overlay lookup, full Lemma Profile and
-        -- related Lemma Profile links, and for signed-in Learners viewing or editing
+        -- related Lemma Profile links, toggling the collapsible card-back
+        -- extra-details section (synchronizing expanded/collapsed state across all
+        -- revealed cards in the current stream while preserving focus and scroll
+        -- position), and for signed-in Learners viewing or editing
         -- Personal Notes (synchronizing changes across matching Lemma entries in the
         -- current stream). Whenever the active Study Card or "All caught up for today" summary scrolls out of view, a
         -- bottom-of-screen popover appears with a concise, non-spoiling action label
@@ -877,16 +912,43 @@ rule UpdateStudySettings {
                 maximum_interval: maximum_interval,
                 recall_direction: recall_direction,
                 timezone: timezone,
-                daily_new_limit: daily_new_limit
+                daily_new_limit: daily_new_limit,
+                expand_card_back_details: false
             )
     @guidance
         -- Optional custom weights must contain exactly 21 numbers within the
         -- official FSRS-6 bounds; otherwise keep the Account's current weights or
         -- reset to the official FSRS-6 defaults when requested. Recall direction
         -- defaults to pl_to_en, timezone defaults to UTC (must be a valid IANA
-        -- timezone identifier when provided), and daily_new_limit defaults to
-        -- config.default_daily_new_limit (0 allowed for review-only days);
-        -- omitted values preserve the Account's current setting.
+        -- timezone identifier when provided), daily_new_limit defaults to
+        -- config.default_daily_new_limit (0 allowed for review-only days), and
+        -- expand_card_back_details defaults to false and is preserved from any
+        -- existing StudySettings when omitted.
+}
+
+rule SetCardBackDetailsPreference {
+    when: LearnerSetsCardBackDetailsPreference(learner, account, expand_card_back_details)
+    requires: account.active
+    let existing = StudySettings{account: account}
+    ensures:
+        if exists existing:
+            existing.expand_card_back_details = expand_card_back_details
+        else:
+            StudySettings.created(
+                account: account,
+                request_retention: config.default_request_retention,
+                maximum_interval: config.default_maximum_interval,
+                recall_direction: pl_to_en,
+                timezone: "UTC",
+                daily_new_limit: config.default_daily_new_limit,
+                expand_card_back_details: expand_card_back_details
+            )
+    @guidance
+        -- Persists the Learner's sticky inline card-back extra-details
+        -- preference directly from any revealed Study Card without altering
+        -- existing FSRS-6 scheduler parameters, recall direction, timezone, or
+        -- daily new-card limit (initializing official FSRS-6 defaults if the
+        -- Account has no prior StudySettings).
 }
 
 rule RequestExtraNewCards {
@@ -954,7 +1016,7 @@ rule RequestReviewAhead {
 }
 
 rule MigrateStudyPreview {
-    when: LearnerMigratesStudyPreview(learner, account, reviews, known_slugs, recall_direction, recall_direction_chosen, timezone)
+    when: LearnerMigratesStudyPreview(learner, account, reviews, known_slugs, recall_direction, recall_direction_chosen, expand_card_back_details, expand_card_back_details_chosen, timezone)
     requires: account.active
     ensures: StudyPreviewMigrated(account: account)
     @guidance
@@ -965,11 +1027,12 @@ rule MigrateStudyPreview {
         -- KnownLemma) import their chronological preview FSRS-6 reviews and
         -- KnownLemma marks; Lemmas with existing Account schedules or Known
         -- Lemma state are left untouched. If the Account has no saved
-        -- StudySettings and the preview explicitly chose a recall direction,
-        -- persist that recall direction with official FSRS-6 defaults;
-        -- otherwise preserve the Account's existing StudySettings. Returns
-        -- a concise summary of imported versus preserved items so the browser
-        -- clears migrated local preview state.
+        -- StudySettings and the preview explicitly chose a recall direction
+        -- and/or card-back extra-details preference, persist those chosen
+        -- preferences with official FSRS-6 defaults; otherwise preserve the
+        -- Account's existing StudySettings. Returns a concise summary of
+        -- imported versus preserved items so the browser clears migrated local
+        -- preview state.
 }
 
 surface LearnerLemmaStudy {
@@ -979,27 +1042,30 @@ surface LearnerLemmaStudy {
         LearnerSetsKnownLemma(learner, account, profile, known)
         LearnerSetsPersonalNote(learner, account, profile, note)
         LearnerUpdatesStudySettings(learner, account, request_retention, maximum_interval, recall_direction, timezone, daily_new_limit)
+        LearnerSetsCardBackDetailsPreference(learner, account, expand_card_back_details)
         LearnerRequestsExtraNewCards(learner, account, local_day, batch_size)
         LearnerRequestsReviewAhead(learner, account, local_day, review_ahead_until, batch_size)
-        LearnerMigratesStudyPreview(learner, account, reviews, known_slugs, recall_direction, recall_direction_chosen, timezone)
+        LearnerMigratesStudyPreview(learner, account, reviews, known_slugs, recall_direction, recall_direction_chosen, expand_card_back_details, expand_card_back_details_chosen, timezone)
     @guarantee SignedInStudyAndReferenceFlow
         -- Signed-in Learners study recognition (PL -> EN), production (EN -> PL),
         -- or both directions of active Lemma Profiles in FSRS-6 priority order
-        -- within a continuous downward Study Stream with varied entrance
-        -- transitions (and reduced-motion fade fallback), chronological locked
-        -- scroll-back history with active reference and Personal Note aids, a
-        -- non-spoiling bottom jump-to-current popover, reachable top-level
-        -- controls, same-day sibling burying in both mode, configurable daily
-        -- new-card limits resetting on their local calendar day, an "All caught
-        -- up for today" completion state with explicit extra-new and review-ahead
-        -- batches, an above-stream progress breakdown and rolling-pace milestone
-        -- forecast, Known Lemma controls, private PersonalNotes on revealed card
-        -- backs, Pronunciation Clips, and direct Lemma Profile links.
-        -- Signed-out Learners get the same scrollable Study Stream in an
-        -- interactive local Study preview with a persistent reachable sign-in
-        -- notice, sign-in prompts for Personal Notes and advanced FSRS-6 settings,
-        -- and conservative non-destructive migration into their Account upon
-        -- magic-link sign-in.
+        -- with adaptive top-of-card recall focus questions and sticky collapsible
+        -- card-back extra details within a continuous downward Study Stream with
+        -- varied entrance transitions (and reduced-motion fade fallback),
+        -- chronological locked scroll-back history with active reference and
+        -- Personal Note aids, a non-spoiling bottom jump-to-current popover,
+        -- reachable top-level controls, same-day sibling burying in both mode,
+        -- configurable daily new-card limits resetting on their local calendar
+        -- day, an "All caught up for today" completion state with explicit
+        -- extra-new and review-ahead batches, an above-stream progress breakdown
+        -- and rolling-pace milestone forecast, Known Lemma controls, private
+        -- PersonalNotes on revealed card backs, Pronunciation Clips, and direct
+        -- Lemma Profile links. Signed-out Learners get the same scrollable Study
+        -- Stream in an interactive local Study preview with a persistent
+        -- reachable sign-in notice, local persistence for card-back extra-details
+        -- preference, sign-in prompts for Personal Notes and advanced FSRS-6
+        -- settings, and conservative non-destructive migration into their Account
+        -- upon magic-link sign-in.
 }
 
 -- Repository conventions

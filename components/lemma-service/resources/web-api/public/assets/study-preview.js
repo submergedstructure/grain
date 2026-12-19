@@ -18,6 +18,8 @@ if (!window.__lemmaStudyPreviewInitialized) {
     updatedAtMs: 0,
     recallDirection: "pl-to-en",
     recallDirectionChosen: false,
+    expandCardBackDetails: false,
+    expandCardBackDetailsChosen: false,
     knownSlugs: [],
     reviews: [],
     extraNewDay: null,
@@ -63,6 +65,8 @@ if (!window.__lemmaStudyPreviewInitialized) {
       ? raw.recallDirection
       : "pl-to-en";
     const recallDirectionChosen = Boolean(raw.recallDirectionChosen);
+    const expandCardBackDetails = Boolean(raw.expandCardBackDetails);
+    const expandCardBackDetailsChosen = Boolean(raw.expandCardBackDetailsChosen);
     const knownSlugs = Array.isArray(raw.knownSlugs)
       ? Array.from(
           new Set(
@@ -111,6 +115,8 @@ if (!window.__lemmaStudyPreviewInitialized) {
       updatedAtMs,
       recallDirection,
       recallDirectionChosen,
+      expandCardBackDetails,
+      expandCardBackDetailsChosen,
       knownSlugs,
       reviews,
       extraNewDay,
@@ -152,7 +158,8 @@ if (!window.__lemmaStudyPreviewInitialized) {
   const hasMigratableState = (state) =>
     state.reviews.length > 0 ||
     state.knownSlugs.length > 0 ||
-    state.recallDirectionChosen === true;
+    state.recallDirectionChosen === true ||
+    state.expandCardBackDetailsChosen === true;
 
   const hasAnyActivity = (state) =>
     hasMigratableState(state) || state.extraNewAllowance > 0;
@@ -193,6 +200,8 @@ if (!window.__lemmaStudyPreviewInitialized) {
     getKnownSlugs: () => readState().knownSlugs,
     getRecallDirection: () => readState().recallDirection,
     isRecallDirectionChosen: () => Boolean(readState().recallDirectionChosen),
+    getExpandCardBackDetails: () => Boolean(readState().expandCardBackDetails),
+    isExpandCardBackDetailsChosen: () => Boolean(readState().expandCardBackDetailsChosen),
     getExtraNew: () => readState().extraNewAllowance,
     getTimezone,
     recordReview: (slug, direction, rating) => {
@@ -242,6 +251,17 @@ if (!window.__lemmaStudyPreviewInitialized) {
         ...state,
         recallDirection: mode,
         recallDirectionChosen: true,
+      });
+      syncedStorageSignature = getRawSignature();
+      lastRequestedSyncSignature = syncedStorageSignature;
+      return saved;
+    },
+    setExpandCardBackDetails: (expanded) => {
+      const state = readState();
+      const saved = writeState({
+        ...state,
+        expandCardBackDetails: Boolean(expanded),
+        expandCardBackDetailsChosen: true,
       });
       syncedStorageSignature = getRawSignature();
       lastRequestedSyncSignature = syncedStorageSignature;

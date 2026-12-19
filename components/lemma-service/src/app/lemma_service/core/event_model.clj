@@ -60,6 +60,15 @@
                      :kind :rule
                      :name "UpdateStudySettings"}]}
 
+    :lemma/set-card-back-details-preference
+    {:description "Persist the signed-in learner's sticky inline card-back extra-details expanded/collapsed preference."
+     :schema s/set-card-back-details-preference-command
+     :reads #{:lemma/study-settings}
+     :produces #{:lemma/study-settings-updated}
+     :grain/allium [{:spec "app.allium"
+                     :kind :rule
+                     :name "SetCardBackDetailsPreference"}]}
+
     :lemma/request-extra-new-cards
     {:description "Grant an explicit same-day batch of extra new Study Cards beyond the daily new-card limit."
      :schema s/request-extra-new-cards-command
@@ -236,6 +245,7 @@
                  :lemma/set-known-lemma
                  :lemma/set-personal-note
                  :lemma/update-study-settings
+                 :lemma/set-card-back-details-preference
                  :lemma/request-extra-new-cards
                  :lemma/request-review-ahead
                  :lemma/migrate-study-preview}
@@ -283,6 +293,8 @@
              {:from [:event :lemma/personal-note-updated] :to [:read-model :lemma/personal-notes]}
              {:from nil :to [:command :lemma/update-study-settings]}
              {:from [:command :lemma/update-study-settings] :to [:event :lemma/study-settings-updated]}
+             {:from nil :to [:command :lemma/set-card-back-details-preference]}
+             {:from [:command :lemma/set-card-back-details-preference] :to [:event :lemma/study-settings-updated]}
              {:from [:event :lemma/study-settings-updated] :to [:read-model :lemma/study-settings]}
              {:from nil :to [:command :lemma/request-extra-new-cards]}
              {:from [:command :lemma/request-extra-new-cards] :to [:event :lemma/extra-new-cards-requested]}

@@ -161,6 +161,7 @@
             weights (logic/resolve-settings-weights command existing)
             recall-direction (logic/resolve-settings-recall-direction command existing)
             daily-new-limit (logic/resolve-settings-daily-new-limit command existing)
+            expand-details? (logic/resolve-settings-expand-card-back-details command existing)
             tz-result (logic/resolve-settings-timezone command existing)
             validated (logic/validate-study-params
                        {:weights weights
@@ -183,7 +184,32 @@
                   :recall-direction recall-direction
                   :timezone (:timezone tz-result)
                   :daily-new-limit daily-new-limit
+                  :expand-card-back-details expand-details?
                   :updated-at-ms (logic/now-ms ctx))))))))
+
+(defcommand :lemma set-card-back-details-preference
+  {:authorized? logic/authenticated?
+   :grain.event-model/reads #{:lemma/study-settings}
+   :grain.event-model/produces #{:lemma/study-settings-updated}}
+  "Persist the signed-in learner's sticky inline card-back extra-details expanded/collapsed preference."
+  [{:keys [command] :as ctx}]
+  (let [user-id (get-in ctx [:auth-claims :user-id])]
+    (if-not user-id
+      {:cognitect.anomalies/category :cognitect.anomalies/forbidden
+       :cognitect.anomalies/message "Authentication required to update card-back details preference."}
+      (let [existing (reads/learner-study-settings ctx user-id)
+            effective (logic/effective-study-settings existing)]
+        (logic/study-settings-transition
+         existing
+         {:user-id user-id
+          :request-retention (:request-retention effective)
+          :maximum-interval (:maximum-interval effective)
+          :weights (:weights effective)
+          :recall-direction (:recall-direction effective)
+          :timezone (:timezone effective)
+          :daily-new-limit (:daily-new-limit effective)
+          :expand-card-back-details (boolean (:expand-card-back-details command))
+          :updated-at-ms (logic/now-ms ctx)})))))
 
 (defcommand :lemma request-extra-new-cards
   {:authorized? logic/authenticated?
@@ -307,6 +333,12 @@
   "Update per-account FSRS-6 scheduler parameters, recall direction, timezone, and daily new-card limit for the signed-in account."
   [ctx payload]
   (invoke ctx :lemma/update-study-settings payload))
+
+(defn set-card-back-details-preference!
+  "Persist the signed-in learner's sticky inline card-back extra-details expanded/collapsed preference."
+  [ctx expand-card-back-details]
+  (invoke ctx :lemma/set-card-back-details-preference
+          {:expand-card-back-details (boolean expand-card-back-details)}))
 
 (defn request-extra-new-cards!
   "Grant an explicit same-day batch of extra new Study Cards for the signed-in account."
