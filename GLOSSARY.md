@@ -66,7 +66,8 @@ _Avoid_: Deck queue, review list
 
 **Study Stream**:
 The chronological, scrollable sequence of **Study Cards** completed during a
-**Learner**'s current visit leading down to the active **Study Card** or
+**Learner**'s current local calendar day—including caught-up milestones and
+continuation sections—leading down to the active **Study Card** or current
 caught-up summary.
 _Avoid_: Session feed, card log, review timeline
 
